@@ -6,19 +6,20 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { adminApi, adminToken, AdminError, type AdminIdentity, type Overview } from '@/lib/admin';
 import { Spinner } from '@/components/ui';
+import { BrandLogo } from '@/components/brand-logo';
 import { ThemeToggle } from '@/components/theme';
 import {
-  IconAlertCircle, IconBolt, IconChat, IconDashboard, IconLogout, IconMenu, IconSettings, IconShield,
-  IconSparkles, IconStore, IconWallet, IconX,
+  IconAlertCircle, IconBolt, IconChat, IconDashboard, IconInstagram, IconLogout, IconMenu, IconSettings, IconShield,
+  IconSparkles, IconStore, IconTelegram, IconWallet, IconX,
 } from '@/components/icons';
 
 const NAV = [
   { href: '/admin', label: 'نمای کلی', icon: IconDashboard, exact: true, note: 'overview' },
   { href: '/admin/shops', label: 'فروشگاه‌ها', icon: IconStore, note: 'shops' },
   { href: '/admin/ai', label: 'هوش مصنوعی', icon: IconSparkles, note: 'ai' },
-  { href: '/admin/telegram', label: 'تلگرام و ربات', icon: IconBolt, note: 'telegram' },
+  { href: '/admin/telegram', label: 'تلگرام و ربات', icon: IconTelegram, note: 'telegram' },
   { href: '/admin/messengers', label: 'پیام‌رسان‌های ایرانی', icon: IconChat, note: 'messengers' },
-  { href: '/admin/integrations', label: 'یکپارچه‌سازی‌ها', icon: IconBolt, note: 'integrations' },
+  { href: '/admin/integrations', label: 'یکپارچه‌سازی‌ها', icon: IconInstagram, note: 'integrations' },
   { href: '/admin/payments', label: 'پرداخت', icon: IconWallet, note: 'payments' },
   { href: '/admin/otp', label: 'SMS و OTP', icon: IconShield, note: 'otp' },
   { href: '/admin/plans', label: 'پلن‌ها', icon: IconWallet, note: 'plans' },
@@ -55,20 +56,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [admin, setAdmin] = useState<AdminIdentity | null>(null);
-  // منوی موبایل: در عرض کم، نوار کنار جمع می‌شود و از همین دکمه باز/بسته می‌شود.
+  // منوی موبایل به‌شکل کشویی کامل؛ دسکتاپ فقط بین منوی کامل و ریل آیکن جابه‌جا می‌شود.
   const [navOpen, setNavOpen] = useState(false);
-  // سایدبار دسکتاپ: جمع‌شده (ریل آیکن) یا کامل — با دکمه باز/بسته می‌شود.
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
     try { setCollapsed(window.localStorage.getItem('forooshyar.adminSidebarCollapsed') === '1'); } catch { /* ignore */ }
   }, []);
-  const toggleCollapsed = () => {
-    setCollapsed(prev => {
-      const next = !prev;
-      try { window.localStorage.setItem('forooshyar.adminSidebarCollapsed', next ? '1' : '0'); } catch { /* ignore */ }
-      return next;
-    });
-  };
+  const toggleCollapsed = () => setCollapsed(current => {
+    const next = !current;
+    try { window.localStorage.setItem('forooshyar.adminSidebarCollapsed', next ? '1' : '0'); } catch { /* ignore */ }
+    return next;
+  });
   const [state, setState] = useState<'loading' | 'ready' | 'out'>('loading');
   const { overview } = usePlatformStatus();
 
@@ -107,7 +105,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
       />
       <aside className="adm-side">
         <div className="adm-brand">
-          <span className="glyph"><IconShield size={19} /></span>
+          <span className="glyph"><BrandLogo size={38} animated /></span>
           <div>
             <div className="nm">فروش‌یار</div>
             <div className="rl">ADMIN</div>
@@ -119,15 +117,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
           >
             {navOpen ? <IconX size={17} /> : <IconMenu size={17} />}
           </button>
-          <button
-            type="button" className="adm-collapse-btn"
-            aria-label={collapsed ? 'باز کردن منو' : 'جمع‌کردن منو'} aria-expanded={!collapsed}
-            title={collapsed ? 'باز کردن منو' : 'جمع‌کردن منو'}
-            onClick={toggleCollapsed}
-            style={{ marginInlineStart: 'auto' }}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ transform: collapsed ? 'scaleX(-1)' : undefined }}><path d="m9 6 6 6-6 6" /></svg>
-          </button>
         </div>
 
         <nav className="adm-nav">
@@ -136,19 +125,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
             const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
             const Icon = item.icon;
             return (
-              <Link key={item.href} href={item.href} className={`adm-nav-item${active ? ' active' : ''}`} onClick={() => setNavOpen(false)}>
-                <Icon size={16} />
+              <Link key={item.href} href={item.href} className={`adm-nav-item${active ? ' active' : ''}`} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined} onClick={() => setNavOpen(false)}>
+                <Icon size={16} style={item.note === 'telegram' ? { color: '#9ca3af' } : item.note === 'integrations' ? { color: '#d9468f' } : item.note === 'messengers' ? { color: '#a5b4fc' } : undefined} />
                 <span>{item.label}</span>
                 <span className="sp">{item.note}</span>
               </Link>
             );
           })}
           <div className="adm-nav-lab">دسترسی سریع</div>
-          <Link href="/app" className="adm-nav-item" onClick={() => setNavOpen(false)}>
+          <Link href="/app" className="adm-nav-item" title={collapsed ? 'پنل فروشنده' : undefined} aria-label={collapsed ? 'پنل فروشنده' : undefined} onClick={() => setNavOpen(false)}>
             <IconStore size={16} />
             <span>پنل فروشنده</span>
           </Link>
-          <Link href="/" className="adm-nav-item" onClick={() => setNavOpen(false)}>
+          <Link href="/" className="adm-nav-item" title={collapsed ? 'سایت اصلی' : undefined} aria-label={collapsed ? 'سایت اصلی' : undefined} onClick={() => setNavOpen(false)}>
             <IconDashboard size={16} />
             <span>سایت اصلی</span>
           </Link>
@@ -196,6 +185,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
       <main className="adm-main">
         <header className="adm-top">
+          <button
+            type="button" className="adm-desktop-menu-toggle"
+            aria-label={collapsed ? 'نمایش کامل منو' : 'نمایش منو به‌شکل آیکن'}
+            aria-pressed={collapsed}
+            title={collapsed ? 'نمایش کامل منو' : 'نمایش منو به‌شکل آیکن'}
+            onClick={toggleCollapsed}
+          ><IconMenu size={17} /></button>
           <button
             type="button" className="adm-mobile-menu btn btn-ghost btn-icon btn-sm"
             aria-label="باز کردن منوی ادمین" aria-expanded={navOpen}

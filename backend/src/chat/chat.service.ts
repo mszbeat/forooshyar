@@ -27,9 +27,21 @@ export function pseudonymNumber(chatId: string): number {
  * همه «مشتری تلگرام» برگردانیم، در پنلِ اینستاگرام دکمه‌ی «آزمایش به مشتری
  * تلگرام» دیده می‌شود. پس نامِ پیش‌فرض به کانال بستگی دارد.
  */
+export function visibleUsername(chatId: string, username: string): string {
+  const value = (username ?? '').trim().replace(/^@/, '');
+  if (!value) return '';
+  const isIranianMessenger = chatId.startsWith('bale:') || chatId.startsWith('rubika:');
+  const rawChatId = chatId.slice(chatId.indexOf(':') + 1);
+  const looksLikeOpaqueId = /^[0-9a-f]{24,}$/i.test(value)
+    || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
+    || value === rawChatId;
+  return isIranianMessenger && looksLikeOpaqueId ? '' : value;
+}
+
 export function displayName(row: { chatId: string; firstName: string; username: string }): string {
   if (row.firstName) return row.firstName;
-  if (row.username) return `@${row.username.replace(/^@/, '')}`;
+  const username = visibleUsername(row.chatId, row.username);
+  if (username) return `@${username}`;
   const channel = row.chatId.startsWith('ig:')
     ? 'اینستاگرام'
     : row.chatId.startsWith('bale:')
@@ -102,8 +114,8 @@ export class ChatService {
         id: row.id,
         chatId: row.chatId,
         name: displayName(row),
-        username: row.username,
-        platform: row.chatId.startsWith('ig:') ? 'INSTAGRAM' : 'TELEGRAM',
+        username: visibleUsername(row.chatId, row.username),
+        platform: row.chatId.startsWith('ig:') ? 'INSTAGRAM' : row.chatId.startsWith('bale:') ? 'BALE' : row.chatId.startsWith('rubika:') ? 'RUBIKA' : 'TELEGRAM',
         humanTakeover: row.humanTakeover,
         lastReplySource: row.lastReplySource,
         messageCount: counts.get(row.chatId) ?? row.messageCount,
@@ -154,8 +166,8 @@ export class ChatService {
         id: conversation.id,
         chatId: conversation.chatId,
         name: displayName(conversation),
-        username: conversation.username,
-        platform: conversation.chatId.startsWith('ig:') ? 'INSTAGRAM' : 'TELEGRAM',
+        username: visibleUsername(conversation.chatId, conversation.username),
+        platform: conversation.chatId.startsWith('ig:') ? 'INSTAGRAM' : conversation.chatId.startsWith('bale:') ? 'BALE' : conversation.chatId.startsWith('rubika:') ? 'RUBIKA' : 'TELEGRAM',
         humanTakeover: conversation.humanTakeover,
         lastReplySource: conversation.lastReplySource,
         lastSeenAt: conversation.lastSeenAt.toISOString(),
@@ -203,7 +215,7 @@ export class ChatService {
     const conversation = await this.db.telegramConversation.findFirst({ where: { shopId, chatId } });
     if (!conversation) throw new NotFoundException('این گفتگو پیدا نشد.');
 
-    const sent = await this.telegram.sendTo(chatId, text);
+    const sent = await this.sendByChannel(chatId, text);
     if (!sent) {
       return { ok: false as const, error: 'ارسال نشد؛ اتصال تلگرام را بررسی کنید.' };
     }
@@ -293,7 +305,7 @@ export class ChatService {
       return {
         chatId: row.chatId,
         name: displayName(row),
-        username: row.username,
+        username: visibleUsername(row.chatId, row.username),
         messageCount: messageCount.get(row.chatId) ?? row.messageCount,
         orders: order?.orders ?? 0,
         paidOrders: order?.paid ?? 0,

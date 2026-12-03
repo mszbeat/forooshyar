@@ -12,7 +12,7 @@ import { ApiError } from '@/lib/api';
 import { request } from '@/lib/api';
 import { Field, Spinner, useToast } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme';
-import { IconAlertCircle, IconArrowLeft, IconCheck, IconEye, IconLogo, IconShield } from '@/components/icons';
+import { IconAlertCircle, IconArrowLeft, IconCheck, IconCheckCircle, IconEye, IconLogo, IconShield } from '@/components/icons';
 
 /** اعتبارسنجی سمت کلاینت؛ پیام‌ها فارسی و برای کاربر نهایی نوشته شده‌اند. */
 const loginSchema = z.object({
@@ -48,9 +48,15 @@ export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // پیام موفقیت (مثل «کد ارسال شد») جدا از خطا نگه داشته می‌شود تا با
+  // استایل سبز/اطلاع نمایش داده شود، نه بنر قرمز خطا.
+  const [notice, setNotice] = useState('');
   const [remember, setRemember] = useState(false);
   const [loginMethod,setLoginMethod]=useState<'password'|'otp'>('password');
   const [otpPhone,setOtpPhone]=useState(''); const [otpCode,setOtpCode]=useState(''); const [otpSent,setOtpSent]=useState(false);
+  // ثبت‌نام با شماره موبایل (OTP): اختیاری ولی توصیه‌شده — شماره برای پیامک
+  // خوش‌آمد و اعلان سفارش استفاده می‌شود.
+  const [regPhone,setRegPhone]=useState(''); const [regCode,setRegCode]=useState(''); const [regOtpSent,setRegOtpSent]=useState(false); const [regOtpVerified,setRegOtpVerified]=useState(false);
   const [values, setValues] = useState({ shopName: '', email: '', password: '' });
   const [terms, setTerms] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -89,6 +95,7 @@ export default function LoginPage() {
     if (next === mode) return;
     setMode(next);
     setError('');
+    setNotice('');
     setFieldErrors({});
     setTerms(false);
     setValues(previous => ({ ...previous, shopName: '', password: '' }));
@@ -119,6 +126,8 @@ export default function LoginPage() {
         setFieldErrors(errors);
         return;
       }
+      // اگر شماره وارد شده، کد باید تأیید شده باشد.
+      if (regPhone.trim() && !regOtpVerified) { setError('شماره موبایل را با کد یک‌بارمصرف تأیید کنید یا شماره را خالی بگذارید.'); return; }
     } else {
       const parsed = loginSchema.safeParse(values);
       if (!parsed.success) {
@@ -135,7 +144,7 @@ export default function LoginPage() {
     try {
       if (mode === 'login' && loginMethod === 'otp') { await loginOtp(otpPhone,otpCode); router.replace(safeNext()); return; }
       if (mode === 'register') {
-        await register(values.email.trim(), values.password, values.shopName.trim());
+        await register(values.email.trim(), values.password, values.shopName.trim(), regPhone.trim() || undefined, regPhone.trim() ? regCode.trim() : undefined);
         toast.success('فروشگاه شما ساخته شد', 'حالا کاتالوگ را کامل کنید تا پاسخ خودکار آماده شود.');
       } else {
         await login(values.email.trim(), values.password);
@@ -159,7 +168,11 @@ export default function LoginPage() {
 
   return (
     <div className={`authx ${isRegister ? 'register' : 'login'}`}>
-      <div className="authx-page-tools"><Link href="/" className="authx-home" aria-label="رفتن به صفحهٔ اصلی سایت"><IconLogo size={17} /><span>صفحهٔ اصلی</span></Link><ThemeToggle /></div>
+      <div className="authx-page-tools">
+        <span className="authx-mobile-logo" aria-hidden="true"><BrandMascot size={40} variant="face" /></span>
+        <Link href="/" className="authx-home" aria-label="رفتن به صفحهٔ اصلی سایت"><IconLogo size={17} /><span>صفحهٔ اصلی</span></Link>
+        <ThemeToggle />
+      </div>
       <span className="authx-seam" aria-hidden="true" />
 
       {/* نیمه‌ی روایت — با تغییر حالت جابه‌جا می‌شود */}
@@ -168,7 +181,7 @@ export default function LoginPage() {
         <span className="authx-glow b" />
         <div className="authx-visual-inner">
           <div className="authx-brand">
-            <span className="mark"><BrandMascot size={42} expression={isRegister ? 'wave' : 'smile'} /></span>
+            <span className="mark"><BrandMascot size={40} expression={isRegister ? 'wave' : 'smile'} /></span>
             <div>
               <div className="name">فروش‌یار</div>
               <div className="role">دستیار پاسخ‌گوی فروش</div>
@@ -176,20 +189,6 @@ export default function LoginPage() {
           </div>
 
           <div className="authx-copy" key={mode}>
-            <span className="kick">{isRegister ? 'شروع در ۳ دقیقه' : 'خوش برگشتید'}</span>
-            <h2>
-              {isRegister ? (
-                <>کاتالوگ را یک‌بار وارد کنید؛<br />پاسخ‌دادن را <em>همیشه</em> ما انجام می‌دهیم.</>
-              ) : (
-                <>کاتالوگ‌تان را دقیق نگه دارید،<br />قیمت را ما <em>اشتباه</em> نمی‌گوییم.</>
-              )}
-            </h2>
-            <p>
-              {isRegister
-                ? 'محصول و موجودی را وارد کنید، ارسال و ساعت کاری را بنویسید. از همان لحظه، هر سؤال قیمت و موجودی از دیتابیس خودتان جواب می‌گیرد.'
-                : 'هر پاسخ از کاتالوگ زنده‌ی فروشگاه شما ساخته می‌شود؛ نه از حافظه‌ی مدل و نه از حدس.'}
-            </p>
-
             <div className="authx-feats">
               <div className="authx-feat">
                 <span className="tick"><IconCheck size={12} /></span>
@@ -259,6 +258,13 @@ export default function LoginPage() {
               </div>
             )}
 
+            {notice && !error && (
+              <div className="alert alert-info" role="status" style={{ marginTop: 18 }}>
+                <IconCheckCircle />
+                <span>{notice}</span>
+              </div>
+            )}
+
             <form className="authx-form" onSubmit={submit} noValidate={false}>
               {isRegister && (
                 <Field label="نام فروشگاه" required htmlFor="shopName" hint="همین نام در پاسخ خودکار خطاب به مشتری استفاده می‌شود." error={fieldErrors.shopName}>
@@ -270,11 +276,12 @@ export default function LoginPage() {
                 </Field>
               )}
 
-              {!isRegister && <div className="authx-row"><button type="button" className="authx-link" onClick={()=>setLoginMethod('password')}>ورود با ایمیل و رمز</button><button type="button" className="authx-link" onClick={()=>setLoginMethod('otp')}>ورود با کد یک‌بارمصرف</button></div>}
+              {!isRegister && <div className="authx-row"><button type="button" className="authx-link" onClick={()=>{setLoginMethod('password');setError('');setNotice('');}}>ورود با ایمیل و رمز</button><button type="button" className="authx-link" onClick={()=>{setLoginMethod('otp');setError('');setNotice('');}}>ورود با کد یک‌بارمصرف</button></div>}
               {!isRegister && loginMethod === 'otp' ? <>
-                <Field label="شماره موبایل تأییدشده" required htmlFor="otpPhone"><input id="otpPhone" className="input input-ltr" dir="ltr" value={otpPhone} onChange={e=>setOtpPhone(e.target.value)} placeholder="09123456789" /></Field>
+                <Field label="شماره موبایل تأییدشده" required htmlFor="otpPhone" hint="کد فقط به شماره‌ای ارسال می‌شود که در حساب شما تأیید شده باشد. اگر پیامک نیامد، با ایمیل وارد شوید و از بخش «تنظیمات» شماره را تأیید کنید."><input id="otpPhone" className="input input-ltr" dir="ltr" value={otpPhone} onChange={e=>{setOtpPhone(e.target.value);setNotice('');}} placeholder="09123456789" /></Field>
                 {otpSent && <Field label="کد یک‌بارمصرف" required htmlFor="otpCode"><input id="otpCode" className="input input-ltr" dir="ltr" inputMode="numeric" maxLength={6} value={otpCode} onChange={e=>setOtpCode(e.target.value)} /></Field>}
-                {!otpSent && <button type="button" className="btn btn-outline" disabled={busy||!otpPhone} onClick={async()=>{setBusy(true);try{await request('/auth/otp/request',{method:'POST',body:{phone:otpPhone},auth:false});setOtpSent(true);setError('در صورت تأیید بودن شماره، کد ارسال شد.');}catch(e){setError(e instanceof Error?e.message:'درخواست کد انجام نشد.');}finally{setBusy(false);}}}>ارسال کد</button>}
+                {!otpSent && <button type="button" className="btn btn-outline" disabled={busy||!otpPhone} onClick={async()=>{setBusy(true);setError('');try{await request('/auth/otp/request',{method:'POST',body:{phone:otpPhone},auth:false});setOtpSent(true);setNotice('اگر شماره در حساب شما تأیید شده باشد، کد ارسال شد. پیامک ممکن است چند دقیقه طول بکشد.');}catch(e){setError(e instanceof Error?e.message:'درخواست کد انجام نشد.');}finally{setBusy(false);}}}>ارسال کد</button>}
+                {otpSent && <button type="button" className="authx-link" disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await request('/auth/otp/request',{method:'POST',body:{phone:otpPhone},auth:false});setNotice('کد جدید ارسال شد.');}catch(e){setError(e instanceof Error?e.message:'درخواست کد انجام نشد.');}finally{setBusy(false);}}}>ارسال دوبارهٔ کد</button>}
               </> : <>
               <Field label="ایمیل" required htmlFor="email" error={fieldErrors.email}>
                 <input
@@ -307,6 +314,35 @@ export default function LoginPage() {
               </Field>
 
               </>}
+
+              {isRegister && (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <Field label="شماره موبایل (اختیاری)" htmlFor="regPhone" hint="برای پیامک خوش‌آمد و اعلان سفارش؛ با کد یک‌بارمصرف تأیید می‌شود.">
+                    <input id="regPhone" className="input input-ltr" dir="ltr" inputMode="tel" placeholder="09123456789" value={regPhone} onChange={e=>{setRegPhone(e.target.value);setRegOtpVerified(false);setRegOtpSent(false);}} />
+                  </Field>
+                  {regPhone.trim() && (
+                    <>
+                      {regOtpSent && (
+                        <Field label="کد یک‌بارمصرف" htmlFor="regCode">
+                          <input id="regCode" className="input input-ltr" dir="ltr" inputMode="numeric" maxLength={6} value={regCode} onChange={e=>{setRegCode(e.target.value);setRegOtpVerified(false);}} />
+                        </Field>
+                      )}
+                      <div className="row">
+                        {!regOtpSent && (
+                          <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={async()=>{setBusy(true);try{await request('/auth/register/otp/request',{method:'POST',body:{phone:regPhone},auth:false});setRegOtpSent(true);setError('');}catch(e){setError(e instanceof Error?e.message:'درخواست کد انجام نشد.');}finally{setBusy(false);}}}>ارسال کد</button>
+                        )}
+                        {regOtpSent && !regOtpVerified && (
+                          <button type="button" className="btn btn-outline btn-sm" disabled={busy||regCode.length!==6} onClick={async()=>{setBusy(true);try{await request('/auth/register/otp/verify',{method:'POST',body:{phone:regPhone,code:regCode},auth:false});setRegOtpVerified(true);setError('');}catch(e){setError(e instanceof Error?e.message:'کد نامعتبر است.');}finally{setBusy(false);}}}>تأیید شماره</button>
+                        )}
+                        {regOtpSent && !regOtpVerified && (
+                          <button type="button" className="authx-link" disabled={busy} onClick={async()=>{setBusy(true);try{await request('/auth/register/otp/request',{method:'POST',body:{phone:regPhone},auth:false});}catch(e){setError(e instanceof Error?e.message:'درخواست کد انجام نشد.');}finally{setBusy(false);}}}>ارسال دوباره</button>
+                        )}
+                        {regOtpVerified && <span className="small" style={{ color: 'var(--ok, #16a34a)' }}>شماره تأیید شد ✓</span>}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
 
               {isRegister && (
                 <div>

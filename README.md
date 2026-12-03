@@ -89,3 +89,28 @@ ledger the panel uses.
 - بله/روبیکا: بات مشترک؛ توکن و سکرت webhook فقط از env (`BALE_BOT_TOKEN`/`BALE_WEBHOOK_SECRET`/`RUBIKA_BOT_TOKEN`/`RUBIKA_WEBHOOK_SECRET`) یا پنل ادمین ← «پیام‌رسان‌های ایرانی» تنظیم می‌شود. فروشنده فقط اتصال را فعال می‌کند و توکن وارد نمی‌کند (بک‌اند هم `secret` را برای این دو پلتفرم رد می‌کند). webhookها: `/bale/webhook/:secret` و `/rubika/webhook/:secret`؛ مسیریابی به فروشگاه با `/start <code>`.
 - واریانت‌ها: مودال «واریانت از ویژگی‌ها» حالا پیش‌نویس مرتب با قیمت/موجودی قابل‌ویرایش برای هر ردیف نشان می‌دهد و با «ثبت وارینت‌ها» (`POST /products/:id/variants/batch`) همه را یک‌جا ثبت می‌کند؛ ترکیب موجود با همان مقادیر به‌روز می‌شود.
 - ماسکات: در لوگو فقط صورت (`robot-face.png`) و در صفحه نسخه‌ی کامل؛ پلک‌زدن با `.robot-eyelid` روی چشم‌های نورانی.
+
+## Feedback round 6
+
+- پیامک sms.ir: کلید (`SMS_API_KEY`) و خط فرستنده (`SMS_SENDER_NUMBER`) از env یا پنل ادمین ← «پیامک و OTP». قالب OTP (`SMS_OTP_TEMPLATE_ID`) اختیاری است: اگر ست باشد، OTP با `POST /v1/send/verify` (قالب تأییدشده) وگرنه به‌صورت پیامک متنی عادی با `POST /v1/send/bulk` ارسال می‌شود — نیازی به ساخت قالب در پنل sms.ir نیست. بدون کلید، حالت Mock (فقط لاگ) حفظ می‌شود.
+- ثبت‌نام با OTP: شماره موبایل اختیاری در فرم ثبت‌نام با کد یک‌بارمصرف تأیید می‌شود و پس از ساخت حساب، پیامک خوش‌آمد ارسال می‌شود.
+- پیامک سفارش opt-in با هزینه‌ی اضافه: هنگام خرید پلن می‌توان فعالش کرد (`orderSmsMonthlyPrice` روی پلن، ادمین قابل تنظیم) یا بعداً از تنظیمات ← «اعلان پیامکی سفارش» خرید و فعال کرد (بدون تمدید اشتراک). تاگل روشن/خاموش در همان بخش است. پس از خرید پلن/افزودنی هم پیامک اطلاع به فروشنده می‌رسد.
+- ناظر شارژ موجودی: مشتری‌ای که «خبرم کن» زده بود، هنگام شارژ از همان کانالش (تلگرام/اینستاگرام/بله/روبیکا) خبر می‌شود.
+- لینک فروشگاه بله/روبیکا مثل تلگرام در کارت اکانت نمایش داده می‌شود (`BALE_BOT_USERNAME`/`RUBIKA_BOT_USERNAME`).
+
+## Instagram: BoxAPI یا Meta (API رسمی)
+
+- ارائه‌دهنده با `INSTAGRAM_PROVIDER` انتخاب می‌شود (`boxapi` پیش‌فرض یا `meta`). هر دو یک قرارداد (`InstagramProvider`) را پیاده می‌کنند و منطق ربات مشترک است؛ جابه‌جایی فقط با همین env انجام می‌شود و هزینه‌ی اشتراک BoxAPI حذف می‌شود.
+- **Meta (رایگان):** اپ در developers.facebook.com با Instagram Login؛ دسترسی‌ها `instagram_basic`، `instagram_business_manage_messages`، `instagram_business_manage_comments`. فروشنده از پنل روی «اتصال پیج» می‌زند → گفتگوی OAuth متا → اتصال خودکار (بدون انتخاب پیج). توکن بلندمدت (۶۰ روزه) رمزنگاری‌شده روی `Channel` ذخیره و هر ۲۴ ساعت خودکار تمدید می‌شود. webhook متا: `GET/POST /webhooks/instagram-meta` (handshake با `META_VERIFY_TOKEN` و امضای `X-Hub-Signature-256`). callback: `/instagram/meta/callback` (باید در Valid OAuth Redirect URIs اپ متا ثبت شود).
+- **هشدار:** برای کار با اکانت فروشنده‌ها، App Review و Business Verification لازم است و از داخل ایران ممکن است رد شود. تا تأیید متا، `boxapi` پیش‌فرض می‌ماند.
+- محدودیت Meta: گیت «فالوکننده باشد» در اتوماسیون پشتیبانی نمی‌شود (API رسمی ندارد) و رد می‌شود؛ بقیه‌ی قابلیت‌ها (دایرکت، پاسخ کامنت، private reply، پروفایل، تشخیص پست) کامل کار می‌کنند.
+- پست فورواردشده در دایرکت: اگر مشتری پست را share کند و لینکش در متن/پیوست باشد و آن پست به محصولی لینک شده باشد، اطلاعات همان محصول (قیمت/موجودی واریانت‌ها) ارسال می‌شود.
+- سؤال قیمت در کامنت: اگر زیر پستی که به محصول لینک شده کامنت «قیمت چنده؟» بگذارند، قیمت واریانت‌های همان محصول به‌صورت عمومی در کامنت جواب داده می‌شود.
+
+## Feedback round 9 — Bale/Rubika + conversations
+
+- Rubika webhook parsing follows its Bot API v3 envelope (`update.new_message`, `chat_id`, `aux_data.start_id`); outbound replies use `/v3/{token}/sendMessage`.
+- Seller replies in the conversations panel route through the matching Telegram/Bale/Rubika adapter. Bale/Rubika send a visible receipt acknowledgement for each incoming message unless human takeover is active.
+- Conversation labels and filters distinguish Telegram, Instagram, Bale, and Rubika. Opaque Bale/Rubika sender IDs are not presented as usernames; a stable channel-specific customer alias is used when no public name is available.
+- The conversations list includes a manual retry for Instagram profile enrichment. A username is only available when the provider/platform exposes it.
+- Current limitation: Bale/Rubika acknowledge and store messages for seller replies; their full catalog/order/AI conversation flow is not yet ported.

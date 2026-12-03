@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import './landing.css';
 import {
   IconArrowLeft, IconBolt, IconChat, IconCheckCircle, IconPackage,
-  IconShield, IconSparkles, IconStore, IconTrendUp, IconUpload, IconClock,
+  IconShield, IconSparkles, IconStore, IconUpload, IconClock,
 } from '@/components/icons';
 import { ThemeToggle } from '@/components/theme';
 import { LandingPlans } from '@/components/landing-plans';
@@ -106,8 +106,8 @@ const bento = [
 ];
 
 const robotScenes = [
-  { src: '/assistant/mascot.png', title: 'دستیار فروش', detail: 'یک همراه ثابت و هوشمند' },
-  { src: '/assistant/orders.png', title: 'سفارش‌ها', detail: 'از ثبت تا آماده‌سازی' },
+  { src: '/assistant/mascot.webp', title: 'دستیار فروش', detail: 'یک همراه ثابت و هوشمند' },
+  { src: '/assistant/orders.webp', title: 'سفارش‌ها', detail: 'از ثبت تا آماده‌سازی' },
   { src: '/assistant/inventory.webp', title: 'موجودی', detail: 'کاتالوگ دقیق و به‌روز' },
   { src: '/assistant/customer-chat.webp', title: 'گفت‌وگو', detail: 'پاسخ‌گویی به مشتری' },
   { src: '/assistant/insights.webp', title: 'بینش فروش', detail: 'روندها در یک نگاه' },
@@ -116,6 +116,20 @@ const robotScenes = [
 export default function LandingPage() {
   const [scrolled, setScrolled] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  useEffect(() => {
+    const selector = '.land .plan-card, .land .tile, .land .land-robot-card, .land .compare-col, .land .flow-step, .land .rule, .land .faq details, .land .land-robot-copy, .land .float-card';
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null;
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      target.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+      target.style.setProperty('--my', `${event.clientY - rect.top}px`);
+    };
+    document.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => document.removeEventListener('pointermove', onPointerMove);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -130,7 +144,7 @@ export default function LandingPage() {
       <nav className={`land-nav ${scrolled ? 'scrolled' : ''}`}>
         <div className="land-wrap land-nav-in">
           <Link className="brand" href="/">
-            <span className="brand-mark"><BrandLogo size={38} /></span>
+            <span className="brand-mark"><BrandLogo size={40} /></span>
             <span>
               <span className="brand-name" style={{ display: 'block' }}>{brand.name}</span>
               <span className="brand-sub" style={{ display: 'block' }}>دستیار فروش فارسی</span>
@@ -201,15 +215,6 @@ export default function LandingPage() {
           {/* نمونه‌ی گفتگو با متن واقعی بات */}
           <div className="stage" data-depth="0.35">
             <div className="stage-glow" aria-hidden="true" />
-            <div className="float-card a">
-              <span className="ico-box"><IconTrendUp size={14} /></span>
-              <span>پاسخ از کاتالوگ<b>موجودی: ۳ عدد</b></span>
-            </div>
-            <div className="float-card b">
-              <span className="ico-box"><IconCheckCircle size={14} /></span>
-              <span>سفارش ثبت شد<b>لینک پرداخت آماده است</b></span>
-            </div>
-
             <div className="phone" aria-hidden="true">
               <div className="phone-screen">
                 <div className="phone-head">
@@ -470,7 +475,7 @@ export default function LandingPage() {
           <div className="foot-cols">
             <div className="foot-brand">
               <Link className="brand" href="/">
-                <span className="brand-mark"><BrandLogo size={38} /></span>
+                <span className="brand-mark"><BrandLogo size={40} /></span>
                 <span>
                   <span className="brand-name" style={{ display: 'block' }}>{brand.name}</span>
                   <span className="brand-sub" style={{ display: 'block' }}>دستیار فروش فارسی</span>

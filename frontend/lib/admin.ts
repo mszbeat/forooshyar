@@ -184,7 +184,7 @@ export const adminApi = {
     call<{ ok: true }>(`/admin/shops/${encodeURIComponent(id)}`, { method: 'DELETE', body: { confirm: true } }),
   settings: () => call<SettingsPayload>('/admin/settings'),
   save: (values: Record<string, string>) =>
-    call<{ saved: string[]; skipped: string[]; restartRequired: string[]; appliedLive?: string[] }>(
+    call<{ saved: string[]; skipped: string[]; restartRequired: string[]; appliedLive?: string[]; warnings?: string[] }>(
       '/admin/settings', { method: 'PUT', body: { values } },
     ),
 
@@ -215,6 +215,7 @@ export type AdminPlan = {
   features: string[]; monthlyPrice: number; listMonthlyPrice: number;
   instagramLimit: number; telegramLimit: number; monthlyMessageLimit: number;
   productLimit: number; isPopular: boolean; active: boolean; sortOrder: number;
+  orderSmsIncluded?: boolean; orderSmsMonthlyPrice?: number;
 };
 export const plansAdminApi = {
   list: () => call<AdminPlan[]>('/admin/plans'),

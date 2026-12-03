@@ -42,7 +42,7 @@ export type Product = {
 };
 export type Shop = {
   id: string; name: string; tone: string; shipping: string; payment: string;
-  workingHours: string; returns: string; handoffMessage: string; smsPhone?: string; notifySellerBySms?: boolean; smsEnabled?: boolean;
+  workingHours: string; returns: string; handoffMessage: string; smsPhone?: string; notifySellerBySms?: boolean; smsEnabled?: boolean; orderSmsEnabled?: boolean;
   receiptAutoConfirm?: boolean; receiptAutoConfirmMax?: number | null; paymentWaitHours?: number;
 };
 export type PaymentMethod = {
@@ -212,6 +212,7 @@ export type InstagramAccount = {
   mine: boolean;
 };
 export type InstagramStatus = {
+  provider?: 'boxapi' | 'meta';
   configured: boolean;
   connectable: boolean;
   accountLinked: boolean;
@@ -279,6 +280,32 @@ function describe(payload: unknown): string | null {
 
 type Options = Omit<RequestInit, 'body'> & { body?: unknown; auth?: boolean };
 
+let sessionCheckAt = 0;
+let sessionCheckResult = false;
+let sessionCheckInFlight: Promise<boolean> | null = null;
+let sessionCheckToken = '';
+
+/** Confirm a session failure against the canonical shop endpoint before logging the user out.
+ * A feature endpoint can return 401 for its own access/configuration issue; that must not
+ * erase a valid browser session or kick the user to the login page. */
+async function sessionIsInvalid(token: string): Promise<boolean> {
+  if (sessionCheckToken !== token) {
+    sessionCheckToken = token;
+    sessionCheckAt = 0;
+  }
+  if (Date.now() - sessionCheckAt < 2500) return sessionCheckResult;
+  if (sessionCheckInFlight) return sessionCheckInFlight;
+  sessionCheckInFlight = fetch(`${API_BASE}/shop`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  }).then(response => response.status === 401).catch(() => false).then(invalid => {
+    sessionCheckAt = Date.now();
+    sessionCheckResult = invalid;
+    return invalid;
+  }).finally(() => { sessionCheckInFlight = null; });
+  return sessionCheckInFlight;
+}
+
 export async function request<T>(path: string, { body, auth = true, headers = {}, ...rest }: Options = {}): Promise<T> {
   const token = auth ? tokenStore.get() : null;
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -298,8 +325,11 @@ export async function request<T>(path: string, { body, auth = true, headers = {}
 
   if (!response.ok) {
     if (response.status === 401 && auth && typeof window !== 'undefined') {
-      tokenStore.clear();
-      if (!window.location.pathname.startsWith('/login')) window.location.assign('/login');
+      const invalidSession = path === '/shop' || (token ? await sessionIsInvalid(token) : true);
+      if (invalidSession) {
+        tokenStore.clear();
+        if (!window.location.pathname.startsWith('/login')) window.location.assign('/login');
+      }
     }
     const detail = describe(payload);
     throw new ApiError(detail || messages[response.status] || `درخواست انجام نشد (${response.status}).`, response.status, payload);
@@ -313,7 +343,7 @@ export type ConversationSummary = {
   chatId: string;
   name: string;
   username: string;
-  platform?: 'INSTAGRAM' | 'TELEGRAM';
+  platform?: 'INSTAGRAM' | 'TELEGRAM' | 'BALE' | 'RUBIKA';
   humanTakeover?: boolean;
   lastReplySource?: string;
   messageCount: number;
@@ -342,7 +372,7 @@ export type ThreadMessage = {
 export type ConversationThread = {
   conversation: {
     id: string; chatId: string; name: string; username: string;
-    platform?: 'INSTAGRAM' | 'TELEGRAM'; humanTakeover?: boolean; lastReplySource?: string;
+    platform?: 'INSTAGRAM' | 'TELEGRAM' | 'BALE' | 'RUBIKA'; humanTakeover?: boolean; lastReplySource?: string;
     lastSeenAt: string; createdAt: string;
   };
   messages: ThreadMessage[];
@@ -368,8 +398,8 @@ export type Customers = {
 export const api = {
   login: (email: string, password: string) =>
     request<AuthResult>('/auth/login', { method: 'POST', body: { email, password }, auth: false }),
-  register: (email: string, password: string, shopName: string) =>
-    request<AuthResult>('/auth/register', { method: 'POST', body: { email, password, shopName }, auth: false }),
+  register: (email: string, password: string, shopName: string, phone?: string, code?: string) =>
+    request<AuthResult>('/auth/register', { method: 'POST', body: { email, password, shopName, ...(phone ? { phone, code } : {}) }, auth: false }),
 
   shop: () => request<Shop>('/shop'),
   updateShop: (body: Partial<Shop>) => request<Shop>('/shop', { method: 'PATCH', body }),
@@ -463,8 +493,8 @@ export const api = {
   instagramUnlink: () => request<{ ok: boolean; error?: string }>('/instagram/link', { method: 'DELETE' }),
   instagramTest: (recipientId: string) =>
     request<{ ok: boolean; error?: string; message?: string }>('/instagram/test', { method: 'POST', body: { recipientId } }),
-  instagramBackfillProfiles: () =>
-    request<{ checked: number; updated: number; failed: number }>('/instagram/backfill-profiles', { method: 'POST' }),
+  instagramBackfillProfiles: (force = false) =>
+    request<{ checked: number; updated: number; failed: number }>(`/instagram/backfill-profiles${force ? '?force=true' : ''}`, { method: 'POST' }),
 
   orders: (query: { status?: string; limit?: number } = {}) => {
     const params = new URLSearchParams();
@@ -512,6 +542,8 @@ export const api = {
     request<{ matched: boolean }>(`/automations/${id}/test-trigger`, { method: 'POST', body: { text } }),
 
   channels: () => request<ChannelConnection[]>('/channels'),
+  channelShopLink: (platform: 'BALE' | 'RUBIKA') =>
+    request<{ link: string | null; code: string; botUsername: string }>(`/channels/shop-link?platform=${platform}`),
   connectChannel: (body: { platform: ChannelConnection['platform']; externalId: string; displayName?: string; username?: string; avatarUrl?: string; secret?: string; expiresAt?: string }) =>
     request<ChannelConnection>('/channels/connect', { method: 'POST', body }),
   disconnectChannel: (id: string) =>
