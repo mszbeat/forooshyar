@@ -154,6 +154,8 @@ API_PROXY_TARGET = https://forooshyar-api.onrender.com
 | `DATABASE_URL` | از دیتابیس Render (`Internal Database URL`) | اگر `DB_*` کامل ست نشود، API همین را می‌خواند |
 | `JWT_SECRET` | `openssl rand -base64 48` یا Generate در Render | کمتر از ۳۲ کاراکتر → برنامه بالا نمی‌آید |
 | `HOST` | `0.0.0.0` | با `127.0.0.1` از بیرون دیده نمی‌شود (خطای «No open ports») |
+| `FRONTEND_URL` | `https://forooshyar-lac.vercel.app` | دامنهٔ عمومی پنل برای بازگشت از پرداخت موفق یا لغوشده. اگر پنل روی دامنهٔ دیگری است، آدرس پنل را جایگزین کنید. |
+| `PUBLIC_API_URL` | `https://forooshyar.onrender.com` | آدرس عمومی API برای ساخت لینک درگاه و وب‌هوک‌ها |
 | `PORT` | **ست نکن** | Render خودش تزریق می‌کند |
 | `CORS_ORIGINS` | خالی | پنل هم‌مبدأ است |
 | `AUDIT_LOG_READS` | `false` | خواندن‌ها فقط در لاگ |

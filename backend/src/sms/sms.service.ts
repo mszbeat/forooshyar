@@ -95,7 +95,7 @@ export class SmsService {
       return this.sendOtpViaTemplate(phone, code, category, shopId);
     }
     if (this.configured && this.senderNumber) {
-      return this.send(phone, `کد تأیید فروش‌یار: ${code}`, category, shopId);
+      return this.send(phone, `کد تأیید سلورا: ${code}`, category, shopId);
     }
     this.logger.log(`[MOCK SMS] ${category} ${this.mask(phone)}${process.env.NODE_ENV !== 'production' ? ` code=${code}` : ''}`);
     this.audit.record({ action: 'sms.mock_sent', entity: 'sms', shopId, meta: { category, phone: this.mask(phone) } });

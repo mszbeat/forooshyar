@@ -127,12 +127,12 @@ export default function AdminOverviewPage() {
         <div className="adm-kpi">
           <span className="lb">فروشگاه‌ها</span>
           <span className="vl num">{faNum(counts.shops)}</span>
-          <span className="ft">shops</span>
+          <span className="ft">{faNum(counts.users)} کاربر</span>
         </div>
         <div className="adm-kpi">
           <span className="lb">محصولات</span>
           <span className="vl num">{faNum(counts.products)}</span>
-          <span className="ft">{faNum(counts.variants)} واریانت</span>
+          <span className="ft">{faNum(counts.variants)} تنوع</span>
         </div>
         <div className="adm-kpi">
           <span className="lb">سفارش‌ها</span>
@@ -147,10 +147,10 @@ export default function AdminOverviewPage() {
         <div className={`adm-kpi ${counts.waiting > 0 ? 'k-warn' : ''}`}>
           <span className="lb">در انتظار شارژ</span>
           <span className="vl num">{faNum(counts.waiting)}</span>
-          <span className="ft">waitlist</span>
+          <span className="ft">درخواست موجودی</span>
         </div>
         <div className="adm-kpi">
-          <span className="lb">آپ‌تایم</span>
+          <span className="lb">زمان فعالیت</span>
           <span className="vl num">{faNum(Math.floor(runtime.uptimeSec / 60))}<small style={{ fontSize: 12, fontWeight: 600 }}> دقیقه</small></span>
           <span className="ft ltr">node {runtime.node} · {faNum(runtime.memoryMb)}MB</span>
         </div>

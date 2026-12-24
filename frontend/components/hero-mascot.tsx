@@ -23,7 +23,7 @@ export function HeroMascot({ size = 180 }: { size?: number }) {
   }, []);
 
   return (
-    <div ref={rootRef} className="hero-mascot" role="img" aria-label="ماسکات فروش‌یار">
+    <div ref={rootRef} className="hero-mascot" role="img" aria-label="ماسکات سلورا">
       <BrandMascot size={size} animated={visible} float={visible} />
     </div>
   );

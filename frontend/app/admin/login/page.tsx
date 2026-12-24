@@ -5,8 +5,7 @@ import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminApi, adminToken, AdminError } from '@/lib/admin';
 import { Field, Spinner } from '@/components/ui';
-import Link from 'next/link';
-import { ThemeToggle } from '@/components/theme';
+import { BrandLogo } from '@/components/brand-logo';
 import { IconAlertCircle, IconArrowLeft, IconCheckCircle, IconEye, IconShield } from '@/components/icons';
 
 const CHECKS = [
@@ -82,20 +81,19 @@ export default function AdminLoginPage() {
 
   return (
     <div className="adm-login">
-      <div className="authx-page-tools"><Link href="/" className="authx-home" aria-label="رفتن به صفحهٔ اصلی سایت"><span>صفحهٔ اصلی</span></Link><ThemeToggle /></div>
       <aside className="adm-login-side">
         <div className="adm-brand" style={{ borderBottom: '1px solid rgba(255,255,255,0.12)', paddingBottom: 16 }}>
-          <span className="glyph"><IconShield size={19} /></span>
+          <span className="glyph"><BrandLogo size={38} /></span>
           <div>
-            <div className="nm">فروش‌یار</div>
-            <div className="rl">CONTROL ROOM</div>
+            <div className="nm">سلورا</div>
+            <div className="rl">مدیریت سامانه</div>
           </div>
         </div>
 
         <h2>
-          یک جا برای همه‌ی
+          پنل مدیریت
           <br />
-          <em>تنظیمات حساس</em> سامانه.
+          <em>سلورا</em>
         </h2>
         <p>
           مدل زبانی، توکن ربات، اتصال دیتابیس و درگاه پرداخت — همه از همین پنل، بدون دست‌زدن
@@ -107,7 +105,7 @@ export default function AdminLoginPage() {
             <div className="adm-check" key={check.key}>
               <span className="ico"><IconCheckCircle size={14} /></span>
               <span>{check.label}</span>
-              <span className="mono">{check.key}</span>
+
             </div>
           ))}
         </div>
