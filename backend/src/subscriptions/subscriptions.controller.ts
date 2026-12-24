@@ -64,15 +64,15 @@ export class SubscriptionsController {
     const home = shopOrigin();
     const name = summary.planName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>پرداخت آزمایشی اشتراک</title></head>
-<body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#070807;color:#f7f8f8;font:400 15px/1.9 Vazirmatn,Tahoma,system-ui,sans-serif">
-<div style="box-sizing:border-box;max-width:440px;width:92%;background:#151715;border:1px solid #313832;border-radius:18px;padding:28px">
-<header style="margin-bottom:20px"><a style="color:#83f2bf;text-decoration:none;font-size:20px" href="${home}/">فروش‌یار</a></header>
-<div style="font-size:14px;color:#b8c2bb">درگاه آزمایشی · هیچ پولی جابه‌جا نمی‌شود</div>
+<body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#050909;color:#f7f8f8;font:400 15px/1.9 Vazirmatn,Tahoma,system-ui,sans-serif">
+<div style="box-sizing:border-box;max-width:440px;width:92%;background:#10191b;border:1px solid #2a4144;border-radius:18px;padding:28px">
+<header style="margin-bottom:20px"><a style="display:inline-flex;align-items:center;gap:10px;color:#91cfd2;text-decoration:none;font-size:20px" href="${home}/"><img src="${home}/brand/sellora-s5.png" width="36" height="36" alt="" style="border-radius:29%">سلورا</a></header>
+<div style="font-size:14px;color:#b6c7c9">درگاه آزمایشی · هیچ پولی جابه‌جا نمی‌شود</div>
 <h1 style="font-size:20px;margin:8px 0">اشتراک ${name}</h1>
 <p style="color:#c3c7d1">${summary.months.toLocaleString('fa-IR')} ماه${summary.extraInstagram ? ` + ${summary.extraInstagram.toLocaleString('fa-IR')} پیج اینستاگرام اضافه` : ''}</p>
 <p style="font-size:22px;font-weight:800">${toman(summary.amount)}</p>
 <div style="display:grid;gap:10px;margin-top:18px">
-<a href="./${encodeURIComponent(authority)}/confirm?ok=1" style="display:block;text-align:center;background:#83f2bf;color:#091310;border-radius:12px;padding:13px;text-decoration:none;font-weight:700">پرداخت موفق (آزمایشی)</a>
+<a href="./${encodeURIComponent(authority)}/confirm?ok=1" style="display:block;text-align:center;background:#08656b;color:#ffffff;border-radius:12px;padding:13px;text-decoration:none;font-weight:700">پرداخت موفق (آزمایشی)</a>
 <a href="./${encodeURIComponent(authority)}/confirm?ok=0" style="display:block;text-align:center;border:1px solid #262a33;color:#c3c7d1;border-radius:12px;padding:13px;text-decoration:none">انصراف</a>
 </div><footer style="margin-top:18px"><a style="color:#ddd" href="${home}/support">پشتیبانی</a> · <a style="color:#ddd" href="${home}/terms">شرایط استفاده</a></footer></div></body></html>`;
     return res.type('html').send(html);

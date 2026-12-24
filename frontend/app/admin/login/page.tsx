@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminApi, adminToken, AdminError } from '@/lib/admin';
 import { Field, Spinner } from '@/components/ui';
+import { BrandLogo } from '@/components/brand-logo';
 import { IconAlertCircle, IconArrowLeft, IconCheckCircle, IconEye, IconShield } from '@/components/icons';
 
 const CHECKS = [
@@ -82,9 +83,9 @@ export default function AdminLoginPage() {
     <div className="adm-login">
       <aside className="adm-login-side">
         <div className="adm-brand" style={{ borderBottom: '1px solid rgba(255,255,255,0.12)', paddingBottom: 16 }}>
-          <span className="glyph"><IconShield size={19} /></span>
+          <span className="glyph"><BrandLogo size={38} /></span>
           <div>
-            <div className="nm">فروش‌یار</div>
+            <div className="nm">سلورا</div>
             <div className="rl">مدیریت سامانه</div>
           </div>
         </div>
@@ -92,7 +93,7 @@ export default function AdminLoginPage() {
         <h2>
           پنل مدیریت
           <br />
-          <em>فروش‌یار</em>
+          <em>سلورا</em>
         </h2>
         <p>
           مدل زبانی، توکن ربات، اتصال دیتابیس و درگاه پرداخت — همه از همین پنل، بدون دست‌زدن

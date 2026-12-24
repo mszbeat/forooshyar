@@ -66,7 +66,7 @@ export default function Home() {
                 <span>با هر گفت‌وگو</span>
               </h1>
               <p>
-                فروش‌یار پیام‌های مشتریان را به فارسی جواب می‌دهد، قیمت و موجودی را از فروشگاه شما می‌خواند و
+                سلورا پیام‌های مشتریان را به فارسی جواب می‌دهد، قیمت و موجودی را از فروشگاه شما می‌خواند و
                 سفارش را در همان گفت‌وگو ثبت می‌کند.
               </p>
               <div className="fy-buttons">
@@ -101,7 +101,7 @@ export default function Home() {
                 src="/brand/yar.webp"
                 width="510"
                 height="510"
-                alt="دستیار هوشمند فروش‌یار"
+                alt="دستیار هوشمند سلورا"
               />
               <div className="fy-float insta">
                 <PlatformIcon platform="INSTAGRAM" size={38} />
@@ -147,7 +147,7 @@ export default function Home() {
             <h2>
               مشتری چه می‌پرسد؟
               <br />
-              فروش‌یار چه می‌گوید؟
+              سلورا چه می‌گوید؟
             </h2>
             <p>یک موضوع را انتخاب کنید تا پاسخ دستیار یک فروشگاه نمونه را ببینید.</p>
             <div className="fy-options">

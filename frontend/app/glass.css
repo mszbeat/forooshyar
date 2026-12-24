@@ -17,11 +17,11 @@ body {
   aspect-ratio: 1;
   top: -33%;
   left: -10%;
-  background: radial-gradient(closest-side, #48cb8c1a, transparent);
+  background: radial-gradient(closest-side, #167e8842, transparent);
 }
 .ambient i + i {
   inset: auto -19% -47% auto;
-  background: radial-gradient(closest-side, #9faf9118, transparent);
+  background: radial-gradient(closest-side, #17687236, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
   .ambient i {
@@ -76,12 +76,53 @@ body {
 .shell .fy-bottom,
 .site-footer {
   background: var(--bar);
-  -webkit-backdrop-filter: blur(18px) saturate(125%);
-  backdrop-filter: blur(18px) saturate(125%);
+  background: color-mix(in srgb, var(--bg) 64%, var(--bar));
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  backdrop-filter: blur(26px) saturate(145%);
+}
+.fy-header.fy {
+  width: min(1240px, 94%);
+  margin: 16px auto 0;
+  top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  box-shadow: inset 0 1px var(--shine), var(--sh-sm);
+  background-image: linear-gradient(155deg, var(--shine), transparent 44%);
 }
 .fy-nav {
-  height: 76px;
+  width: auto;
+  padding-inline: clamp(14px, 2vw, 30px);
+  height: 72px;
 }
+.sellora-brand-mark {
+  border-radius: 28%;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.sellora-name {
+  display: grid;
+  gap: 4px;
+  line-height: 1;
+  text-align: center;
+}
+.sellora-name small {
+  font: 600 .34em/1 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .21em;
+  color: var(--ink-3);
+}
+.fy-nav .btn-primary, .fy-buttons .btn, .fy-options .btn {
+  border-radius: 99px;
+}
+.fy-buttons .btn-outline {
+  background: var(--glass);
+  border: 1px solid var(--line-strong);
+  box-shadow: inset 0 1px var(--shine);
+}
+.fy-buttons .btn-outline:hover {
+  border-color: var(--brand);
+}
+
 .site-footer {
   border-block-start: 1px solid var(--line);
   margin-top: auto;
@@ -120,7 +161,7 @@ body {
 .site-footer.compact .fy-word {
   font-size: 1.08rem;
 }
-.site-footer.compact .fy-word svg {
+.site-footer.compact .sellora-brand-mark {
   width: 28px;
   height: 28px;
 }
@@ -140,7 +181,7 @@ body {
 .workspace-site summary::-webkit-details-marker {
   display: none;
 }
-.workspace-site[open] summary svg + svg {
+.workspace-site[open] summary > svg {
   transform: rotate(180deg);
 }
 .workspace-site nav {
@@ -170,12 +211,44 @@ body {
   border: 1px solid var(--brand-200);
   font-size: 0.84rem;
 }
+/* Curved reflections behind the artwork, clipped by the landing page. */
+.fy-sky {
+  position: relative;
+  isolation: isolate;
+}
+.fy-sky::before,
+.fy-sky::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  inset: -100px -8% -60px;
+  opacity: .32;
+  background:
+    radial-gradient(ellipse 67% 92% at 43% -26%, transparent 76%, #12697655 87%, #32909c90 95%, #8cd3d97d 96%, #07545b60 96.3%, transparent 98%),
+    radial-gradient(ellipse 81% 116% at 28% -42%, transparent 82%, #28768175 97%, #8ed6de70 97.4%, transparent 98%),
+    radial-gradient(ellipse 56% 66% at 31% 51%, #07545bb0, transparent 70%);
+  mask-image: linear-gradient(100deg, black 16%, #0009 43%, transparent 69%);
+}
+.fy-sky::after {
+  transform: rotate(180deg);
+  inset: 17% -22% -29% -4%;
+  opacity: .19;
+}
+html[data-theme='dark'] .fy-sky::before {
+  opacity: .79;
+}
+html[data-theme='dark'] .fy-sky::after {
+  opacity: .44;
+}
 .fy .fy-art {
-  background: radial-gradient(ellipse at 48% 50%, #6feaa81a, transparent 70%);
+  background: radial-gradient(ellipse at 48% 50%, #3eaeba26, transparent 70%);
 }
 .fy .fy-art > img {
   width: 86%;
   bottom: -2%;
+  z-index: 2;
+  pointer-events: none;
 }
 .fy-ring.one {
   border-color: var(--brand-200);
@@ -188,18 +261,24 @@ body {
 }
 .fy .fy-float,
 .fy .fy-telegram {
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: linear-gradient(120deg, var(--shine), transparent 70%), var(--bar);
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
   box-shadow:
     var(--sh-md),
     inset 0 1px var(--shine);
-  transform: none;
 }
 .fy .fy-float.insta {
-  top: 17%;
+  top: 12%;
+  right: -1%;
+  z-index: 1;
+}
+.fy .fy-float.order {
+  z-index: 3;
 }
 .fy .fy-telegram {
-  left: 10%;
+  z-index: 1;
+  left: 9%;
   top: 22%;
 }
 .fy .fy-channels,
@@ -221,6 +300,7 @@ body {
   border: 1px solid var(--line);
 }
 .fy .fy-channels,
+.fy .plan-card,
 .land .plan-summary,
 .land .plan-detail-main,
 .fy .fy-chat,
@@ -236,12 +316,31 @@ body {
   background: var(--surface-2);
   color: var(--ink);
 }
+.fy .plan-card-offer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 100%;
+  gap: 4px 8px;
+}
+@media (min-width: 521px) {
+  .fy .plan-card-price {
+    min-height: 4.2rem;
+    align-content: flex-end;
+  }
+  .fy .plan-card-limits {
+    min-height: 3.2rem;
+  }
+}
 .fy .plan-card-popular {
   background: var(--grad-soft), var(--glass);
   border-color: var(--brand);
 }
-.fy .plan-card::before {
-  background: linear-gradient(90deg, transparent, var(--brand), transparent);
+/* Never paint a hover layer over prices or features. */
+.fy .plan-card:is(:hover, :focus-visible) {
+  color: var(--ink);
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand-200), var(--sh-brand);
 }
 .fy .plan-popular-badge,
 .land .plan-month.active {
@@ -271,7 +370,11 @@ body {
 }
 .authx-visual img {
   mask-image: linear-gradient(black 80%, transparent);
-  filter: none;
+}
+.fy-art > img,
+.authx-visual img,
+.fy-welcome img {
+  filter: hue-rotate(28deg) saturate(.85);
 }
 .authx .authx-form-side {
   padding-block: 44px;
@@ -295,14 +398,14 @@ body {
 }
 body .adm-login-side h2 em {
   background: none;
-  color: #88edbd;
+  color: #92d8dd;
 }
 .shell .topbar,
 .adm-shell .adm-top {
   flex-shrink: 0;
 }
 body .overlay {
-  background: #030604a6;
+  background: #020607b5;
   backdrop-filter: blur(6px);
 }
 body :is(.input, .textarea, .select) {
@@ -547,18 +650,43 @@ body :is(.input, .textarea, .select):focus {
     padding-bottom: 36px;
   }
   .shell:not(:has(.conv-full)) .site-footer {
-    padding-bottom: calc(74px + env(safe-area-inset-bottom));
+    padding-bottom: calc(94px + env(safe-area-inset-bottom));
   }
   .shell .topbar {
     gap: 7px;
   }
 }
+@media (min-width: 821px) and (max-width: 1150px) {
+  .fy .fy-float.insta {
+    top: 2%;
+    right: -6%;
+    scale: .84;
+  }
+}
 @media (max-width: 820px) {
+  .fy-sky::before {
+    inset: 27% -48% 3%;
+    mask-image: radial-gradient(closest-side, black, transparent 100%);
+  }
+  .fy-sky::after { display: none; }
+  .fy-header.fy {
+    width: calc(100% - 18px);
+    margin-top: 9px;
+    top: 8px;
+    border-radius: 23px;
+  }
   .fy-nav {
-    height: 68px;
+    height: 60px;
+    padding-inline: 10px;
+  }
+  .fy-nav nav.open {
+    top: calc(100% + 8px);
+    border-radius: 22px;
+    border: 1px solid var(--line);
   }
   .fy .fy-float.insta {
-    top: 5%;
+    right: -4%;
+    top: -2%;
   }
   .fy .fy-telegram {
     left: 5%;
@@ -639,15 +767,24 @@ body :is(.input, .textarea, .select):focus {
     font-size: 0.83rem;
     gap: 6px 12px;
   }
-  .workspace-site summary svg + svg {
+  .workspace-site summary > svg {
     display: none;
   }
 }
+@media (max-width: 440px) {
+  .fy-nav { gap: 4px; }
+  .fy-actions { gap: 9px; }
+  .fy-actions .btn-primary { font-size: .84rem; padding-inline: 11px; }
+}
 @media (max-width: 380px) {
+  .fy-actions { gap: 6px; }
+  .fy-word .sellora-brand-mark { width: 29px; height: 29px; }
+  .fy-nav { padding-inline: 6px; }
+  .fy-actions .btn-primary { padding-inline: 8px; }
   .fy .fy-float.insta {
-    top: 1%;
+    top: -6%;
     right: -9%;
-    scale: .7;
+    scale: .73;
   }
   .fy-buttons {
     flex-wrap: wrap;
@@ -667,6 +804,9 @@ body :is(.input, .textarea, .select):focus {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .fy .plan-card {
+    transition: none;
+  }
   .fy .fy-chat > div {
     animation: none;
   }

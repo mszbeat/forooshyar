@@ -636,7 +636,7 @@ export class InstagramService {
 
     const result = await this.provider.sendMessage(account.id, {
       recipientId: target,
-      message: 'پیام آزمایشی از فروش‌یار — اتصال اینستاگرام درست کار می‌کند ✅',
+      message: 'پیام آزمایشی از سلورا — اتصال اینستاگرام درست کار می‌کند ✅',
     });
     this.audit.record({
       action: result.ok ? 'instagram.test_sent' : 'instagram.test_failed',

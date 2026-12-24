@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
+import { brand } from '@/lib/brand';
 import { BrandLogo } from '@/components/brand-logo';
 import { ThemeToggle } from '@/components/theme';
 import { Menu, X, ChevronDown, LifeBuoy, PanelsTopLeft } from 'lucide-react';
@@ -17,9 +18,12 @@ const sections = [
 ];
 function Wordmark() {
   return (
-    <Link className="fy-word" href="/" aria-label="فروش‌یار، خانه">
+    <Link className="fy-word" href="/" aria-label={`${brand.name}، خانه`}>
       <BrandLogo size={40} />
-      فروش‌یار
+      <span className="sellora-name">
+        {brand.name}
+        <small dir="ltr">{brand.latin}</small>
+      </span>
     </Link>
   );
 }
@@ -103,7 +107,7 @@ export function WorkspaceSiteMenu() {
   }, []);
   return (
     <details className="workspace-site" ref={ref}>
-      <summary aria-label="منوی سایت فروش‌یار">
+      <summary aria-label={`منوی سایت ${brand.name}`}>
         <BrandLogo size={30} />
         <ChevronDown size={14} />
       </summary>

@@ -1,10 +1,4 @@
-/* ==========================================================================
-   فروش‌یار — Design System v4 «Aurora»
-   الهام از Linear / Vercel / Raycast: تیره‌ی عمیق، شیشه، گرادیان نورانی،
-   تایپوگرافی فشرده و دقیق. فارسی و راست‌چین، با فونت وزیرمتن + استعداد.
-   همه‌ی کلاس‌های ساختاری نسخه‌های قبل حفظ شده‌اند تا هیچ منطقی نشکند؛
-   فقط ظاهر کاملاً بازسازی شده است.
-   ========================================================================== */
+/* سلورا — پایه‌های رابط راست‌به‌چپ */
 
 /* 1. Tokens ---------------------------------------------------------------- */
 :root {
@@ -161,8 +155,6 @@
 [data-theme='dark'] body::before { mix-blend-mode: screen; opacity: var(--grain-opacity); }
 [data-theme='dark'] body { background: var(--bg); }
 [data-theme='dark'] .input:focus, [data-theme='dark'] .textarea:focus, [data-theme='dark'] .select:focus { background: var(--surface-2); }
-[data-theme='dark'] .btn-primary { --btn-bg: linear-gradient(135deg, #8b7cff, #5a48e8 60%, #3b82f6); --btn-fg: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), var(--sh-brand); }
-[data-theme='dark'] .btn-primary:hover { --btn-bg: linear-gradient(135deg, #9d8fff, #6d5cff 60%, #4f7cff); }
 [data-theme='dark'] .btn-soft { --btn-bg: var(--brand-100); --btn-fg: var(--brand-700); --btn-bd: var(--brand-200); }
 [data-theme='dark'] .btn-soft:hover { --btn-bg: var(--brand-200); }
 [data-theme='dark'] .btn-outline { --btn-bg: var(--surface-2); }
@@ -396,7 +388,7 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 .btn:hover:not(:disabled) { transform: translateY(-1px); }
 .btn:active:not(:disabled) { transform: translateY(0); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-primary { --btn-bg: linear-gradient(135deg, #7c6cff, #5a48e8 60%, #3b82f6); --btn-fg: #fff; --btn-bd: transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), var(--sh-brand); }
+.btn-primary { --btn-bg: var(--grad); --btn-fg: #fff; --btn-bd: transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), var(--sh-brand); }
 .btn-primary:hover { filter: brightness(1.08); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 14px 36px -12px rgba(50,223,152,.65); }
 .btn-soft { --btn-bg: var(--brand-50); --btn-fg: var(--brand-700); --btn-bd: var(--brand-100); }
 .btn-soft:hover { --btn-bg: var(--brand-100); }

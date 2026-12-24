@@ -107,9 +107,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
       />
       <aside className="adm-side">
         <div className="adm-brand">
-          <span className="glyph"><BrandLogo size={38} animated /></span>
+          <span className="glyph"><BrandLogo size={38} /></span>
           <div>
-            <div className="nm">فروش‌یار</div>
+            <div className="nm">سلورا</div>
             <div className="rl">مدیریت سامانه</div>
           </div>
           <button

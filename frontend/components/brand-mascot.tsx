@@ -31,7 +31,7 @@ const EYES: Record<'face', { left: number; top: number; w: number; h: number }[]
 };
 
 /**
- * ماسکات فروش‌یار — ربات سه‌بعدی تأییدشده با شخصیت کول.
+ * ماسکات سلورا — ربات سه‌بعدی تأییدشده با شخصیت کول.
  *
  * فقط دو حرکت دارد: پلک‌زدن (`.robot-eyelid` روی چشم‌ها) و در صورت `float`
  * شناورشدن ملایم بالا/پایین. هیچ چرخش/واکنش/ترانسفورم دیگری نیست تا طراحی
@@ -43,7 +43,7 @@ export function BrandMascot({ size = 30, animated = true, float = false, classNa
     <span
       className={`brand-mascot ${animated ? 'brand-mascot-animated' : ''} ${float ? 'brand-mascot-float' : ''} ${className ?? ''}`}
       role="img"
-      aria-label="فروش‌یار"
+      aria-label="سلورا"
       style={{
         position: 'relative',
         display: 'inline-block',

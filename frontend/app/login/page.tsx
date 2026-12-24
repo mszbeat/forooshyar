@@ -200,7 +200,7 @@ export default function LoginPage() {
     <div className={`authx ${isRegister ? 'register' : 'login'}`}>
       <aside className="authx-visual">
         <img alt="" src="/brand/yar.webp" width="420" height="420" />
-        <h2>{isRegister ? 'دستیار فروشگاهتان را بسازید' : 'به فروش‌یار خوش آمدید'}</h2>
+        <h2>{isRegister ? 'دستیار فروشگاهتان را بسازید' : 'به سلورا خوش آمدید'}</h2>
         <p>گفت‌وگو، سفارش و موجودی فروشگاه را یک‌جا مدیریت کنید.</p>
       </aside>
 
@@ -584,7 +584,7 @@ export default function LoginPage() {
                       <Link href="/privacy" target="_blank" rel="noreferrer">
                         حریم خصوصی
                       </Link>{' '}
-                      فروش‌یار را می‌پذیرم.
+                      سلورا را می‌پذیرم.
                     </span>
                   </label>
                   {fieldErrors.terms && (

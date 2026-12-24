@@ -10,34 +10,27 @@ import './studio.css';
 import './workspace.css';
 import './glass.css';
 import { SiteFrame } from '@/components/site-frame';
+import { brand } from '@/lib/brand';
+
+const social = {
+  title: `${brand.name} — ${brand.tagline}`,
+  description: brand.description,
+  images: [brand.logo.markPng],
+};
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://forooshyar.ir'),
-  title: 'فروش‌یار — دستیار فروش فارسی برای فروشگاه‌های آنلاین',
-  description:
-    'فروش‌یار به سؤال‌های مشتریان شما در تلگرام و اینستاگرام از کاتالوگ زنده فروشگاه پاسخ می‌دهد؛ قیمت و موجودی همیشه از دیتابیس خودتان می‌آید.',
-  applicationName: 'فروش‌یار',
-  keywords: ['فروش‌یار', 'دستیار فروش', 'فروشگاه اینستاگرام', 'پاسخ خودکار', 'پنل فروشنده'],
-  openGraph: {
-    type: 'website',
-    locale: 'fa_IR',
-    siteName: 'فروش‌یار',
-    title: 'فروش‌یار — دستیار فروش فارسی',
-    description:
-      'پاسخ خودکار به مشتریان در تلگرام و اینستاگرام، از کاتالوگ زنده فروشگاه شما؛ قیمت و موجودی همیشه واقعی.',
-    images: ['/brand/yar.webp'],
-  },
-  twitter: {
-    card: 'summary',
-    title: 'فروش‌یار — دستیار فروش فارسی',
-    description:
-      'پاسخ خودکار به مشتریان در تلگرام و اینستاگرام، از کاتالوگ زنده فروشگاه شما؛ قیمت و موجودی همیشه واقعی.',
-    images: ['/brand/yar.webp'],
-  },
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://forooshyar-lac.vercel.app'),
+  title: `${social.title} برای فروشگاه‌های آنلاین`,
+  description: brand.description,
+  applicationName: brand.name,
+  keywords: [brand.name, brand.latin, 'دستیار فروش', 'فروشگاه اینستاگرام', 'پاسخ خودکار', 'پنل فروشنده'],
+  openGraph: { ...social, type: 'website', locale: 'fa_IR', siteName: brand.name },
+  twitter: { ...social, card: 'summary' },
+  icons: { apple: brand.logo.markPng },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#080908',
+  themeColor: brand.colors.ink,
   width: 'device-width',
   initialScale: 1,
 };
