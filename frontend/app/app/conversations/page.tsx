@@ -88,6 +88,7 @@ export default function ConversationsPage() {
   // پیوند عمیق: فقط یک بار در بارگذاری اولیه.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get('filter') === 'pending') setFilter('pending');
     const chat = params.get('chat');
     if (chat) void open(chat, params.get('msg'));
   }, [open]);
@@ -240,7 +241,7 @@ export default function ConversationsPage() {
                     <IconChat size={22} />
                     <p>
                       {items.length === 0
-                        ? 'هنوز کسی به بات پیام نداده. لینک فروشگاه را در بیو اینستاگرام بگذارید تا اولین گفتگو همین‌جا سبز شود.'
+                        ? 'هنوز پیامی دریافت نکرده‌اید.'
                         : 'گفتگویی با این فیلتر نیست.'}
                     </p>
                   </div>

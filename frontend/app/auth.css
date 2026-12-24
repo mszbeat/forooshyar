@@ -1,137 +1,32 @@
-/* ==========================================================================
-   صفحه‌ی ورود و ثبت‌نام v4 «Aurora» — دو نیمه با پنل گرادیانی
-   جابه‌جایی با transform واقعی انجام می‌شود: هر دو پنل همیشه در DOM هستند
-   و با translateX به سمت دیگر می‌لغزند تا کاربر حرکت را ببیند. در RTL فرم
-   اول (راست) و پنل دوم (چپ) است؛ در ثبت‌نام فرم به چپ و پنل به راست می‌رود.
-   ========================================================================== */
-.authx {
-  position: relative; display: flex; justify-content: center;
-  min-height: 100dvh; background: var(--bg); isolation: isolate; overflow: hidden;
-}
-.authx-form-side, .authx-visual { flex: 0 0 650px; min-width: 0; }
-@media (max-width: 1320px) {
-  .authx-form-side, .authx-visual { flex: 0 0 50%; }
-}
-/* چیدمان پایه (ورود): فرم راست، پنل چپ. order صریح است تا مستقل از ترتیب DOM
-   و جهت RTL باشد؛ جابه‌جایی ثبت‌نام با transform انجام می‌شود. */
-.authx-form-side { order: 1; position: relative; z-index: 1; transition: transform .65s cubic-bezier(.22,1,.36,1); will-change: transform; }
-.authx-visual { order: 2; position: relative; z-index: 2; transition: transform .65s cubic-bezier(.22,1,.36,1); will-change: transform; }
-/* در ثبت‌نام: فرم به چپ (جای پنل) و پنل به راست (جای فرم) می‌لغزد. */
-.authx.register .authx-form-side { transform: translateX(-100%); }
-.authx.register .authx-visual { transform: translateX(100%); }
-@keyframes authx-slide-in {
-  from { opacity: 0; transform: translateY(10px) scale(.985); filter: blur(2px); }
-  to { opacity: 1; transform: none; filter: none; }
-}
-.authx-form-side::before {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  /* فرم و پنل تصویری از یک رنگ پایه استفاده می‌کنند؛ بدون زمینه‌ی خاکستری/گرادیانی. */
-  background: var(--bg);
-}
-.authx-form-side {
-  position: relative; display: grid; place-items: center;
-  padding: 28px 24px; min-height: 100dvh;
-}
-.authx-form-card { width: min(400px, 100%); position: relative; z-index: 1; }
-.authx-visual {
-  color: #f7f8f8;
-  min-height: 100dvh;
-  display: flex; flex-direction: column;
-  /* حاشیه‌ی بیرونی پنل با زمینه‌ی صفحه هماهنگ می‌شود؛ خود کارت داخل آن تیره می‌ماند. */
-  background: var(--bg);
-}
-.authx-visual-card {
-  position: relative; margin: 14px; border-radius: 28px; overflow: hidden;
-  flex: 1 1 auto; min-height: calc(100dvh - 28px);
-  /* ظاهر قبلی پنل تصویری حفظ شود؛ در حالت روز هم زیر متن سفید، زمینه‌ی تیره دارد. */
-  background:
-    radial-gradient(80% 55% at 80% 8%, rgba(124,108,255,.32), transparent 70%),
-    radial-gradient(70% 60% at 8% 94%, rgba(34,211,238,.14), transparent 68%),
-    linear-gradient(145deg, #08090a, #0c0d10 68%, #08090a);
-  border: 1px solid rgba(255,255,255,.1);
-  box-shadow: 0 34px 80px -34px rgba(8,9,10,.6), inset 0 1px 0 rgba(255,255,255,.08);
-}
-.authx-visual::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.5;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.13'/%3E%3C/svg%3E");
-  mix-blend-mode: overlay;
-}
-.authx-glow { position: absolute; width: 420px; height: 420px; border-radius: 50%; filter: blur(10px); background: radial-gradient(circle, rgba(139,124,255,.45), transparent 62%); animation: authxBreath 9s ease-in-out infinite; pointer-events: none; }
-.authx-glow.b { inset-inline-start: -140px; inset-block-start: 42%; animation-delay: -4s; opacity: 0.75; }
-@keyframes authxBreath { 0%, 100% { transform: scale(1) translateY(0); opacity: 0.85; } 50% { transform: scale(1.14) translateY(-16px); opacity: 0.55; } }
-.authx-visual-inner { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 26px; padding: 34px 36px 30px; }
-.authx-brand { display: flex; align-items: center; gap: 11px; }
-.authx-brand .mark { width: 44px; height: 44px; display: grid; place-items: center; background: transparent; color: #fff; }
-.authx-brand .name { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
-.authx-brand .role { font-size: 11.5px; color: rgba(247,248,248,.55); margin-top: -1px; }
-.authx-copy { animation: authxRise 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.authx-copy .kick { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; color: #c9c2ff; background: rgba(139,124,255,.14); border: 1px solid rgba(139,124,255,.3); border-radius: 999px; padding: 4px 12px; margin-bottom: 18px; }
-.authx-copy h2 { font-size: clamp(23px, 2.3vw, 29px); font-weight: 800; line-height: 1.42; letter-spacing: -0.03em; color: #fdfdfd; font-family: var(--font-display); }
-.authx-copy h2 em { font-style: normal; background: linear-gradient(135deg, #a99bff, #67e8f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.authx-copy p { margin-top: 14px; font-size: 13.5px; line-height: 2; color: rgba(247,248,248,.66); max-width: 40ch; }
-.authx-chat { display: grid; gap: 10px; margin-top: 26px; }
-.authx-bubble { max-width: 88%; padding: 10px 14px; font-size: 12.5px; line-height: 1.85; border-radius: 16px; animation: authxBubble 0.62s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.authx-bubble.in { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.14); color: #f7f8f8; border-start-start-radius: 5px; animation-delay: 0.15s; }
-.authx-bubble.out { justify-self: end; background: #f7f8f8; color: #12101f; border-start-end-radius: 5px; font-weight: 600; animation-delay: 0.55s; }
-.authx-bubble.out b { color: #5a48e8; font-weight: 800; }
-.authx-feats { display: grid; gap: 12px; margin-top: 24px; }
-.authx-feat { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; line-height: 1.8; color: rgba(247,248,248,.74); animation: authxRise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.authx-feat:nth-child(2) { animation-delay: 0.08s; }
-.authx-feat:nth-child(3) { animation-delay: 0.16s; }
-.authx-feat .tick { flex: 0 0 auto; width: 19px; height: 19px; margin-top: 2px; border-radius: 6px; display: grid; place-items: center; background: rgba(52,211,153,.14); border: 1px solid rgba(52,211,153,.28); color: #6ee7c8; }
-.authx-foot { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: rgba(247,248,248,.5); }
-.authx-foot .dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
-@keyframes authxBubble { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-@keyframes authxRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@keyframes authxPane { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.authx-page-tools { position: absolute; z-index: 5; inset-block-start: 18px; inset-inline-start: 22px; display: flex; align-items: center; gap: 10px; }
-.authx-mobile-logo { display: none; }
-.authx-home { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); padding: 8px 13px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--surface); transition: all 0.16s var(--ease); }
-.authx-home:hover { color: var(--ink); border-color: var(--line-strong); transform: translateY(-1px); }
-.authx-seam { display: none; }
-.authx-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--surface-2); margin-bottom: 26px; }
-.authx-tabs .thumb { position: absolute; inset-block: 4px; inset-inline-start: 4px; width: calc(50% - 4px); border-radius: var(--r-full); background: var(--grad); box-shadow: var(--sh-brand); transition: transform 0.45s cubic-bezier(0.76, 0, 0.24, 1); }
-.authx.register .authx-tabs .thumb { transform: translateX(-100%); }
-.authx-tabs button { position: relative; z-index: 1; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 700; color: var(--ink-3); padding: 10px; border-radius: var(--r-full); cursor: pointer; transition: color 0.2s; }
-.authx-tabs button[aria-selected='true'] { color: #fff; }
-.authx-pane { animation: authxPane 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.authx-check { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
-.authx-check input { width: 16px; height: 16px; accent-color: var(--brand); cursor: pointer; }
-.authx-note { margin-top: 20px; font-size: 12px; line-height: 1.9; color: var(--ink-3); }
-.authx-terms-error { font-size: 12px; color: var(--danger); margin-top: 6px; }
-.authx-head h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
-.authx-head p { margin-top: 8px; font-size: 13.5px; line-height: 1.95; color: var(--ink-3); }
-.authx-form { display: grid; gap: 12px; margin-top: 20px; }
-.authx-form > * { animation: authxRise .5s cubic-bezier(.22,1,.36,1) both; }
-.authx-form > *:nth-child(2) { animation-delay: .06s; }
-.authx-form > *:nth-child(3) { animation-delay: .12s; }
-.authx-form > *:nth-child(4) { animation-delay: .18s; }
-.authx-form > *:nth-child(5) { animation-delay: .24s; }
-.authx-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.authx-link { border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--brand-700); cursor: pointer; padding: 4px 2px; }
-.authx-link:hover { text-decoration: underline; }
-.authx-submit { width: 100%; height: 48px; font-size: 14.5px; }
-.authx-back { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-3); margin-top: 16px; }
-.authx-back:hover { color: var(--ink); }
-.authx-demo { margin-top: 20px; padding: 13px 15px; border-radius: var(--r-md); border: 1px dashed var(--line-strong); background: var(--surface-2); font-size: 12px; line-height: 1.9; color: var(--ink-2); }
-.authx-demo b { color: var(--ink); }
-@media (max-width: 900px) {
-  .authx { flex-direction: column; justify-content: flex-start; }
-  .authx-form-side, .authx-visual { flex: none; }
-  /* در موبایل جابه‌جایی ترنسفورم ندارد؛ فقط کراس‌فید محتوا. */
-  .authx.register .authx-form-side, .authx.register .authx-visual { transform: none; }
-  /* هدر موبایل: لوگو + دکمه‌ی صفحه‌ی اصلی (بدون متن) + دکمه‌ی تم. */
-  .authx-page-tools { position: static; width: 100%; padding: 12px 16px; justify-content: space-between; }
-  .authx-mobile-logo { display: grid; place-items: center; }
-  .authx-home span { display: none; }
-  .authx-page-tools .theme-toggle { display: inline-flex; }
-  /* پنل روایت در موبایل مخفی است؛ هدر بالا لوگو را نشان می‌دهد. */
-  .authx-visual { display: none; }
-  .authx-form-side { padding: 20px 20px 40px; min-height: 0; width: 100%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .authx-tabs .thumb { transition: none; }
-  .authx-glow { animation: none; }
-  .authx-pane, .authx-copy { animation: none; }
-  .authx-form-side, .authx-visual { animation: none; transition: none; }
-}
+.authx{display:grid;grid-template-columns:1fr 1fr;min-height:100dvh;background:var(--surface);position:relative}
+.authx-page-tools{display:flex;align-items:center;gap:14px;position:absolute;inset-block-start:18px;inset-inline-start:4%;z-index:3}
+.authx-home,.authx-brand,.authx-back,.authx-check,.authx-row{display:flex;align-items:center;gap:9px}
+.authx-home{font:800 1.17rem var(--font-display)}
+.authx-visual{grid-column:2;grid-row:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:35px;text-align:center;margin:20px;border-radius:27px;background:radial-gradient(circle at center 36%,var(--brand-100),var(--brand-50) 65%);gap:15px}
+.authx-visual img{width:min(85%,410px);height:auto;filter:drop-shadow(0 20px 19px #36108920);margin-bottom:20px}
+.authx-visual h2{font:800 clamp(1.45rem,2.4vw,2.18rem) var(--font-display)}
+.authx-visual p,.authx-head p{font-size:1rem;color:var(--ink-2);line-height:1.9;margin:0}
+.authx-form-side{grid-column:1;grid-row:1;display:grid;place-items:center;padding:88px 24px 40px}
+.authx-form-card{width:min(424px,100%);min-width:0}
+.authx-tabs,.authx-methods{display:grid;grid-template-columns:1fr 1fr}
+.authx-tabs{padding:5px;border-radius:14px;background:var(--surface-2);margin-bottom:29px}
+.authx-tabs button,.authx-methods button,.authx-link{font:inherit;font-weight:650;color:var(--ink-3);cursor:pointer;background:none;border:0;padding:10px 0;font-size:.95rem}
+.authx-tabs [aria-selected=true]{background:var(--surface);color:var(--brand);box-shadow:0 2px 6px #28224012;border-radius:10px}
+.authx-head h1{font:800 1.7rem var(--font-display);margin:0 0 7px}
+.authx-head p{color:var(--ink-3);font-size:.94rem}
+.authx-methods button{border-bottom:2px solid var(--line);font-size:.9rem}
+.authx-methods [aria-pressed=true]{color:var(--brand);border-color:var(--brand)}
+.authx-form{display:grid;gap:16px;margin-top:20px}
+.authx-form .input{height:48px}
+.authx-link,.authx-check a{color:var(--brand);font-weight:600}
+.authx-check{font-size:.9rem;color:var(--ink-2);cursor:pointer}
+.authx-check input{width:18px;height:18px;accent-color:var(--brand);flex-shrink:0}
+.authx-row{flex-wrap:wrap}
+.authx-demo,.authx-note{margin-top:16px;padding:12px 17px;border-radius:14px;border:1px solid var(--line);font-size:.88rem;color:var(--ink-2);background:var(--bg)}
+.authx-demo{display:grid;grid-template-columns:auto 1fr;gap:4px}
+.authx-demo strong{grid-row:span 2;align-self:center}
+.authx-demo code{direction:ltr;text-align:left;overflow-wrap:anywhere;font-size:.85rem}
+.authx-back{margin-top:20px;justify-content:center;color:var(--ink-3);font-size:.875rem!important}
+.authx-terms-error{color:var(--danger);font-size:.875rem}
+.authx-brand .mark{display:grid;place-items:center;width:42px;height:42px;border-radius:12px}
+@media(max-width:850px){.authx{display:block}.authx-visual{display:none}.authx-page-tools{position:static;padding:13px 22px;justify-content:space-between;border-bottom:1px solid var(--line)}.authx-form-side{padding:30px 20px}.authx-form-card{width:min(100%,480px)}.authx-head h1{font-size:1.5rem}.authx-methods button{font-size:.865rem}}

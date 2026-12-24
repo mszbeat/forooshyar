@@ -4,7 +4,10 @@ import './fonts.css';
 import './globals.css';
 import { AuthProvider } from '@/lib/auth';
 import { ToastProvider } from '@/components/ui';
-import { MotionBoot } from '@/components/reveal';
+import './landing.css';
+import './auth.css';
+import './studio.css';
+import './workspace.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://forooshyar.ir'),
@@ -32,7 +35,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#08090a',
+  themeColor: '#ffffff',
   width: 'device-width',
   initialScale: 1,
 };
@@ -41,15 +44,15 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
-        {/* اعمال تم پیش از رنگ‌آمیزی اول — پیش‌فرض تیره (امضای Aurora) */}
+        {/* اعمال تم پیش از رنگ‌آمیزی اول — پیش‌فرض روشن */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('forooshyar.theme');if(t!=='dark'&&t!=='light'){t='dark';}document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('forooshyar.theme');if(t!=='dark'&&t!=='light'){t='light';}document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='light';}})();`,
           }}
         />
       </head>
       <body>
-        <MotionBoot />
+
         <AuthProvider>
           <ToastProvider>{children}</ToastProvider>
         </AuthProvider>

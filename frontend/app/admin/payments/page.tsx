@@ -30,8 +30,8 @@ export default function AdminPaymentsPage() {
           </div>
           <ol className="steps-plain">
             <li><span className="n num">۱</span><span>مشتری سفارش را داخل بات نهایی می‌کند و موجودی همان لحظه رزرو می‌شود.</span></li>
-            <li><span className="n num">۲</span><span>بات لینک پرداخت را می‌فرستد؛ سفارش تا پرداخت «در انتظار» می‌ماند.</span></li>
-            <li><span className="n num">۳</span><span>بازگشت از درگاه، سفارش را «پرداخت‌شده» می‌کند و فروشنده اعلان می‌گیرد.</span></li>
+            <li><span className="n num">۲</span><span>مشتری مشخصات کارت فروشگاه را دریافت می‌کند و رسید را در گفت‌وگو می‌فرستد.</span></li>
+            <li><span className="n num">۳</span><span>پس از تأیید رسید، وضعیت سفارش به «پرداخت‌شده» تغییر می‌کند.</span></li>
             <li><span className="n num">۴</span><span>اگر سفارش لغو شود، موجودی رزروشده برمی‌گردد و درخواست‌های «خبرم کن» بررسی می‌شوند.</span></li>
           </ol>
         </section>

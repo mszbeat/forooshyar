@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { api, ApiError, type AiStatus, type BotReply, type KnowledgeItem, type PromptState, type PromptTab } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { faNum } from '@/lib/format';
 import { Field, Modal, PageHeader, SkeletonBlock, Spinner, Switch, useToast } from '@/components/ui';
 import { RichText } from '@/components/richtext';
@@ -17,7 +18,7 @@ const SUGGESTIONS = [
   'قیمت مانتو کتان چنده؟',
   'هزینه ارسال چقدره؟',
   'می‌خوام مرجوع کنم',
-  'بلابلا زیرو',
+  'برای خرید عمده با چه کسی صحبت کنم؟',
 ];
 
 const KIND_LABEL: Record<BotReply['kind'], { text: string; tone: string }> = {
@@ -30,6 +31,10 @@ type MainTab = 'chat' | 'knowledge' | 'prompts' | 'answering';
 
 export default function AssistantPage() {
   const toast = useToast();
+  const { shop } = useAuth();
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('tab') === 'knowledge') setMainTab('knowledge');
+  }, []);
   const [mainTab, setMainTab] = useState<MainTab>('chat');
   const [messages, setMessages] = useState<Message[]>([
     { id: 0, role: 'bot', text: 'سلام! این یک محیط آزمایشی است. هر سؤالی مشتری ممکن است بپرسد را بنویسید تا پاسخ فروش‌یار را ببینید.', kind: 'answer' },
@@ -66,7 +71,7 @@ export default function AssistantPage() {
     try {
       const reply = await api.botPreview(text);
       setMessages(previous => [...previous, { id: id + 1000, role: 'bot', text: reply.text, kind: reply.kind, source: reply.source }]);
-      window.localStorage.setItem('forooshyar.botTested', '1');
+      if (shop) window.localStorage.setItem('forooshyar.botTested.' + shop.id, '1');
     } catch (problem) {
       const message = problem instanceof ApiError ? problem.message : 'ارتباط با سرور برقرار نشد.';
       setMessages(previous => [...previous, { id: id + 2000, role: 'bot', text: message, kind: 'handoff' }]);
@@ -81,8 +86,8 @@ export default function AssistantPage() {
       <PageHeader
         eyebrow="آزمایشگاه"
         title="دستیار پاسخ‌گو"
-        description="همان منطق واقعی پاسخ‌گویی، اجراشده روی کاتالوگ فعلی شما — بدون ارسال پیام و بدون تغییر داده."
-        actions={<button type="button" className="btn btn-outline" onClick={() => setMainTab('answering')}><IconSettings size={16} />اطلاعات پاسخگویی</button>}
+        description="پاسخ دستیار را با اطلاعات فروشگاه امتحان کنید. مشتری پیامی دریافت نمی‌کند."
+        actions={<Link href="/app/assistant/wizard" className="btn btn-outline"><IconSettings size={16}/>راه‌اندازی دستیار</Link>}
       />
 
       <div className="chip-tabs" role="group" aria-label="بخش‌های دستیار" style={{ marginBottom: 4 }}>
@@ -90,13 +95,13 @@ export default function AssistantPage() {
           چت آزمایشی
         </button>
         <button type="button" className={`chip-btn ${mainTab === 'knowledge' ? 'on' : ''}`} onClick={() => setMainTab('knowledge')}>
-          دانش (پرسش‌وپاسخ)
+          پرسش و پاسخ
         </button>
         <button type="button" className={`chip-btn ${mainTab === 'prompts' ? 'on' : ''}`} onClick={() => setMainTab('prompts')}>
-          پرامپت‌های دستیار
+          دستورهای دستیار
         </button>
         <button type="button" className={`chip-btn ${mainTab === 'answering' ? 'on' : ''}`} onClick={() => setMainTab('answering')}>
-          اطلاعات پاسخگویی
+          اطلاعات فروشگاه
         </button>
       </div>
 
@@ -203,7 +208,7 @@ export default function AssistantPage() {
               را در تنظیمات کامل کنید تا دستیار همان‌جا جواب بدهد و مجبور نشود به شما ارجاع دهد.
             </p>
             <div className="row mt-3">
-              <button type="button" className="btn btn-soft btn-sm" onClick={() => setMainTab('answering')}>تکمیل اطلاعات پاسخگویی</button>
+              <button type="button" className="btn btn-soft btn-sm" onClick={() => setMainTab('answering')}>تکمیل اطلاعات فروشگاه</button>
               <Link href="/app/products" className="btn btn-ghost btn-sm">مشاهده کاتالوگ</Link>
             </div>
             <div className="small muted mt-3">محصولات فعال کاتالوگ شما ({faNum(stats.products)} محصول · {faNum(stats.variants)} واریانت) همین حالا در پاسخ‌ها استفاده می‌شوند.</div>
@@ -274,7 +279,7 @@ function KnowledgeSection() {
           </div>
         )}
         {items?.map(item => (
-          <div key={item.id} className="row-between" style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px' }}>
+          <div key={item.id} className="row-between fy-question" style={{ border: '1px solid var(--line)', borderRadius: 10, padding: '10px 12px' }}>
             <div style={{ minWidth: 0 }}>
               <div className="strong" style={{ fontSize: 'var(--fs-sm)' }}>{item.question}</div>
               <div className="small muted" style={{ whiteSpace: 'pre-wrap' }}>{item.answer}</div>
@@ -421,7 +426,7 @@ function PromptsSection() {
     <section className="card">
       <div className="card-head">
         <div>
-          <div className="card-title">پرامپت‌های دستیار</div>
+          <div className="card-title">دستورهای دستیار</div>
           <div className="card-desc">سه بخش قابل ویرایش؛ لایه‌ی ایمنی (قوانین قطعی) همیشه اول و غیرقابل ویرایش است.</div>
         </div>
         <div className="row" style={{ gap: 6 }}>
@@ -481,7 +486,7 @@ function PromptsSection() {
                 <div className="stack" style={{ gap: 6, marginTop: 8 }}>
                   {history.length === 0 && <span className="small muted">هنوز نسخه‌ای ذخیره نشده.</span>}
                   {history.map(version => (
-                    <div key={version.id} className="row-between" style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '8px 10px' }}>
+                    <div key={version.id} className="row-between fy-question" style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '8px 10px' }}>
                       <span className="small">نسخه‌ی {faNum(version.version)}</span>
                       <button
                         className="btn btn-outline btn-sm"
@@ -512,7 +517,7 @@ const TONE_PRESETS = [
 ];
 
 /**
- * اطلاعات پاسخگویی — لحن، شرایط ارسال، توضیح پرداخت، ساعت کاری، سیاست
+ * اطلاعات فروشگاه — لحن، شرایط ارسال، توضیح پرداخت، ساعت کاری، سیاست
  * مرجوعی و پیام ارجاع. این‌ها همان متن‌هایی است که دستیار وقتی سؤال را
  * می‌فهمد از آن‌ها استفاده می‌کند؛ خالی باشند، به فروشنده ارجاع می‌دهد.
  *
@@ -539,7 +544,7 @@ function AnsweringSection() {
     setBusy(true);
     try {
       await api.updateShop(form);
-      toast.success('اطلاعات پاسخگویی ذخیره شد.', 'پاسخ‌های دستیار از این پس با همین اطلاعات ساخته می‌شوند.');
+      toast.success('اطلاعات فروشگاه ذخیره شد.', 'پاسخ‌های دستیار از این پس با همین اطلاعات ساخته می‌شوند.');
     } catch (problem) {
       toast.error('ذخیره انجام نشد', problem instanceof ApiError ? problem.message : undefined);
     } finally {
@@ -555,7 +560,7 @@ function AnsweringSection() {
         <div className="row" style={{ gap: 10 }}>
           <span className="stat-ico"><IconSettings size={15} /></span>
           <div>
-            <div className="card-title">اطلاعات پاسخگویی</div>
+            <div className="card-title">اطلاعات فروشگاه</div>
             <div className="card-desc">اگر خالی بماند، دستیار برای این سؤال‌ها شما را ارجاع می‌دهد.</div>
           </div>
         </div>

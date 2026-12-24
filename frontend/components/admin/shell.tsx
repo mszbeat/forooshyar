@@ -34,6 +34,7 @@ const TITLES: Record<string, { title: string; crumb: string }> = {
   '/admin/ai': { title: 'مدل هوش مصنوعی', crumb: 'AI · MODEL ROUTING' },
   '/admin/telegram': { title: 'تلگرام و ربات', crumb: 'BOT · WEBHOOK' },
   '/admin/messengers': { title: 'پیام‌رسان‌های ایرانی', crumb: 'BALE · RUBIKA · SHARED BOT' },
+  '/admin/integrations': { title: 'یکپارچه‌سازی‌ها', crumb: 'اتصال اینستاگرام' },
   '/admin/payments': { title: 'درگاه پرداخت', crumb: 'PAYMENTS' },
   '/admin/otp': { title: 'پیامک و OTP', crumb: 'OTP' },
   '/admin/plans': { title: 'پلن‌های اشتراک', crumb: 'PLANS · BILLING' },
@@ -108,7 +109,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <span className="glyph"><BrandLogo size={38} animated /></span>
           <div>
             <div className="nm">فروش‌یار</div>
-            <div className="rl">ADMIN</div>
+            <div className="rl">مدیریت سامانه</div>
           </div>
           <button
             type="button" className="adm-nav-toggle btn btn-ghost btn-icon btn-sm"
@@ -125,10 +126,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
             const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
             const Icon = item.icon;
             return (
-              <Link key={item.href} href={item.href} className={`adm-nav-item${active ? ' active' : ''}`} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined} onClick={() => setNavOpen(false)}>
+              <Link key={item.href} href={item.href} aria-current={active?"page":undefined} className={`adm-nav-item${active ? ' active' : ''}`} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined} onClick={() => setNavOpen(false)}>
                 <Icon size={16} style={item.note === 'telegram' ? { color: '#9ca3af' } : item.note === 'integrations' ? { color: '#d9468f' } : item.note === 'messengers' ? { color: '#a5b4fc' } : undefined} />
                 <span>{item.label}</span>
-                <span className="sp">{item.note}</span>
+
               </Link>
             );
           })}
@@ -200,7 +201,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             {navOpen ? <IconX size={17} /> : <IconMenu size={17} />}
           </button>
           <div className="adm-top-title">
-            <div className="crumbs">{meta.crumb}</div>
+
             <h1>{meta.title}</h1>
           </div>
           <div className="sp">
