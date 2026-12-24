@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
-import { BrandLogo } from '@/components/brand-logo';
 import { useRouter } from 'next/navigation';
 import { z } from 'zod';
 
@@ -11,14 +10,12 @@ import { useAuth } from '@/lib/auth';
 import { ApiError } from '@/lib/api';
 import { request } from '@/lib/api';
 import { Field, Spinner, useToast } from '@/components/ui';
-import { ThemeToggle } from '@/components/theme';
 import {
   IconAlertCircle,
   IconArrowLeft,
   IconCheck,
   IconCheckCircle,
   IconEye,
-  IconLogo,
   IconShield,
 } from '@/components/icons';
 
@@ -201,13 +198,6 @@ export default function LoginPage() {
 
   return (
     <div className={`authx ${isRegister ? 'register' : 'login'}`}>
-      <div className="authx-page-tools">
-        <Link href="/" className="authx-home" aria-label="رفتن به صفحهٔ اصلی سایت">
-          <BrandLogo size={29} />
-          <span>فروش‌یار</span>
-        </Link>
-        <ThemeToggle />
-      </div>
       <aside className="authx-visual">
         <img alt="" src="/brand/yar.webp" width="420" height="420" />
         <h2>{isRegister ? 'دستیار فروشگاهتان را بسازید' : 'به فروش‌یار خوش آمدید'}</h2>

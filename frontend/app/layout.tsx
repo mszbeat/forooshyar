@@ -8,6 +8,8 @@ import './landing.css';
 import './auth.css';
 import './studio.css';
 import './workspace.css';
+import './glass.css';
+import { SiteFrame } from '@/components/site-frame';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? 'https://forooshyar.ir'),
@@ -23,19 +25,19 @@ export const metadata: Metadata = {
     title: 'فروش‌یار — دستیار فروش فارسی',
     description:
       'پاسخ خودکار به مشتریان در تلگرام و اینستاگرام، از کاتالوگ زنده فروشگاه شما؛ قیمت و موجودی همیشه واقعی.',
-    images: ['/brand/robot-face-mark.png'],
+    images: ['/brand/yar.webp'],
   },
   twitter: {
     card: 'summary',
     title: 'فروش‌یار — دستیار فروش فارسی',
     description:
       'پاسخ خودکار به مشتریان در تلگرام و اینستاگرام، از کاتالوگ زنده فروشگاه شما؛ قیمت و موجودی همیشه واقعی.',
-    images: ['/brand/robot-face-mark.png'],
+    images: ['/brand/yar.webp'],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#ffffff',
+  themeColor: '#080908',
   width: 'device-width',
   initialScale: 1,
 };
@@ -44,17 +46,18 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
-        {/* اعمال تم پیش از رنگ‌آمیزی اول — پیش‌فرض روشن */}
+        {/* اعمال تم پیش از رنگ‌آمیزی اول — پیش‌فرض تیره */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('forooshyar.theme');if(t!=='dark'&&t!=='light'){t='light';}document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='light';}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('forooshyar.theme');if(t!=='dark'&&t!=='light'){t='dark';}document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();`,
           }}
         />
       </head>
       <body>
-
         <AuthProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <SiteFrame>{children}</SiteFrame>
+          </ToastProvider>
         </AuthProvider>
       </body>
     </html>

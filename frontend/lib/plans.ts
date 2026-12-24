@@ -1,4 +1,4 @@
-import { request } from './api';
+import { API_BASE, request } from './api';
 
 /** پلن اشتراک — همان چیزی که API برمی‌گرداند (منبع حقیقت: دیتابیس). */
 export type Plan = {
@@ -127,3 +127,8 @@ export function durationDiscountPercent(months: number): number {
 }
 
 export const MONTH_CHIPS = [1, 3, 6, 12, 18];
+
+// The API may return a relative URL when the gateway is proxied through Next.
+export function checkoutDestination(url: string) {
+  return url.startsWith('/subscriptions/sandbox/') ? API_BASE + url : url;
+}

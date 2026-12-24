@@ -395,6 +395,7 @@ export class SubscriptionsService implements OnModuleInit {
 
   /** تأیید درگاه آزمایشی (صفحه‌ی sandbox). */
   async confirmSandbox(authority: string, ok: boolean) {
+    if (!/^sbx_[a-f0-9]{24}$/.test(authority)) return { ok: false as const, message: 'شناسهٔ آزمایشی نامعتبر است.' };
     const pending = await this.db.subscription.findUnique({ where: { authority }, include: { plan: true } });
     if (!pending) return { ok: false as const, message: 'درخواست اشتراک پیدا نشد.' };
     if (pending.status === 'ACTIVE') return { ok: true as const, shopId: pending.shopId };
@@ -464,6 +465,7 @@ export class SubscriptionsService implements OnModuleInit {
 
   /** خلاصه‌ی یک خرید در انتظار برای صفحه‌ی درگاه آزمایشی. */
   async sandboxSummary(authority: string) {
+    if (!/^sbx_[a-f0-9]{24}$/.test(authority)) return null;
     const pending = await this.db.subscription.findUnique({ where: { authority }, include: { plan: true } });
     if (!pending) return null;
     return {

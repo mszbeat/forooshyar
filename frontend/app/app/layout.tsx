@@ -3,12 +3,14 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { SiteFooter, WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { Spinner } from '@/components/ui';
 import { NotificationBell } from '@/components/notifications';
 
+import { Headset, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme';
 import {
   IconBolt,
@@ -18,6 +20,7 @@ import {
   IconLogout,
   IconMenu,
   IconWallet,
+  IconReceipt,
   IconChevronDown,
   IconSettings,
   IconSparkles,
@@ -33,7 +36,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: 'فروشگاه',
     items: [
       { href: '/app', label: 'داشبورد', icon: IconDashboard, exact: true },
-      { href: '/app/orders', label: 'سفارش‌ها', icon: IconWallet },
+      { href: '/app/orders', label: 'سفارش‌ها', icon: IconReceipt },
       { href: '/app/products', label: 'محصولات و موجودی', icon: IconBox },
       { href: '/app/import', label: 'ورود از فایل', icon: IconUpload },
     ],
@@ -88,8 +91,12 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    if (ready && !token) router.replace('/login');
-  }, [ready, token, router]);
+    if (ready && !token) {
+      const paymentReturn = pathname === '/app/settings' &&
+        new URLSearchParams(window.location.search).has('subscription');
+      router.replace(paymentReturn ? '/login?next=' + encodeURIComponent(pathname + window.location.search) : '/login');
+    }
+  }, [ready, token, router, pathname]);
 
   useEffect(() => {
     setDrawer(false);
@@ -152,7 +159,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
 
       <div className="sidebar-foot">
         <Link className="nav-item" href="/support" title="پشتیبانی">
-          <IconChat className="nav-icon" />
+          <Headset className="nav-icon" size={18} aria-hidden="true" />
           <span>پشتیبانی</span>
         </Link>
         <button
@@ -205,10 +212,11 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
             aria-expanded={!collapsed}
             title={collapsed ? 'باز کردن منو' : 'بستن منو'}
           >
-            {collapsed ? <IconMenu size={18} /> : <IconX size={18} />}
+            {collapsed ? <PanelRightOpen size={19} /> : <PanelRightClose size={19} />}
           </button>
           <style>{`@media (max-width: 900px){#nav-toggle{display:inline-flex !important} .sidebar .hide-sm{display:inline-flex !important} .topbar .topbar-heading{display:flex !important; min-width:0; flex:1 1 auto} .topbar .topbar-title{overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .topbar-sub{display:none}}`}</style>
 
+          <WorkspaceSiteMenu/>
           <div className="topbar-heading">
             <IconStore size={19} />
             {shop?.name ?? 'فروشگاه شما'}
@@ -263,6 +271,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
         </header>
 
         <main className="page">{children}</main>
+        <SiteFooter compact/>
         <nav className="fy-bottom" aria-label="دسترسی سریع">
           {mobileLinks.map(({ href, label, icon: Icon, exact }) => (
             <Link key={href} href={href} aria-current={isActive(href, exact) ? 'page' : undefined}>
