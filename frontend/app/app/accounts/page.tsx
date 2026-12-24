@@ -100,8 +100,8 @@ export default function AccountsPage() {
     <div className="stack">
       <PageHeader
         eyebrow="اتصال"
-        title="اکانت‌ها"
-        description="یکی از پلتفرم‌ها را انتخاب کنید و وصل کنید؛ مشتری از همان‌جا سؤال می‌پرسد و سفارش می‌دهد."
+        title="کانال‌های فروش"
+        description="برای دریافت پیام و سفارش، حساب فروشگاه را به یکی از این کانال‌ها وصل کنید."
       />
 
       <section className="card">

@@ -26,21 +26,21 @@ export function InventoryDonut({ total, low, out }: { total: number; low: number
   return (
     <div className="inventory-health" aria-label={`وضعیت موجودی: ${faNum(healthy)} سالم، ${faNum(safeLow)} کم، ${faNum(safeOut)} ناموجود`}>
       <div className="inventory-health-head">
-        <span>سلامت موجودی</span><span className="inventory-health-period">واریانت‌ها</span>
+        <span>سلامت موجودی</span><span className="inventory-health-period">تنوع کالا</span>
       </div>
       <div className="inventory-health-body">
-        <div className="inventory-ring" role="img" aria-label={`${faNum(safeTotal)} واریانت`}>
+        <div className="inventory-ring" role="img" aria-label={`${faNum(safeTotal)} تنوع`}>
           <svg viewBox="0 0 88 88" aria-hidden="true">
             <circle cx="44" cy="44" r={radius} className="inventory-ring-track" />
             {arcs.map(arc => arc.length > 0 && (
               <circle key={arc.cls} cx="44" cy="44" r={radius} className={`inventory-ring-arc ${arc.cls}${hovered === arc.cls ? ' is-hovered' : ''}`}
                 strokeDasharray={`${arc.length} ${circumference - arc.length}`} strokeDashoffset={-arc.offset}
                 onPointerEnter={() => scheduleHover(arc.cls as 'healthy' | 'low' | 'out')} onPointerLeave={() => scheduleHover(null)}>
-                <title>{`${arc.cls === 'healthy' ? 'موجودی مناسب' : arc.cls === 'low' ? 'موجودی کم' : 'ناموجود'}: ${faNum(arc.value)} واریانت`}</title>
+                <title>{`${arc.cls === 'healthy' ? 'موجودی مناسب' : arc.cls === 'low' ? 'موجودی کم' : 'ناموجود'}: ${faNum(arc.value)} تنوع`}</title>
               </circle>
             ))}
           </svg>
-          <span><b>{safeTotal ? faNum(safeTotal) : '—'}</b><small>واریانت</small></span>
+          <span><b>{safeTotal ? faNum(safeTotal) : '—'}</b><small>تنوع</small></span>
         </div>
         <div className="inventory-legend">
           <div onPointerEnter={() => scheduleHover('healthy')} onPointerLeave={() => scheduleHover(null)}><i className="healthy"/><span>موجودی مناسب</span><b>{faNum(healthy)}</b></div>
@@ -49,7 +49,7 @@ export function InventoryDonut({ total, low, out }: { total: number; low: number
         </div>
       </div>
       <div className={`inventory-hover-tip${hovered ? ' active' : ''}`} aria-live="polite" aria-hidden={!hovered}>
-        {hovered ? <><span>{hovered === 'healthy' ? 'موجودی مناسب' : hovered === 'low' ? 'موجودی کم' : 'ناموجود'}</span><b>{faNum(hovered === 'healthy' ? healthy : hovered === 'low' ? safeLow : safeOut)} <small>واریانت</small></b></> : <span className="inventory-tip-hint">برای دیدن جزئیات، روی نمودار یا برچسب‌ها مکث کنید</span>}
+        {hovered ? <><span>{hovered === 'healthy' ? 'موجودی مناسب' : hovered === 'low' ? 'موجودی کم' : 'ناموجود'}</span><b>{faNum(hovered === 'healthy' ? healthy : hovered === 'low' ? safeLow : safeOut)} <small>تنوع</small></b></> : <span className="inventory-tip-hint">برای دیدن جزئیات، روی نمودار یا برچسب‌ها مکث کنید</span>}
       </div>
     </div>
   );

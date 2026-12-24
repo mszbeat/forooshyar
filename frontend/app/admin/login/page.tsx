@@ -88,14 +88,14 @@ export default function AdminLoginPage() {
           <span className="glyph"><IconShield size={19} /></span>
           <div>
             <div className="nm">فروش‌یار</div>
-            <div className="rl">CONTROL ROOM</div>
+            <div className="rl">مدیریت سامانه</div>
           </div>
         </div>
 
         <h2>
-          یک جا برای همه‌ی
+          پنل مدیریت
           <br />
-          <em>تنظیمات حساس</em> سامانه.
+          <em>فروش‌یار</em>
         </h2>
         <p>
           مدل زبانی، توکن ربات، اتصال دیتابیس و درگاه پرداخت — همه از همین پنل، بدون دست‌زدن
@@ -107,7 +107,7 @@ export default function AdminLoginPage() {
             <div className="adm-check" key={check.key}>
               <span className="ico"><IconCheckCircle size={14} /></span>
               <span>{check.label}</span>
-              <span className="mono">{check.key}</span>
+
             </div>
           ))}
         </div>
