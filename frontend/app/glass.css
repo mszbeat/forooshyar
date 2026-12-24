@@ -362,9 +362,6 @@ html[data-theme='dark'] .fy-sky::after {
     top: 104px;
   }
 }
-.public-frame :is(.authx, .adm-login) {
-  min-height: calc(100dvh - 78px);
-}
 .authx .authx-visual {
   background: radial-gradient(ellipse at center 43%, var(--brand-100), transparent 65%), var(--glass);
 }
@@ -375,9 +372,6 @@ html[data-theme='dark'] .fy-sky::after {
 .authx-visual img,
 .fy-welcome img {
   filter: hue-rotate(28deg) saturate(.85);
-}
-.authx .authx-form-side {
-  padding-block: 44px;
 }
 .shell .sidebar {
   border-inline-end: 1px solid var(--line);
@@ -812,5 +806,56 @@ body :is(.input, .textarea, .select):focus {
   }
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* Motion is decorative. Keep controls stationary while typing or reading. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sellora-enter {
+    from { opacity: 0; transform: translateY(6px); }
+  }
+  @keyframes sellora-float {
+    to { transform: translateY(-5px); }
+  }
+  @keyframes sellora-halo {
+    to { transform: scale(1.055); opacity: .45; }
+  }
+  @keyframes sellora-trace {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes sellora-fade {
+    from { opacity: 0; }
+  }
+  .fy .fy-float, .fy .fy-telegram {
+    animation: sellora-float 4.5s ease-in-out infinite alternate;
+  }
+  .fy .fy-float.order { animation-delay: -3s; }
+  .fy .fy-telegram { animation-delay: -1.5s; }
+  .authx-visual::before { animation: sellora-halo 7s ease-in-out infinite alternate; }
+  .authx-pane, .fy-faq details[open] p, .shell .page-head,
+  .fy-title, .fy-welcome, .fy-metrics .card {
+    animation: sellora-enter .32s ease-out backwards;
+  }
+  .fy-metrics .card:nth-child(2) { animation-delay: 55ms; }
+  .fy-metrics .card:nth-child(3) { animation-delay: 110ms; }
+  .fy-metrics .card:nth-child(4) { animation-delay: 165ms; }
+  .fy-faq summary svg, .shell .nav-icon, .fy-metrics i, .fy-bottom svg {
+    transition: transform .22s ease;
+  }
+  .fy-bottom [aria-current='page'] svg { transform: translateY(-2px); }
+  .fy-welcome img { animation: sellora-float 4s ease-in-out infinite alternate; }
+  .sales-chart .sales-trace {
+    stroke-dasharray: 1;
+    animation: sellora-trace .85s ease-out;
+  }
+  .sales-chart .sales-fill { animation: sellora-fade .65s ease-out .2s backwards; }
+  .authx-methods button, .authx-tabs button {
+    transition: color .18s, border-color .18s, box-shadow .18s;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .fy-metrics .card:hover i, .shell .nav-item:hover .nav-icon {
+    transform: translateY(-2px) scale(1.06);
   }
 }

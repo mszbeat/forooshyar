@@ -192,7 +192,7 @@ export default function Home() {
         </section>
         <LandingPlans />
         <section className="fy-wrap fy-faq" id="faq">
-          <h2>سوالات متداول</h2>
+          <h2>سؤالات متداول</h2>
           {faqs.map((f) => (
             <details key={f.q}>
               <summary>

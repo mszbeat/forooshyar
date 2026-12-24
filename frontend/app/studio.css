@@ -575,6 +575,9 @@ body select {
   font-weight: 650;
   list-style: none;
 }
+.fy-faq summary::-webkit-details-marker {
+  display: none;
+}
 .fy-faq summary svg {
   flex-shrink: 0;
   color: var(--brand);
@@ -899,29 +902,6 @@ body select {
   }
 }
 
-.fy .plan-faq {
-  max-width: 780px;
-  margin: 36px auto 0;
-}
-.fy .plan-faq summary {
-  font-weight: 600;
-  cursor: pointer;
-  padding: 14px 0;
-}
-.fy .plan-faq p {
-  line-height: 2;
-  color: var(--ink-2);
-}
-.fy .plan-faq details {
-  border-bottom: 1px solid var(--line);
-}
-.fy .plan-faq h3 {
-  margin: 0;
-}
-.fy .plan-faq h3,
-.fy .plan-faq summary {
-  font-size: 1rem;
-}
 .fy .plan-compare {
   text-align: center;
 }
