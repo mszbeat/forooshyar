@@ -23,6 +23,8 @@ test.describe('login/register toggle', () => {
     // همه‌ی عناصر کلیدی داخل قاب دید (viewport) هستند.
     const inViewport = await page.evaluate(() => {
       const els = [
+        document.querySelector('header'),
+        document.querySelector('footer'),
         document.querySelector('.authx-form-card'),
         ...(window.innerWidth > 850 ? [document.querySelector('.authx-visual')] : []),
         document.querySelector('.authx-submit'),
@@ -30,7 +32,9 @@ test.describe('login/register toggle', () => {
       return els.every((el) => {
         if (!el) return false;
         const rect = el.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0 && rect.left >= -1 && rect.right <= window.innerWidth + 1;
+        return rect.width > 0 && rect.height > 0 &&
+          rect.left >= -1 && rect.right <= window.innerWidth + 1 &&
+          rect.top >= -1 && rect.bottom <= window.innerHeight + 1;
       });
     });
     expect(inViewport).toBe(true);
@@ -56,6 +60,27 @@ test.describe('login/register toggle', () => {
     await page.locator('#password').fill('password123');
     await page.locator('.authx-submit').click();
     await expect(page.getByText(/شرایط استفاده را بپذیرید/)).toBeVisible();
+  });
+
+  test('only the field list scrolls on a short screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 620 });
+    await page.goto('/login');
+    const header = page.locator('header');
+    await expect(header.getByRole('link', { name: /^(ورود|شروع رایگان)$/ })).toHaveCount(0);
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /icon\.svg/);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator('footer')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#password')).toBeInViewport({ ratio: 1 });
+    await page.getByRole('tab', { name: 'ثبت‌نام' }).click();
+    await expect(page.locator('#regPhone')).toBeAttached();
+    const fields = page.locator('.authx-fields');
+    await fields.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    expect(await fields.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(page.locator('#regPhone')).toBeInViewport({ ratio: 1 });
+    for (const part of [header, page.locator('footer'), page.locator('.authx-submit'), page.locator('#terms')]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   });
 
   test('screenshot: register layout', async ({ page }) => {

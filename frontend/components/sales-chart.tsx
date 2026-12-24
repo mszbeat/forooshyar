@@ -132,9 +132,18 @@ export function SalesChart({ series, metric }: { series: Summary['sales']['serie
             </g>
           );
         })}
-        {area && <path d={area} fill="url(#sales-area)" />}
+        {area && <path key={`area-${metric}`} className="sales-fill" d={area} fill="url(#sales-area)" />}
         {line && (
-          <path d={line} fill="none" stroke="url(#sales-line)" strokeWidth="3" strokeLinecap="round" />
+          <path
+            key={metric}
+            className="sales-trace"
+            pathLength={1}
+            d={line}
+            fill="none"
+            stroke="url(#sales-line)"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
         )}
         {points.map(({ x, y, point, value }, index) => (
           <g key={point.date}>

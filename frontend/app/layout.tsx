@@ -5,10 +5,10 @@ import './globals.css';
 import { AuthProvider } from '@/lib/auth';
 import { ToastProvider } from '@/components/ui';
 import './landing.css';
-import './auth.css';
 import './studio.css';
 import './workspace.css';
 import './glass.css';
+import './auth.css';
 import { SiteFrame } from '@/components/site-frame';
 import { brand } from '@/lib/brand';
 
@@ -26,7 +26,10 @@ export const metadata: Metadata = {
   keywords: [brand.name, brand.latin, 'دستیار فروش', 'فروشگاه اینستاگرام', 'پاسخ خودکار', 'پنل فروشنده'],
   openGraph: { ...social, type: 'website', locale: 'fa_IR', siteName: brand.name },
   twitter: { ...social, card: 'summary' },
-  icons: { apple: brand.logo.markPng },
+  icons: {
+    icon: { url: '/icon.svg', type: 'image/svg+xml', sizes: 'any' },
+    apple: brand.logo.markPng,
+  },
 };
 
 export const viewport: Viewport = {

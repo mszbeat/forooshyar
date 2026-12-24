@@ -28,7 +28,7 @@ function Wordmark() {
   );
 }
 
-function PublicHeader() {
+function PublicHeader({ authPage }: { authPage: boolean }) {
   const { token } = useAuth();
   const [open, setOpen] = useState(false);
   const area = useRef<HTMLElement>(null);
@@ -75,10 +75,14 @@ function PublicHeader() {
         </nav>
         <div className="fy-actions">
           <ThemeToggle />
-          {!token && <Link href="/login">ورود</Link>}
-          <Link className="btn btn-primary" href={token ? '/app' : '/login?mode=register'}>
-            {token ? 'پنل فروشگاه' : 'شروع رایگان'}
-          </Link>
+          {!authPage && (
+            <>
+              {!token && <Link href="/login">ورود</Link>}
+              <Link className="btn btn-primary" href={token ? '/app' : '/login?mode=register'}>
+                {token ? 'پنل فروشگاه' : 'شروع رایگان'}
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>
@@ -155,6 +159,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
 
 export function SiteFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const authPage = path === '/login' || path === '/admin/login';
   const panel =
     path === '/app' ||
     path.startsWith('/app/') ||
@@ -168,10 +173,10 @@ export function SiteFrame({ children }: { children: ReactNode }) {
       {panel ? (
         children
       ) : (
-        <div className="public-frame">
-          <PublicHeader />
+        <div className={authPage ? 'public-frame auth-frame' : 'public-frame'}>
+          <PublicHeader authPage={authPage} />
           {children}
-          <SiteFooter />
+          <SiteFooter compact={authPage} />
         </div>
       )}
     </>
