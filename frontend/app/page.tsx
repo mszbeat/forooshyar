@@ -7,13 +7,10 @@ import {
   IconBox,
   IconStore,
   IconPlus,
-  IconMenu,
-  IconX,
   IconCheckCircle,
   IconBolt,
 } from '@/components/icons';
 import { BrandLogo } from '@/components/brand-logo';
-import { ThemeToggle } from '@/components/theme';
 import { PlatformIcon } from '@/components/platform-icon';
 import { LandingPlans } from '@/components/landing-plans';
 import { faqs, faqJsonLd } from '@/lib/faq';
@@ -48,55 +45,14 @@ const flow = [
     'پیام‌ها را از پنل دنبال کنید و هر زمان که لازم بود، خودتان پاسخ بدهید.',
   ],
 ] as const;
-const nav = [
-  ['#features', 'امکانات'],
-  ['#how', 'نحوه کار'],
-  ['#plans', 'تعرفه‌ها'],
-  ['#faq', 'سوالات متداول'],
-  ['/support', 'پشتیبانی'],
-];
 export default function Home() {
-  const [menu, setMenu] = useState(false);
   const [topic, setTopic] = useState(0);
   const { token } = useAuth();
   const start = token ? '/app' : '/login?mode=register';
   const [label, question, answer, source] = examples[topic];
-  const brand = (
-    <Link className="fy-word" href="/" aria-label="فروش‌یار، خانه">
-      <BrandLogo size={44} />
-      فروش‌یار
-    </Link>
-  );
   return (
     <div className="land fy">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd()) }} />
-      <header className="fy-header">
-        <div className="fy-wrap fy-nav">
-          <button
-            className="fy-menu btn btn-ghost btn-icon"
-            aria-label="منوی سایت"
-            aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
-          >
-            {menu ? <IconX /> : <IconMenu />}
-          </button>
-          {brand}
-          <nav className={menu ? 'open' : ''} aria-label="ناوبری اصلی">
-            {nav.map(([url, text]) => (
-              <Link key={url} href={url} onClick={() => setMenu(false)}>
-                {text}
-              </Link>
-            ))}
-          </nav>
-          <div className="fy-actions">
-            <ThemeToggle />
-            {!token && <Link href="/login">ورود</Link>}
-            <Link className="btn btn-primary" href={start}>
-              {token ? 'پنل فروشگاه' : 'شروع رایگان'}
-            </Link>
-          </div>
-        </div>
-      </header>
       <main>
         <div className="fy-sky">
           <section className="fy-wrap fy-intro">
@@ -110,7 +66,7 @@ export default function Home() {
                 <span>با هر گفت‌وگو</span>
               </h1>
               <p>
-                فروش‌یار پیام‌های مشتریان را به فارسی جواب می‌دهد، قیمت و موجودی را از فروشگاه شما می‌خواند و
+                سلورا پیام‌های مشتریان را به فارسی جواب می‌دهد، قیمت و موجودی را از فروشگاه شما می‌خواند و
                 سفارش را در همان گفت‌وگو ثبت می‌کند.
               </p>
               <div className="fy-buttons">
@@ -145,7 +101,7 @@ export default function Home() {
                 src="/brand/yar.webp"
                 width="510"
                 height="510"
-                alt="ربات فروش‌یار روی بستهٔ سفارش"
+                alt="دستیار هوشمند سلورا"
               />
               <div className="fy-float insta">
                 <PlatformIcon platform="INSTAGRAM" size={38} />
@@ -191,7 +147,7 @@ export default function Home() {
             <h2>
               مشتری چه می‌پرسد؟
               <br />
-              فروش‌یار چه می‌گوید؟
+              سلورا چه می‌گوید؟
             </h2>
             <p>یک موضوع را انتخاب کنید تا پاسخ دستیار یک فروشگاه نمونه را ببینید.</p>
             <div className="fy-options">
@@ -248,18 +204,7 @@ export default function Home() {
           ))}
         </section>
       </main>
-      <footer>
-        <div className="fy-wrap">
-          {brand}
-          <Link href="/app">پنل فروشنده</Link>
-          <Link href="/support">پشتیبانی</Link>
-          <Link href="/privacy">حریم خصوصی</Link>
-          <Link href="/terms">شرایط استفاده</Link>
-          <Link className="btn btn-primary" href={start}>
-            {token ? 'داشبورد' : 'شروع رایگان'}
-          </Link>
-        </div>
-      </footer>
+
     </div>
   );
 }

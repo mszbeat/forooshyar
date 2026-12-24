@@ -37,7 +37,7 @@ export default function AssistantPage() {
   }, []);
   const [mainTab, setMainTab] = useState<MainTab>('chat');
   const [messages, setMessages] = useState<Message[]>([
-    { id: 0, role: 'bot', text: 'سلام! این یک محیط آزمایشی است. هر سؤالی مشتری ممکن است بپرسد را بنویسید تا پاسخ فروش‌یار را ببینید.', kind: 'answer' },
+    { id: 0, role: 'bot', text: 'سلام! این یک محیط آزمایشی است. هر سؤالی مشتری ممکن است بپرسد را بنویسید تا پاسخ سلورا را ببینید.', kind: 'answer' },
   ]);
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);

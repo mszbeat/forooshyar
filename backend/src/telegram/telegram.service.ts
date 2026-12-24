@@ -338,7 +338,7 @@ export class TelegramService {
   // --------------------------------------------------------------- /start own_
   private async linkOwner(chatId: string, message: NonNullable<IncomingUpdate['message']>, code: string): Promise<HandleResult> {
     if (!code) {
-      await this.send(chatId, 'کد اتصال را از پنل فروشیار (تنظیمات → اتصال تلگرام) بگیرید و به شکل /link CODE بفرستید.');
+      await this.send(chatId, 'کد اتصال را از پنل سلورا (تنظیمات → اتصال تلگرام) بگیرید و به شکل /link CODE بفرستید.');
       return { status: 'handled', replies: 1, kind: 'owner_code_missing' };
     }
     const channel = await this.db.channel.findFirst({ where: { ownerCode: code, shop: { is: { active: true } } }, include: { shop: { select: { id: true, name: true } } } });

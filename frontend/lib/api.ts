@@ -418,11 +418,10 @@ export const api = {
   products: () => request<Product[]>('/products'),
   product: (id: string) => request<Product>(`/products/${id}`),
   createProduct: (body: {
-    title: string; description?: string; category?: string;
+    title: string; code?: string | null; description?: string; category?: string;
     type?: 'PRODUCT' | 'SERVICE'; isShippable?: boolean;
     defaultPrice?: number | null; defaultStock?: number | null; compareAtPrice?: number | null;
     serviceDurationMinutes?: number | null; serviceRequiresBooking?: boolean; serviceCapacity?: number | null;
-  postLinks?: { id: string; mediaId: string; shortcode: string }[];
   }) => request<Product>('/products', { method: 'POST', body }),
   updateProduct: (id: string, body: Partial<Product>) =>
     request<Product>(`/products/${id}`, { method: 'PATCH', body }),

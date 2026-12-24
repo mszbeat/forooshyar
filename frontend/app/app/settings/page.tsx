@@ -5,7 +5,7 @@ import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
 import { api, request, ApiError, type PaymentMethod, type ReceiptPolicy, type ShippingMethod, type Shop } from '@/lib/api';
-import { plansApi, type SubscriptionStatus } from '@/lib/plans';
+import { checkoutDestination, plansApi, type SubscriptionStatus } from '@/lib/plans';
 import { toman } from '@/lib/format';
 import { Field, Modal, PageHeader, SkeletonBlock, Spinner, Switch, useToast } from '@/components/ui';
 import { IconAlertCircle, IconCheckCircle, IconChat, IconSettings, IconStore } from '@/components/icons';
@@ -50,6 +50,8 @@ export default function SettingsPage() {
   const [smsOtpSent, setSmsOtpSent] = useState(false);
   const [notifySellerSms, setNotifySellerSms] = useState(true);
   const [orderSmsEnabled, setOrderSmsEnabled] = useState(false);
+  const [paymentResult, setPaymentResult] = useState<string | null>(null);
+  const [statusFailed, setStatusFailed] = useState(false);
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
   const [buyingAddon, setBuyingAddon] = useState(false);
   const [form, setForm] = useState<Pick<Shop, 'shipping' | 'payment' | 'workingHours' | 'returns' | 'handoffMessage' | 'tone'>>({
@@ -71,7 +73,10 @@ export default function SettingsPage() {
       })
       .catch(() => { if (alive) setError('دریافت تنظیمات انجام نشد.'); })
       .finally(() => { if (alive) setLoading(false); });
-    plansApi.status().then(status => { if (alive) setSubStatus(status); }).catch(() => undefined);
+    const result = new URLSearchParams(window.location.search).get('subscription');
+    if (result === 'success' || result === 'failed') setPaymentResult(result);
+    plansApi.status().then(status => { if (alive) setSubStatus(status); })
+      .catch(() => { if (alive) setStatusFailed(true); });
     return () => { alive = false; };
   }, []);
 
@@ -129,7 +134,7 @@ export default function SettingsPage() {
     setBuyingAddon(true);
     try {
       const { url } = await plansApi.orderSmsAddon();
-      window.location.href = url;
+      window.location.href = checkoutDestination(url);
     } catch (problem) {
       toast.error('خرید افزودنی انجام نشد', problem instanceof ApiError ? problem.message : 'خطا');
       setBuyingAddon(false);
@@ -166,6 +171,20 @@ export default function SettingsPage() {
         actions={<Link href="/app/assistant" className="btn btn-outline"><IconChat size={16} />آزمایش پاسخ</Link>}
       />
 
+      {paymentResult && (
+        <section className="card payment-result" role="status">
+          <div>
+            <strong>{paymentResult === 'failed' ? 'پرداخت لغو شد یا تأیید نشد' :
+              statusFailed ? 'دریافت وضعیت اشتراک ممکن نشد' : !subStatus ? 'در حال بررسی اشتراک…' :
+              subStatus.mode === 'paid' && subStatus.active && subStatus.subscription ?
+                'اشتراک ' + subStatus.subscription.planName + ' فعال است' : 'اشتراک جدید هنوز تأیید نشده است'}</strong>
+            <p>اگر مبلغی از حسابتان کم شده و اشتراک فعال نیست، پیش از پرداخت دوباره با <Link href="/support">پشتیبانی</Link> تماس بگیرید.</p>
+          </div>
+          <Link href={paymentResult==='failed' ? '/#plans' : '/app'} className="btn btn-outline">
+            {paymentResult==='failed' ? 'مشاهدهٔ پلن‌ها' : 'داشبورد'}
+          </Link>
+        </section>
+      )}
       <nav className="settings-nav" aria-label="بخش‌های تنظیمات">
         {NAV.map(item => (
           <a key={item.id} href={`#${item.id}`}>{item.label}</a>

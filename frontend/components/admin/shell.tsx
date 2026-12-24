@@ -6,10 +6,11 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { adminApi, adminToken, AdminError, type AdminIdentity, type Overview } from '@/lib/admin';
 import { Spinner } from '@/components/ui';
+import { SiteFooter, WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
 import { ThemeToggle } from '@/components/theme';
 import {
-  IconAlertCircle, IconBolt, IconChat, IconDashboard, IconInstagram, IconLogout, IconMenu, IconSettings, IconShield,
+  IconAlertCircle, IconBolt, IconChat, IconDashboard, IconIntegration, IconPlans, IconAccount, IconOtp, IconDatabase, IconLogout, IconMenu, IconShield,
   IconSparkles, IconStore, IconTelegram, IconWallet, IconX,
 } from '@/components/icons';
 
@@ -19,13 +20,13 @@ const NAV = [
   { href: '/admin/ai', label: 'هوش مصنوعی', icon: IconSparkles, note: 'ai' },
   { href: '/admin/telegram', label: 'تلگرام و ربات', icon: IconTelegram, note: 'telegram' },
   { href: '/admin/messengers', label: 'پیام‌رسان‌های ایرانی', icon: IconChat, note: 'messengers' },
-  { href: '/admin/integrations', label: 'یکپارچه‌سازی‌ها', icon: IconInstagram, note: 'integrations' },
+  { href: '/admin/integrations', label: 'یکپارچه‌سازی‌ها', icon: IconIntegration, note: 'integrations' },
   { href: '/admin/payments', label: 'پرداخت', icon: IconWallet, note: 'payments' },
-  { href: '/admin/otp', label: 'SMS و OTP', icon: IconShield, note: 'otp' },
-  { href: '/admin/plans', label: 'پلن‌ها', icon: IconWallet, note: 'plans' },
-  { href: '/admin/database', label: 'دیتابیس', icon: IconStore, note: 'database' },
-  { href: '/admin/system', label: 'سیستم و امنیت', icon: IconSettings, note: 'system' },
-  { href: '/admin/account', label: 'حساب ادمین', icon: IconShield, note: 'account' },
+  { href: '/admin/otp', label: 'SMS و OTP', icon: IconOtp, note: 'otp' },
+  { href: '/admin/plans', label: 'پلن‌ها', icon: IconPlans, note: 'plans' },
+  { href: '/admin/database', label: 'دیتابیس', icon: IconDatabase, note: 'database' },
+  { href: '/admin/system', label: 'سیستم و امنیت', icon: IconShield, note: 'system' },
+  { href: '/admin/account', label: 'حساب ادمین', icon: IconAccount, note: 'account' },
 ];
 
 const TITLES: Record<string, { title: string; crumb: string }> = {
@@ -106,9 +107,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
       />
       <aside className="adm-side">
         <div className="adm-brand">
-          <span className="glyph"><BrandLogo size={38} animated /></span>
+          <span className="glyph"><BrandLogo size={38} /></span>
           <div>
-            <div className="nm">فروش‌یار</div>
+            <div className="nm">سلورا</div>
             <div className="rl">مدیریت سامانه</div>
           </div>
           <button
@@ -127,7 +128,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             const Icon = item.icon;
             return (
               <Link key={item.href} href={item.href} aria-current={active?"page":undefined} className={`adm-nav-item${active ? ' active' : ''}`} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined} onClick={() => setNavOpen(false)}>
-                <Icon size={16} style={item.note === 'telegram' ? { color: '#9ca3af' } : item.note === 'integrations' ? { color: '#d9468f' } : item.note === 'messengers' ? { color: '#a5b4fc' } : undefined} />
+                <Icon size={18} />
                 <span>{item.label}</span>
 
               </Link>
@@ -161,7 +162,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <span className={`vl ${bot?.configured ? 'on' : 'off'}`}>{bot?.configured ? 'ONLINE' : 'OFF'}</span>
             </div>
             <div className="row0">
-              <span className="ico" style={db ? undefined : { color: '#f3ccc5' }}><IconStore size={13} /></span>
+              <span className="ico" style={db ? undefined : { color: '#f3ccc5' }}><IconDatabase size={13} /></span>
               <span className="nm">دیتابیس</span>
               <span className={`vl ${db ? 'on' : 'off'}`}>{db ? `${db.latencyMs}ms` : 'DOWN'}</span>
             </div>
@@ -200,6 +201,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           >
             {navOpen ? <IconX size={17} /> : <IconMenu size={17} />}
           </button>
+          <WorkspaceSiteMenu/>
           <div className="adm-top-title">
 
             <h1>{meta.title}</h1>
@@ -217,6 +219,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <div className="adm-body">{children}</div>
+        <SiteFooter compact/>
       </main>
     </div>
   );

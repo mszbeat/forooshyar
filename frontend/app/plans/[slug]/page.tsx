@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { MONTH_CHIPS, durationDiscountPercent, plansApi, type Plan, type Quote } from '@/lib/plans';
+import { checkoutDestination, MONTH_CHIPS, durationDiscountPercent, plansApi, type Plan, type Quote } from '@/lib/plans';
 import { toman } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import {
@@ -129,7 +129,7 @@ export default function PlanDetailPage() {
     setPaying(true);
     try {
       const { url } = await plansApi.checkout({ planId: plan.id, months, extraInstagram, orderSms });
-      window.location.href = url;
+      window.location.href = checkoutDestination(url);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'خطا در پرداخت');
       setPaying(false);

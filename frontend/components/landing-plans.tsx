@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { plansApi, type Plan } from '@/lib/plans';
 import { toman, faNum } from '@/lib/format';
@@ -10,6 +10,8 @@ import {
   IconCrown,
   IconGift,
   IconGraduationCap,
+  IconBolt,
+  IconLayers,
   IconStore,
 } from '@/components/icons';
 
@@ -26,30 +28,19 @@ function discountPercent(plan: Plan): number {
 }
 
 /** کارت پلن — کل کارت یک لینک است و با کیبورد هم قابل فعال‌سازی است. */
-function PlanCard({ plan, index }: { plan: Plan; index: number }) {
-  const ref = useRef<HTMLAnchorElement>(null);
+function PlanCard({ plan }: { plan: Plan }) {
+  const PlanIcon = plan.slug === 'max' ? IconBolt : plan.slug === 'ultra' ? IconLayers : IconStore;
   const discount = discountPercent(plan);
-
-  function onMove(event: React.MouseEvent) {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    el.style.setProperty('--mx', `${event.clientX - rect.left}px`);
-    el.style.setProperty('--my', `${event.clientY - rect.top}px`);
-  }
 
   return (
     <Link
-      ref={ref}
       href={`/plans/${plan.slug}`}
-      className={`plan-card fx ${plan.isPopular ? 'plan-card-popular' : ''}`}
-      style={{ '--fx-delay': `${index * 90}ms` } as React.CSSProperties}
-      onMouseMove={onMove}
+      className={`plan-card ${plan.isPopular ? 'plan-card-popular' : ''}`}
       aria-label={`جزئیات پلن ${plan.name}`}
     >
       {plan.isPopular && <span className="plan-popular-badge">محبوب‌ترین</span>}
       <span className="plan-card-ico">
-        <IconStore size={20} />
+        <PlanIcon size={20} />
       </span>
       <span className="plan-card-name">{plan.name}</span>
       {plan.tagline && <span className="plan-card-tagline">{plan.tagline}</span>}
@@ -60,10 +51,14 @@ function PlanCard({ plan, index }: { plan: Plan; index: number }) {
           <b>رایگان</b>
         ) : (
           <>
-            {discount > 0 && <span className="plan-card-list">{toman(plan.listMonthlyPrice)}</span>}
+            {discount > 0 && (
+              <span className="plan-card-offer">
+                <del className="plan-card-list">{toman(plan.listMonthlyPrice)}</del>
+                <span className="plan-card-discount">{faNum(discount)}٪ تخفیف</span>
+              </span>
+            )}
             <b>{toman(plan.monthlyPrice)}</b>
             <small>/ ماه</small>
-            {discount > 0 && <span className="plan-card-discount">{faNum(discount)}٪ تخفیف</span>}
           </>
         )}
       </span>
@@ -128,15 +123,14 @@ export function LandingPlans() {
           {/* شروع رایگان */}
           <Link
             href="/login?mode=register"
-            className="plan-card fx"
-            style={{ '--fx-delay': '0ms' } as React.CSSProperties}
+            className="plan-card"
             aria-label="شروع رایگان"
           >
             <span className="plan-card-ico">
               <IconGift size={20} />
             </span>
             <span className="plan-card-name">شروع رایگان</span>
-            <span className="plan-card-tagline">برای آشنایی با فروش‌یار</span>
+            <span className="plan-card-tagline">برای آشنایی با سلورا</span>
             <span className="plan-card-price">
               <b>رایگان</b>
               <small>/ ۶ روز</small>
@@ -153,15 +147,14 @@ export function LandingPlans() {
             <span className="btn btn-outline btn-block plan-card-cta">ساخت فروشگاه رایگان</span>
           </Link>
 
-          {plans.map((plan, index) => (
-            <PlanCard key={plan.id} plan={plan} index={index + 1} />
+          {plans.map((plan) => (
+            <PlanCard key={plan.id} plan={plan} />
           ))}
 
           {/* پلن اختصاصی */}
           <Link
             href="/support"
-            className="plan-card fx"
-            style={{ '--fx-delay': `${(plans.length + 1) * 90}ms` } as React.CSSProperties}
+            className="plan-card"
             aria-label="پلن اختصاصی"
           >
             <span className="plan-card-ico">

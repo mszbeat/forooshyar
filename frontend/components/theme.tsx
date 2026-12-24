@@ -19,15 +19,16 @@ function apply(theme: Theme) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
-  root.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#10101c' : '#f6f7f9');
+  root.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#080908' : '#f6f8f6');
 }
 
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>('light');
+  const [theme, setTheme] = useState<Theme>('dark');
 
   useEffect(() => {
-    const current = (document.documentElement.dataset.theme as Theme) || 'light';
+    const current = (document.documentElement.dataset.theme as Theme) || 'dark';
     setTheme(current);
+    apply(current);
   }, []);
 
   const set = useCallback((next: Theme) => {

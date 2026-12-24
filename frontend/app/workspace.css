@@ -282,7 +282,7 @@
 .fy-welcome img {
   width: 34%;
   height: auto;
-  filter: drop-shadow(0 15px 11px #572baf1a);
+  mask-image: linear-gradient(black 80%, transparent);
 }
 .fy-welcome h2 {
   font: 800 1.57rem/1.65 var(--font-display);
@@ -332,7 +332,7 @@
 }
 .adm-shell .adm-side,
 .adm-login .adm-login-side {
-  background: linear-gradient(158deg, #201944, #121327);
+  background: radial-gradient(ellipse at 100% 0, #0a3237, #060909 56%);
 }
 .adm-side .adm-nav-item,
 .adm-side .adm-nav-lab,
@@ -359,14 +359,16 @@
   border-radius: 13px;
 }
 .adm-shell .adm-nav-item.active {
-  background: #6944e6;
+  background: #90cfd4;
+  color: #062225;
+  border-color: transparent;
   box-shadow: none;
 }
 .adm-body :is(.adm-sec, .adm-kpi) {
   border-radius: 16px;
 }
 .adm-shell .adm-nav-lab {
-  color: #b7b2d8;
+  color: #a9bfc1;
   font-family: inherit;
   font-size: 0.83rem;
 }
@@ -397,14 +399,14 @@
   }
   .fy-bottom {
     position: fixed;
-    inset: auto 0 0;
-    background: var(--surface);
-    box-shadow: 0 -4px 18px #13153408;
-    border-top: 1px solid var(--line);
+    inset: auto 10px max(10px, env(safe-area-inset-bottom));
+    border: 1px solid var(--line-strong);
+    border-radius: 24px;
+    box-shadow: var(--sh-md), inset 0 1px var(--shine);
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     z-index: 24;
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    padding: 6px;
   }
   .fy-bottom :is(a, button) {
     justify-content: center;
