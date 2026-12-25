@@ -1,3 +1,4 @@
+import { silkSize, silkColor } from '../lib/silk-wave';
 import { expect,test } from '@playwright/test';
 import { contrast, navPrimary, defaultAppearance } from '../lib/appearance-palette';
 test('large black footer and golden subscription ribbon only on home; login does not have footer',async({page})=>{
@@ -39,13 +40,15 @@ test('guest CTA has black readable text for any valid primary',()=>{
  }
  expect(navPrimary('#ffffff')).toBe('#ffffff');
 });
-test('cloth is composited, has no canvas or blur and pauses under reduced motion',async({page})=>{
+test('cloth is unblurred and pauses under reduced motion',async({page})=>{
  await page.route('**/api/appearance',r=>r.fulfill({json:{palette:null}}));
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/');
  const folds=page.locator('.silk-folds');
  await expect(folds).toHaveCount(1);
- await expect(page.locator('.silk-ambient canvas')).toHaveCount(0);
+ await expect(page.locator('.silk-ambient')).toHaveAttribute('data-renderer',/gpu|fallback/);
+ await expect(page.locator('html')).toHaveAttribute('data-motion-paused','true');
+ await expect(page.locator('.silk-still-second')).toHaveCSS('animation-name','none');
  await expect(folds).toHaveCSS('filter','none');
  await expect(folds).toHaveCSS('animation-name','none');
  await expect(page.locator('.nav-start')).toHaveCSS('color','rgb(0, 0, 0)');
@@ -106,8 +109,25 @@ test('admin contact edits save and refresh footer and explicit contact page',asy
  await page.goto('/support?contact=1');
  await expect(page.locator('a[href="mailto:help@example.invalid"]')).toBeVisible();
 });
-test('mobile cloth uses one transform layer and no live backdrop filter',async({page})=>{
+test('mobile cloth has bounded rendering and no live backdrop filter',async({page})=>{
  await page.goto('/');
- await expect(page.locator('.silk-folds')).toHaveCSS('animation-name',(page.viewportSize()?.width??1280)<=760?'sellora-satin-mobile':'sellora-satin');
+ const cloth=page.locator('.silk-ambient');
+ await expect(cloth).toHaveAttribute('data-renderer',/gpu|fallback/);
+ const pixels=await cloth.locator('canvas:visible').first().evaluate(c=>(c as HTMLCanvasElement).width*(c as HTMLCanvasElement).height);
+ expect(pixels).toBeLessThanOrEqual((page.viewportSize()?.width??1280)<=760?320000:1500000);
  if((page.viewportSize()?.width??1280)<=760)await expect(page.locator('.fy-header')).toHaveCSS('backdrop-filter','none');
+});
+
+test('silk field deforms over time while keeping a subdued dark palette',()=>{
+ const palette={base:[0,0,0],surface:[10,10,10],accent:[6,178,103],text:[255,255,255]};
+ const samples=Array.from({length:24},(_,i)=>silkColor(i/24,.5,0,palette));
+ const next=Array.from({length:24},(_,i)=>silkColor(i/24,.5,2,palette));
+ expect(samples).not.toEqual(next);
+ expect(Math.max(...samples.flat(),...next.flat())).toBeLessThan(45);
+ for(const [w,h,dpr,mobile] of [[1920,1080,2,false],[390,844,3,true]] as const){
+  const size=silkSize(w,h,dpr,mobile);
+  expect(size.width*size.height).toBeLessThanOrEqual(mobile?320000:1500000);
+  expect(size.width).toBeGreaterThan(mobile?144:240);
+  expect(Math.abs(size.width/size.height-w/h)).toBeLessThan(.02);
+ }
 });

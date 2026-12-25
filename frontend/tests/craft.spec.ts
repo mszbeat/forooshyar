@@ -55,10 +55,11 @@ test('uploader validates, sends unchanged multipart payload, shows actual pendin
   await expect(start).toBeDisabled();
 });
 
-test('reduced motion stops the silk transform without an expensive canvas', async ({ page }) => {
+test('reduced motion pauses the cloth renderer', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' });
   await page.goto('/app/import');
-  await expect(page.locator('.silk-ambient canvas')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('data-motion-paused','true');
+  await expect(page.locator('.silk-still-second')).toHaveCSS('animation-name','none');
   const folds=page.locator('.silk-folds');
   await expect(folds).toHaveCSS('animation-name','none');
   await expect(folds).toHaveCSS('filter','none');
