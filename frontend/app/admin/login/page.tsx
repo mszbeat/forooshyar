@@ -32,8 +32,9 @@ export default function AdminLoginPage() {
   const emailRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (adminToken.get()) adminApi.me().then(() => router.replace('/admin')).catch(() => adminToken.clear());
-    window.setTimeout(() => emailRef.current?.focus(), 300);
+    if (adminToken.get()) adminApi.me().then(identity => identity.mustChangePassword ? setMustChange(true) : router.replace('/admin')).catch(() => adminToken.clear());
+    const timer=window.setTimeout(() => emailRef.current?.focus({preventScroll:true}), 300);
+    return ()=>window.clearTimeout(timer);
   }, [router]);
 
   const [mustChange, setMustChange] = useState(false);
@@ -50,7 +51,6 @@ export default function AdminLoginPage() {
       // حساب seedشده باید در اولین ورود رمز را عوض کند.
       if (result.mustChangePassword) {
         setMustChange(true);
-        setPassword('');
         return;
       }
       router.replace('/admin');
@@ -83,7 +83,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="adm-login">
+    <main className="adm-login">
       <aside className="adm-login-side">
         <div className="adm-brand" style={{ borderBottom: '1px solid rgba(255,255,255,0.12)', paddingBottom: 16 }}>
           <span className="glyph"><BrandLogo size={38} /></span>
@@ -158,6 +158,7 @@ export default function AdminLoginPage() {
               {busy ? <Spinner size={16} /> : <IconArrowLeft size={16} />}
               ذخیره و ورود به اتاق کنترل
             </button>
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={()=>{adminToken.clear();setMustChange(false);setPassword('');setNewPassword('');setError('')}}>بازگشت به ورود</button>
           </form>
         ) : (
         <form className="adm-login-card" onSubmit={submit}>
@@ -214,12 +215,11 @@ export default function AdminLoginPage() {
           </button>
 
           <div className="small muted" style={{ textAlign: 'center', lineHeight: 2 }}>
-            نشست ادمین ۸ ساعت اعتبار دارد. اگر رمز را گم کردید، مقدار
-            <b> ADMIN_SEED_PASSWORD </b> را در متغیرهای محیطی سرور عوض کنید و سرویس را دوباره راه بیندازید.
+            نشست ادمین ۸ ساعت اعتبار دارد. برای بازیابی دسترسی، با مدیر سامانه تماس بگیرید.
           </div>
         </form>
         )}
       </div>
-    </div>
+    </main>
   );
 }

@@ -3,12 +3,12 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { SiteFooter, WorkspaceSiteMenu } from '@/components/site-frame';
+import { WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { Spinner } from '@/components/ui';
-import { SupportUnread } from '@/components/support-unread';
+import { SupportUnread,SupportLiveProvider } from '@/components/support-unread';
 import { NotificationBell } from '@/components/notifications';
 
 import { Headset, PanelRightClose, PanelRightOpen } from 'lucide-react';
@@ -96,7 +96,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
     if (ready && !token) {
       const paymentReturn = pathname === '/app/settings' &&
         new URLSearchParams(window.location.search).has('subscription');
-      router.replace(paymentReturn ? '/login?next=' + encodeURIComponent(pathname + window.location.search) : '/login');
+      router.replace((paymentReturn || pathname === '/app/ticket' || pathname === '/app/support') ? '/login?next=' + encodeURIComponent(pathname + window.location.search) : '/login');
     }
   }, [ready, token, router, pathname]);
 
@@ -160,9 +160,9 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
       </nav>
 
       <div className="sidebar-foot">
-        <Link className="nav-item" href="/app/support" title="پشتیبانی">
+        <Link className="nav-item" href="/app/ticket" title="تیکت‌ها">
           <Headset className="nav-icon" size={18} aria-hidden="true" />
-          <span>پشتیبانی</span><SupportUnread role="seller"/>
+          <span>تیکت‌ها</span><SupportUnread role="seller"/>
         </Link>
         <button
           type="button"
@@ -185,7 +185,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className={`shell${collapsed ? ' collapsed' : ''}`}>
+    <SupportLiveProvider role="seller"><div className={`shell${collapsed ? ' collapsed' : ''}`}>
       <div
         className={`scrim app-scrim${drawer ? ' visible' : ''}`}
         onClick={() => setDrawer(false)}
@@ -269,7 +269,6 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
         </header>
 
         <main className="page">{children}</main>
-        <SiteFooter compact/>
         <nav className="fy-bottom" aria-label="دسترسی سریع">
           {mobileLinks.map(({ href, label, icon: Icon, exact }) => (
             <Link key={href} href={href} aria-current={isActive(href, exact) ? 'page' : undefined}>
@@ -283,6 +282,6 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
           </button>
         </nav>
       </div>
-    </div>
+    </div></SupportLiveProvider>
   );
 }

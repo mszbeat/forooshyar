@@ -8,7 +8,8 @@ import { brand } from '@/lib/brand';
 import { BrandLogo } from '@/components/brand-logo';
 import { AmbientBackground } from '@/components/ambient-background';
 import { ThemeToggle } from '@/components/theme';
-import { Menu, X, ChevronDown, LifeBuoy, PanelsTopLeft } from 'lucide-react';
+import { AppearanceProvider } from '@/components/appearance-provider';
+import { Menu, X, ChevronDown, LifeBuoy, ArrowUpLeft } from 'lucide-react';
 
 const sections = [
   ['/#features', 'امکانات'],
@@ -133,26 +134,26 @@ export function WorkspaceSiteMenu() {
   );
 }
 
-export function SiteFooter({ compact = false }: { compact?: boolean }) {
+export function SiteFooter() {
+  const links = [
+    { title: 'سلورا', items: [['/#features','امکانات'],['/#how','نحوه کار'],['/#plans','تعرفه‌ها']] },
+    { title: 'پشتیبانی', items: [['/support','راهنما و پشتیبانی'],['/#faq','سؤالات متداول'],['/support','تماس با ما']] },
+    { title: 'حساب کاربری', items: [['/login','ورود به حساب'],['/login?mode=register','ساخت فروشگاه'],['/app/ticket','تیکت‌های من']] },
+  ];
   return (
-    <footer className={'site-footer' + (compact ? ' compact' : '')}>
-      <div className="fy-wrap">
-        <Wordmark />
-        <nav aria-label="پیوندهای پایین صفحه">
-          <Link href="/#plans">تعرفه‌ها</Link>
-          <Link href="/terms">شرایط استفاده</Link>
-          <Link href="/privacy">حریم خصوصی</Link>
-          <Link href="/support">
-            <LifeBuoy size={16} />
-            پشتیبانی
-          </Link>
-        </nav>
-        {!compact && (
-          <Link className="btn btn-outline" href="/app">
-            <PanelsTopLeft size={17} />
-            پنل فروشنده
-          </Link>
-        )}
+    <footer className="site-footer home-footer">
+      <div className="footer-halo" aria-hidden="true"><div className="halo-core"/><svg viewBox="0 0 480 380" focusable="false">{Array.from({length:9},(_,i)=><ellipse key={i} cx="240" cy="190" rx={55+i*20} ry={45+i*13} style={{animationDelay:`${-i*1.35}s`}}/>)}</svg></div>
+      <div className="footer-content fy-wrap">
+        <div className="footer-grid">
+          <div className="footer-brand">
+            <Link href="/" className="fy-word" aria-label="سلورا، خانه"><img src={brand.logo.dark} width="52" height="52" alt=""/><span className="sellora-name">{brand.name}<small dir="ltr">{brand.latin}</small></span></Link>
+            <h2>فروش بیشتر، با هر گفت‌وگو</h2>
+            <p>با دستیار هوشمند سلورا، پیام‌ها، سفارش‌ها و موجودی فروشگاه خود را در یک جا مدیریت کنید.</p>
+            <Link className="footer-contact" href="/support"><LifeBuoy size={20}/><span><strong>با ما در ارتباط باشید</strong><small>پشتیبانی و ثبت درخواست</small></span><ArrowUpLeft size={17}/></Link>
+          </div>
+          {links.map(group=><nav key={group.title} aria-label={group.title}><h3>{group.title}</h3>{group.items.map(([href,label])=><Link key={label} href={href}>{label}</Link>)}</nav>)}
+        </div>
+        <div className="footer-bottom"><span>© سلورا — تمامی حقوق محفوظ است.</span><nav aria-label="قوانین"><Link href="/terms">شرایط استفاده</Link><Link href="/privacy">حریم خصوصی</Link></nav></div>
       </div>
     </footer>
   );
@@ -160,6 +161,12 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
 
 export function SiteFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
+  useEffect(()=>{
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const nodes=document.querySelectorAll<HTMLElement>('.fy .fy-wrap:not(.fy-nav), .fy .plan-card, .shell .fy-metric, .adm-shell .adm-kpi');
+    const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('lively-reveal');observer.unobserve(e.target)}}),{threshold:.12});nodes.forEach(node=>observer.observe(node));
+    return()=>observer.disconnect();
+  },[path]);
   const authPage = path === '/login' || path === '/admin/login';
   const panel =
     path === '/app' ||
@@ -167,6 +174,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
     ((path === '/admin' || path.startsWith('/admin/')) && path !== '/admin/login');
   return (
     <>
+      <AppearanceProvider />
       <AmbientBackground />
       {panel ? (
         children
@@ -174,7 +182,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
         <div className={authPage ? 'public-frame auth-frame' : 'public-frame'}>
           <PublicHeader authPage={authPage} />
           {children}
-          <SiteFooter compact={authPage} />
+          {path === '/' && <SiteFooter />}
         </div>
       )}
     </>

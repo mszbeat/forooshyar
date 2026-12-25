@@ -6,10 +6,11 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { adminApi, adminToken, AdminError, type AdminIdentity, type Overview } from '@/lib/admin';
 import { Spinner } from '@/components/ui';
-import { SiteFooter, WorkspaceSiteMenu } from '@/components/site-frame';
+import { WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
-import { SupportUnread } from '@/components/support-unread';
+import { SupportUnread,SupportLiveProvider } from '@/components/support-unread';
 import { CommandPalette } from '@/components/command-palette';
+import { Palette } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme';
 import {
   IconAlertCircle, IconBolt, IconChat, IconDashboard, IconIntegration, IconPlans, IconAccount, IconOtp, IconDatabase, IconLogout, IconMenu, IconShield,
@@ -18,6 +19,7 @@ import {
 
 const NAV = [
   { href: '/admin', label: 'نمای کلی', icon: IconDashboard, exact: true, note: 'overview' },
+  { href: '/admin/appearance', label: 'ظاهر و رنگ‌ها', icon: Palette, note: 'appearance' },
   { href: '/admin/support', label: 'تیکت‌ها و پشتیبانی', icon: IconChat, note: 'support' },
   { href: '/admin/shops', label: 'فروشگاه‌ها', icon: IconStore, note: 'shops' },
   { href: '/admin/ai', label: 'هوش مصنوعی', icon: IconSparkles, note: 'ai' },
@@ -33,13 +35,14 @@ const NAV = [
 ];
 
 const NAV_GROUPS = [
-  {label:'مدیریت و ارتباط', notes:['overview','shops','support']},
+  {label:'مدیریت و ارتباط', notes:['overview','shops','support','appearance']},
   {label:'اشتراک و پرداخت', notes:['plans','payments']},
   {label:'کانال‌ها و هوش مصنوعی', notes:['ai','telegram','messengers','integrations','otp']},
   {label:'زیرساخت و امنیت', notes:['database','system','account']},
 ].map(g=>({label:g.label,items:g.notes.flatMap(n=>NAV.filter(i=>i.note===n))}));
 const TITLES: Record<string, { title: string; crumb: string }> = {
   '/admin': { title: 'نمای کلی پلتفرم', crumb: 'CONTROL ROOM' },
+  '/admin/appearance': {title:'ظاهر و رنگ‌ها',crumb:'APPEARANCE'},
   '/admin/support': {title:'مرکز پشتیبانی',crumb:'SUPPORT'},
   '/admin/shops': { title: 'مدیریت فروشگاه‌ها', crumb: 'SHOPS · ACCOUNTS' },
   '/admin/ai': { title: 'مدل هوش مصنوعی', crumb: 'AI · MODEL ROUTING' },
@@ -85,7 +88,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!adminToken.get()) { setState('out'); router.replace('/admin/login'); return; }
     adminApi.me()
-      .then(identity => { setAdmin(identity); setState('ready'); })
+      .then(identity => { if(identity.mustChangePassword){setState('out');router.replace('/admin/login');return}setAdmin(identity); setState('ready'); })
       .catch((problem: unknown) => {
         if (problem instanceof AdminError && problem.status === 401) { setState('out'); router.replace('/admin/login'); }
         else setState('ready');
@@ -109,7 +112,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const db = overview?.services.database;
 
   return (
-    <div className={`adm-shell${navOpen ? ' nav-open' : ''}${collapsed ? ' collapsed' : ''}`}>
+    <SupportLiveProvider role="admin"><div className={`adm-shell${navOpen ? ' nav-open' : ''}${collapsed ? ' collapsed' : ''}`}>
       {/* در موبایل، لایه‌ی تاریک پشت منو؛ با لمس بیرون بسته می‌شود. */}
       <button
         type="button" className="adm-scrim" aria-label="بستن منو"
@@ -231,8 +234,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <div className="adm-body">{children}</div>
-        <SiteFooter compact/>
       </main>
-    </div>
+    </div></SupportLiveProvider>
   );
 }

@@ -10,6 +10,7 @@ import {
   IconCheckCircle,
   IconBolt,
 } from '@/components/icons';
+import { Crown } from 'lucide-react';
 import { BrandLogo } from '@/components/brand-logo';
 import { PlatformIcon } from '@/components/platform-icon';
 import { LandingPlans } from '@/components/landing-plans';
@@ -189,6 +190,11 @@ export default function Home() {
               </article>
             ))}
           </div>
+        </section>
+        <section className="fy-wrap sellora-upgrade" aria-label="اشتراک سلورا">
+          <span className="upgrade-emblem"><Crown size={24}/></span>
+          <div className="upgrade-copy"><strong>اشتراک سلورا</strong><span>امکانات بیشتر، مدیریت حرفه‌ای‌تر فروشگاه و گفت‌وگوهای بیشتر با مشتریان</span></div>
+          <a className="upgrade-action" href="#plans">مشاهدهٔ پلن‌ها</a>
         </section>
         <LandingPlans />
         <section className="fy-wrap fy-faq" id="faq">

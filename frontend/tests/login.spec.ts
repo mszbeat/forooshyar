@@ -24,7 +24,6 @@ test.describe('login/register toggle', () => {
     const inViewport = await page.evaluate(() => {
       const els = [
         document.querySelector('header'),
-        document.querySelector('footer'),
         document.querySelector('.authx-form-card'),
         ...(window.innerWidth > 850 ? [document.querySelector('.authx-visual')] : []),
         document.querySelector('.authx-submit'),
@@ -69,7 +68,7 @@ test.describe('login/register toggle', () => {
     await expect(header.getByRole('link', { name: /^(ورود|شروع رایگان)$/ })).toHaveCount(0);
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', /icon\.svg/);
     await page.evaluate(() => document.fonts.ready);
-    await expect(page.locator('footer')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('footer')).toHaveCount(0);
     await expect(page.locator('#password')).toBeInViewport({ ratio: 1 });
     await page.getByRole('tab', { name: 'ثبت‌نام' }).click();
     await expect(page.locator('#regPhone')).toBeAttached();
@@ -77,15 +76,15 @@ test.describe('login/register toggle', () => {
     await fields.evaluate(el => { el.scrollTop = el.scrollHeight; });
     expect(await fields.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     await expect(page.locator('#regPhone')).toBeInViewport({ ratio: 1 });
-    for (const part of [header, page.locator('footer'), page.locator('.authx-submit'), page.locator('#terms')]) {
+    for (const part of [header, page.locator('.authx-submit'), page.locator('#terms')]) {
       await expect(part).toBeInViewport({ ratio: 1 });
     }
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   });
 
-  test('N2 brand mark follows the active theme in header and footer', async ({ page }) => {
+  test('N2 brand mark follows the active theme in header', async ({ page }) => {
     await page.goto('/login');
-    for (const section of ['header', 'footer']) {
+    for (const section of ['header']) {
       const area = page.locator(section);
       const dark = area.locator('.sellora-brand-mark--dark');
       const light = area.locator('.sellora-brand-mark--light');
@@ -95,7 +94,7 @@ test.describe('login/register toggle', () => {
       await expect(light).toBeHidden();
     }
     await page.getByRole('button', { name: 'تغییر به حالت روشن' }).click();
-    for (const section of ['header', 'footer']) {
+    for (const section of ['header']) {
       const area = page.locator(section);
       await expect(area.locator('.sellora-brand-mark--dark')).toBeHidden();
       await expect(area.locator('.sellora-brand-mark--light')).toBeVisible();

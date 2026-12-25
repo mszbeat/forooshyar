@@ -1,17 +1,18 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
 import { Prisma, SupportStatus } from '@prisma/client';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { PrismaService } from '../database/prisma.service';
+import { RealtimeService } from '../realtime/realtime.service';
+import { interval, map, merge, of, filter, takeUntil, timer } from 'rxjs';
 export const categories = ['technical','billing','order','account','other'] as const;
-export type TicketAccess = {role:'admin'} | {role:'seller';ownerId:string} | {role:'guest';token:string};
+export type TicketAccess = {role:'admin'} | {role:'seller';ownerId:string};
 export type Upload = Express.Multer.File | undefined;
 const hash = (token:string) => createHash('sha256').update(token).digest('hex');
 export function ticketWhere(access:TicketAccess):Prisma.SupportTicketWhereInput {
   if(access.role==='admin') return {};
-  if(access.role==='seller') return {ownerId:access.ownerId};
-  if(!/^[A-Za-z0-9_-]{43}$/.test(access.token)) throw new NotFoundException('تیکت پیدا نشد.');
-  return {ownerId:null,guestTokenHash:hash(access.token)};
+  if(access.role==='seller' && access.ownerId) return {ownerId:access.ownerId};
+  throw new UnauthorizedException();
 }
 export function plainText(value:unknown, max=4000) {
   if(typeof value!=='string') throw new BadRequestException('متن پیام معتبر نیست.');
@@ -33,13 +34,46 @@ const fields={id:true,subject:true,category:true,status:true,adminUnread:true,us
 const messageFields={id:true,sender:true,body:true,fileName:true,fileMime:true,createdAt:true} as const;
 @Injectable()
 export class SupportService {
-  constructor(private readonly db:PrismaService){}
+  constructor(private readonly db:PrismaService, @Optional() private readonly realtime?:RealtimeService){}
+  private announce(ownerId:string|null, ticketId:string){
+    this.realtime?.emitAdmin('support',{ticketId});
+    if(ownerId) this.realtime?.emit('support:user:'+ownerId,'support',{ticketId});
+  }
+  events(access:TicketAccess){
+    const stream=access.role==='admin'?RealtimeService.ADMIN_STREAM:'support:user:'+access.ownerId;
+    return merge(of({data:{type:'ready'}}),interval(12000).pipe(map(()=>({data:{type:'ping'}}))),
+      (this.realtime?.stream([stream])??of()).pipe(filter(event=>event.type==='support'),map(event=>({data:{type:'support',ticketId:event.data?.ticketId}})))).pipe(takeUntil(timer(50000)));
+  }
+  async unread(access:TicketAccess){
+    const where={...ticketWhere(access),...(access.role==='admin'?{adminUnread:true}:{userUnread:true})};
+    const [items,total]=await this.db.$transaction([
+      this.db.supportTicket.findMany({where,select:fields,orderBy:{updatedAt:'desc'},take:50}),
+      this.db.supportTicket.count({where}),
+    ]);
+    return {items,total};
+  }
+  // Ownership proof is the original unguessable capability, supplied only from the
+  // historical browser after login. No email guessing, no automatic reassignment.
+  async claim(ownerId:string, body:unknown){
+    const parsed=z.object({id:z.string().uuid(),key:z.string().regex(/^[A-Za-z0-9_-]{43}$/)}).safeParse(body);
+    if(!parsed.success)throw new BadRequestException('مدرک مالکیت معتبر نیست.');
+    const {id,key}=parsed.data;
+    const result=await this.db.supportTicket.updateMany({where:{id,ownerId:null,guestTokenHash:hash(key)},data:{ownerId,guestTokenHash:null}});
+    if(!result.count){
+      const existing=await this.db.supportTicket.findFirst({where:{id,ownerId},select:{id:true}});
+      if(!existing)throw new NotFoundException('مالکیت تیکت قابل تأیید نیست.');
+      return {id};
+    }
+    this.announce(ownerId,id);return {id};
+  }
+  async legacyCount(){return {total:await this.db.supportTicket.count({where:{ownerId:null}})};}
+
   async create(access:Exclude<TicketAccess,{role:'admin'}>,body:Record<string,unknown>,file:Upload) {
     const subject=plainText(body.subject,140), message=plainText(body.message), category=z.enum(categories).safeParse(body.category);
     if(!category.success)throw new BadRequestException('دسته‌بندی معتبر نیست.');
-    const token=access.role==='guest'?randomBytes(32).toString('base64url'):undefined;
-    const ticket=await this.db.supportTicket.create({data:{subject,category:category.data,ownerId:access.role==='seller'?access.ownerId:null,guestTokenHash:token?hash(token):null,messages:{create:{sender:'USER',body:message,...attachment(file)}}},select:fields});
-    return {...ticket,...(token?{token}:{})};
+    if(access.role!=='seller'||!access.ownerId)throw new UnauthorizedException();
+    const ticket=await this.db.supportTicket.create({data:{subject,category:category.data,ownerId:access.ownerId,messages:{create:{sender:'USER',body:message,...attachment(file)}}},select:fields});
+    this.announce(access.ownerId,ticket.id);return ticket;
   }
   async list(access:TicketAccess,q:string,status:string,page:number,category?:string) {
     const query=typeof q==='string'?q.trim().slice(0,140):'';
@@ -62,22 +96,26 @@ export class SupportService {
       const row=await tx.supportTicket.findFirst({where:{id,...ticketWhere(access)},select:{id:true,updatedAt:true}});
       if(!row)throw new NotFoundException('تیکت پیدا نشد.');
       await tx.supportTicket.updateMany({where:{id,updatedAt:row.updatedAt,...ticketWhere(access)},data:{...(access.role==='admin'?{adminUnread:false}:{userUnread:false}),updatedAt:row.updatedAt}});
-      return tx.supportTicket.findUniqueOrThrow({where:{id},select:{...fields,messages:{select:messageFields,orderBy:{createdAt:'asc'}}}});
+      return tx.supportTicket.findUniqueOrThrow({where:{id},select:{...fields,messages:{select:messageFields,orderBy:[{createdAt:'asc'},{id:'asc'}]}}});
     });
   }
   async reply(access:TicketAccess,id:string,body:Record<string,unknown>,file:Upload) {
     const data={body:plainText(body.message),...attachment(file)};
-    return this.db.$transaction(async tx=>{
+    const result=await this.db.$transaction(async tx=>{
       const result=await tx.supportTicket.updateMany({where:{id,...ticketWhere(access),status:{not:'CLOSED'}},data:access.role==='admin'?{status:'ANSWERED',userUnread:true,adminUnread:false}:{status:'OPEN',adminUnread:true,userUnread:false}});
       if(!result.count) throw new NotFoundException('تیکت پیدا نشد یا بسته شده است.');
-      return tx.supportMessage.create({data:{ticketId:id,sender:access.role==='admin'?'ADMIN':'USER',...data},select:messageFields});
+      const message=await tx.supportMessage.create({data:{ticketId:id,sender:access.role==='admin'?'ADMIN':'USER',...data},select:messageFields});
+      const ticket=await tx.supportTicket.findUniqueOrThrow({where:{id},select:{ownerId:true}});
+      return {message,ownerId:ticket.ownerId};
     });
+    this.announce(result.ownerId,id);return result.message;
   }
   async status(id:string,status:unknown) {
     const parsed=z.enum(['OPEN','ANSWERED','CLOSED']).safeParse(status);
     if(!parsed.success)throw new BadRequestException('وضعیت معتبر نیست.');
     const result=await this.db.supportTicket.updateMany({where:{id},data:{status:parsed.data,userUnread:true,adminUnread:false}});
-    if(!result.count)throw new NotFoundException(); return {ok:true};
+    if(!result.count)throw new NotFoundException();
+    const ticket=await this.db.supportTicket.findUniqueOrThrow({where:{id},select:{ownerId:true}});this.announce(ticket.ownerId,id);return {ok:true};
   }
   async download(access:TicketAccess,id:string,messageId:string) {
     const row=await this.db.supportMessage.findFirst({where:{id:messageId,ticketId:id,ticket:ticketWhere(access)},select:{fileData:true,fileMime:true,fileName:true}});

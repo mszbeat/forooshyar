@@ -30,24 +30,25 @@ test('seller sees fixed price preview and submits exact integer amount; no horiz
  expect(saved.percent).toBeNull();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
 });
-test('public support shows configured contact links and creates ticket with guest recovery key',async({page})=>{
- const ticket={id:'00000000-0000-4000-8000-000000000004',subject:'راهنمای خرید',category:'order',status:'OPEN',userUnread:false,adminUnread:true,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),messages:[{id:'m1',sender:'USER',body:'پیام تست',createdAt:new Date().toISOString()}]};
- await page.route('**/api/support/**',async route=>{
-  const path=new URL(route.request().url()).pathname;
-  if(path==='/api/support/contacts')return route.fulfill({json:{phone:'02100000000',email:'support@example.invalid',telegram:'',instagram:'',hours:''}});
-  if(path==='/api/support/tickets'&&route.request().method()==='POST'){
-   expect(route.request().headers()['content-type']).toContain('multipart/form-data');return route.fulfill({json:{...ticket,token:'A'.repeat(43)}})
-  }
-  if(path.includes(ticket.id)){expect(route.request().headers()['x-ticket-access']).toBe('A'.repeat(43));return route.fulfill({json:ticket})}
-  return route.fulfill({json:{message:'not found'},status:404});
- });
+test('public support shows contact links and requires login before a ticket can be created',async({page})=>{
+ await page.route('**/api/support/contacts',route=>route.fulfill({json:{phone:'02100000000',email:'support@example.invalid',telegram:'',instagram:'',hours:''}}));
  await page.goto('/support');
  await expect(page.getByRole('link',{name:/ایمیل/})).toHaveAttribute('href','mailto:support@example.invalid');
- await page.getByRole('button',{name:'تیکت جدید',exact:true}).click();
- await page.locator('#new-ticket').getByLabel('عنوان').fill(ticket.subject);
- await page.locator('#new-ticket').getByLabel('دسته‌بندی').selectOption('order');
- await page.locator('#new-ticket').getByLabel('پیام',{exact:true}).fill('پیام تست');
- await page.getByRole('button',{name:'ثبت تیکت',exact:true}).click();
- await expect(page.getByText('کد خصوصی پیگیری تیکت را ذخیره کنید.')).toBeVisible();
- await expect(page.getByText('پیام تست',{exact:true})).toBeVisible();
+ await expect(page.getByText('بازیابی تیکت قبلی')).toHaveCount(0);
+ await expect(page.getByRole('link',{name:/ورود و گفت‌وگو/})).toHaveAttribute('href','/login?next=%2Fapp%2Fticket');
+ await page.getByRole('link',{name:/ورود و گفت‌وگو/}).click();
+ await expect(page).toHaveURL(/login\?next=%2Fapp%2Fticket/);
+});
+
+test('admin login card fits the desktop/mobile viewport; temporary-password route works',async({page})=>{
+ await page.route('**/api/admin/auth/login',route=>route.fulfill({json:{accessToken:'test-only',mustChangePassword:true}}));
+ await page.route('**/api/admin/auth/password',route=>route.fulfill({json:{ok:true}}));
+ await page.goto('/admin/login');
+ await expect(page.locator('.adm-login-card')).toBeVisible();
+ const bounds=await page.evaluate(()=>{const card=document.querySelector('.adm-login-card')!.getBoundingClientRect();return card.left>=0 && card.right<=innerWidth+1&&card.bottom<=innerHeight+2&&!document.querySelector('.site-footer')&&document.documentElement.scrollWidth<=innerWidth+1});
+ expect(bounds).toBe(true);
+ await page.getByLabel('ایمیل ادمین').fill('admin@example.invalid');await page.getByLabel('رمز عبور',{exact:true}).fill('temporary1234');
+ await page.getByRole('button',{name:'ورود به اتاق کنترل',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'رمز تازه انتخاب کنید'})).toBeVisible();
+ await expect(page.getByLabel('رمز فعلی (موقت)')).toHaveValue('temporary1234');
 });

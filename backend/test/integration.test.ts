@@ -163,10 +163,15 @@ test('real PostgreSQL: discount usage row lock caps concurrent checkout; tickets
     await service.reply({role:'admin'},ticket.id,{message:'answer'},undefined);
     const detail=await service.detail({role:'seller',ownerId:a.id},ticket.id);
     assert.equal(detail.messages.length,2);
-    const guest=await service.create({role:'guest',token:''},{subject:'guest test',category:'other',message:'test'},undefined);
+    const key='A'.repeat(43);
+    const {createHash}=await import('node:crypto');
+    const guest=await db.supportTicket.create({data:{subject:'legacy test',category:'other',guestTokenHash:createHash('sha256').update(key).digest('hex')}});
     try {
-      await assert.rejects(service.detail({role:'guest',token:'A'.repeat(43)},guest.id));
-      assert.equal((await service.detail({role:'guest',token:guest.token!},guest.id)).id,guest.id);
+      await assert.rejects(service.claim(a.id,{id:guest.id,key:'B'.repeat(43)}));
+      await assert.rejects(service.detail({role:'seller',ownerId:a.id},guest.id));
+      await service.claim(a.id,{id:guest.id,key});
+      await assert.rejects(service.claim(b.id,{id:guest.id,key}));
+      assert.equal((await service.detail({role:'seller',ownerId:a.id},guest.id)).id,guest.id);
     } finally {await db.supportTicket.delete({where:{id:guest.id}})}
   } finally {
     await db.order.deleteMany({where:{shopId:shop.id}});
