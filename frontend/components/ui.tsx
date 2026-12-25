@@ -1,56 +1,10 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { IconAlertCircle, IconCheckCircle, IconX } from './icons';
+import { IconX } from './icons';
 
-/* ------------------------------------------------------------------ Toasts */
-
-type Tone = 'success' | 'error' | 'info';
-type Toast = { id: number; tone: Tone; title: string; message?: string };
-type ToastApi = { push: (tone: Tone, title: string, message?: string) => void; success: (title: string, message?: string) => void; error: (title: string, message?: string) => void };
-
-const ToastContext = createContext<ToastApi | null>(null);
-
-export function ToastProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<Toast[]>([]);
-  const counter = useRef(0);
-
-  const push = useCallback((tone: Tone, title: string, message?: string) => {
-    const id = ++counter.current;
-    setItems(list => [...list, { id, tone, title, message }]);
-    window.setTimeout(() => setItems(list => list.filter(item => item.id !== id)), 4600);
-  }, []);
-
-  const api = useMemo<ToastApi>(() => ({
-    push,
-    success: (title, message) => push('success', title, message),
-    error: (title, message) => push('error', title, message),
-  }), [push]);
-
-  return (
-    <ToastContext.Provider value={api}>
-      {children}
-      <div className="toast-host" role="status" aria-live="polite">
-        {items.map(item => (
-          <div key={item.id} className={`toast toast-${item.tone}`}>
-            {item.tone === 'success' ? <IconCheckCircle className="toast-ico" /> : <IconAlertCircle className="toast-ico" />}
-            <div>
-              <div className="toast-title">{item.title}</div>
-              {item.message && <div className="toast-msg">{item.message}</div>}
-            </div>
-          </div>
-        ))}
-      </div>
-    </ToastContext.Provider>
-  );
-}
-
-export function useToast(): ToastApi {
-  const context = useContext(ToastContext);
-  if (!context) throw new Error('useToast must be used inside <ToastProvider>');
-  return context;
-}
+export { ToastProvider, useToast } from './craft-toasts';
 
 /* ------------------------------------------------------------------- Modal */
 
@@ -60,19 +14,44 @@ export function Modal({
   open: boolean; onClose: () => void; title: string; description?: string;
   children: ReactNode; footer?: ReactNode; size?: 'md' | 'lg' | 'wide'; closeOnBackdrop?: boolean;
 }) {
+  const dialog = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const focusable = () => Array.from(dialog.current?.querySelectorAll<HTMLElement>(
+      'a[href],button:not(:disabled),input:not(:disabled):not([type=hidden]),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])'
+    ) ?? []).filter(el => el.tabIndex >= 0 && el.getClientRects().length > 0);
+    const frame = requestAnimationFrame(() => { (focusable()[0] || dialog.current)?.focus(); });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.key === 'Escape') { event.preventDefault(); closeRef.current(); }
+      if (event.key === 'Tab') {
+        const elements = focusable();
+        if (!elements.length) { event.preventDefault(); dialog.current?.focus(); return; }
+        if (event.shiftKey && (document.activeElement === elements[0] || !dialog.current?.contains(document.activeElement))) {
+          event.preventDefault(); elements.at(-1)?.focus();
+        } else if (!event.shiftKey && (document.activeElement === elements.at(-1) || !dialog.current?.contains(document.activeElement))) {
+          event.preventDefault(); elements[0].focus();
+        }
+      }
+    };
     document.addEventListener('keydown', onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = previous; };
-  }, [open, onClose]);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
   return (
     <div className="overlay" onMouseDown={event => { if (closeOnBackdrop && event.target === event.currentTarget) onClose(); }}>
-      <div className={`modal ${size === 'lg' ? 'modal-lg' : size === 'wide' ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={dialog} tabIndex={-1} className={`modal ${size === 'lg' ? 'modal-lg' : size === 'wide' ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
           <div>
             <h2 className="modal-title">{title}</h2>

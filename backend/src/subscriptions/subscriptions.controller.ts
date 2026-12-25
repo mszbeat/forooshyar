@@ -63,10 +63,10 @@ export class SubscriptionsController {
     const toman = (n: number) => `${n.toLocaleString('fa-IR')} تومان`;
     const home = shopOrigin();
     const name = summary.planName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>پرداخت آزمایشی اشتراک</title></head>
+    const html = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>پرداخت آزمایشی اشتراک | سلورا</title><link rel="icon" href="${home}/icon.svg?v=n2" type="image/svg+xml"></head>
 <body style="margin:0;display:grid;place-items:center;min-height:100vh;background:#050909;color:#f7f8f8;font:400 15px/1.9 Vazirmatn,Tahoma,system-ui,sans-serif">
 <div style="box-sizing:border-box;max-width:440px;width:92%;background:#10191b;border:1px solid #2a4144;border-radius:18px;padding:28px">
-<header style="margin-bottom:20px"><a style="display:inline-flex;align-items:center;gap:10px;color:#91cfd2;text-decoration:none;font-size:20px" href="${home}/"><img src="${home}/brand/sellora-s5.png" width="36" height="36" alt="" style="border-radius:29%">سلورا</a></header>
+<header style="margin-bottom:20px"><a style="display:inline-flex;align-items:center;gap:10px;color:#91cfd2;text-decoration:none;font-size:20px" href="${home}/"><img src="${home}/brand/sellora-n2-dark.svg" width="36" height="36" alt="">سلورا</a></header>
 <div style="font-size:14px;color:#b6c7c9">درگاه آزمایشی · هیچ پولی جابه‌جا نمی‌شود</div>
 <h1 style="font-size:20px;margin:8px 0">اشتراک ${name}</h1>
 <p style="color:#c3c7d1">${summary.months.toLocaleString('fa-IR')} ماه${summary.extraInstagram ? ` + ${summary.extraInstagram.toLocaleString('fa-IR')} پیج اینستاگرام اضافه` : ''}</p>

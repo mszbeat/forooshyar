@@ -8,6 +8,7 @@ import { adminApi, adminToken, AdminError, type AdminIdentity, type Overview } f
 import { Spinner } from '@/components/ui';
 import { SiteFooter, WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
+import { CommandPalette } from '@/components/command-palette';
 import { ThemeToggle } from '@/components/theme';
 import {
   IconAlertCircle, IconBolt, IconChat, IconDashboard, IconIntegration, IconPlans, IconAccount, IconOtp, IconDatabase, IconLogout, IconMenu, IconShield,
@@ -207,6 +208,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <h1>{meta.title}</h1>
           </div>
           <div className="sp">
+            <CommandPalette groups={[{label:"مدیریت سامانه",items:NAV}]} />
             <ThemeToggle className="adm-theme-toggle" />
             <span className={`adm-pipe ${ai?.ready ? 'on' : ai?.enabled ? 'warn' : 'off'}`}>
               <i /><span className="mono">AI</span>

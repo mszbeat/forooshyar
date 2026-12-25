@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { brand } from '@/lib/brand';
 import { BrandLogo } from '@/components/brand-logo';
+import { AmbientBackground } from '@/components/ambient-background';
 import { ThemeToggle } from '@/components/theme';
 import { Menu, X, ChevronDown, LifeBuoy, PanelsTopLeft } from 'lucide-react';
 
@@ -166,10 +167,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
     ((path === '/admin' || path.startsWith('/admin/')) && path !== '/admin/login');
   return (
     <>
-      <div className="ambient" aria-hidden="true">
-        <i />
-        <i />
-      </div>
+      <AmbientBackground />
       {panel ? (
         children
       ) : (
