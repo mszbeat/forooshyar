@@ -8,13 +8,18 @@ export function BrandLogo({
   className?: string;
 }) {
   return (
-    <img
-      className={['sellora-brand-mark', className].filter(Boolean).join(' ')}
-      src={brand.logo.markPng}
-      width={size}
-      height={size}
-      alt=""
-      aria-hidden="true"
-    />
+    <>
+      {(['dark', 'light'] as const).map((theme) => (
+        <img
+          key={theme}
+          className={['sellora-brand-mark', `sellora-brand-mark--${theme}`, className].filter(Boolean).join(' ')}
+          src={brand.logo[theme]}
+          width={size}
+          height={size}
+          alt=""
+          aria-hidden="true"
+        />
+      ))}
+    </>
   );
 }

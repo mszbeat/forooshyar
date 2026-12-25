@@ -9,7 +9,11 @@ export const brand = {
     terms: '/terms',
     support: '/support',
   },
-  logo: { markPng: '/brand/sellora-s5.png' },
+  logo: {
+    markPng: '/brand/sellora-n2.png',
+    dark: '/brand/sellora-n2-dark.svg',
+    light: '/brand/sellora-n2-light.svg',
+  },
   colors: {
     primary: '#07545b',
     accent: '#267d85',

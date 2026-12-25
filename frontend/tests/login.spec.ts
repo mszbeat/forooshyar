@@ -83,6 +83,32 @@ test.describe('login/register toggle', () => {
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   });
 
+  test('N2 brand mark follows the active theme in header and footer', async ({ page }) => {
+    await page.goto('/login');
+    for (const section of ['header', 'footer']) {
+      const area = page.locator(section);
+      const dark = area.locator('.sellora-brand-mark--dark');
+      const light = area.locator('.sellora-brand-mark--light');
+      await expect(dark).toHaveAttribute('src', '/brand/sellora-n2-dark.svg');
+      await expect(light).toHaveAttribute('src', '/brand/sellora-n2-light.svg');
+      await expect(dark).toBeVisible();
+      await expect(light).toBeHidden();
+    }
+    await page.getByRole('button', { name: 'تغییر به حالت روشن' }).click();
+    for (const section of ['header', 'footer']) {
+      const area = page.locator(section);
+      await expect(area.locator('.sellora-brand-mark--dark')).toBeHidden();
+      await expect(area.locator('.sellora-brand-mark--light')).toBeVisible();
+    }
+    await page.reload();
+    await expect(page.locator('header .sellora-brand-mark--light')).toBeVisible();
+    const favicon = await page.locator('link[rel="icon"]').first().getAttribute('href');
+    expect(favicon).toMatch(/icon\.svg/);
+    const icon = await page.request.get(favicon!);
+    expect(icon.ok()).toBe(true);
+    expect(await icon.text()).toContain('viewBox="0 0 320 320"');
+  });
+
   test('screenshot: register layout', async ({ page }) => {
     await page.goto('/login?mode=register');
     await expect(page.getByRole('heading', { name: 'ساخت حساب فروشنده' })).toBeVisible();

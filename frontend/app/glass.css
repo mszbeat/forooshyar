@@ -95,9 +95,15 @@ body {
   height: 72px;
 }
 .sellora-brand-mark {
-  border-radius: 28%;
   object-fit: contain;
   flex-shrink: 0;
+}
+.sellora-brand-mark--light,
+html[data-theme='light'] .sellora-brand-mark--dark {
+  display: none;
+}
+html[data-theme='light'] .sellora-brand-mark--light {
+  display: block;
 }
 .sellora-name {
   display: grid;

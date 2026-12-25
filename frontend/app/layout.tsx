@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   openGraph: { ...social, type: 'website', locale: 'fa_IR', siteName: brand.name },
   twitter: { ...social, card: 'summary' },
   icons: {
-    icon: { url: '/icon.svg', type: 'image/svg+xml', sizes: 'any' },
+    icon: { url: '/icon.svg?v=n2', type: 'image/svg+xml', sizes: 'any' },
     apple: brand.logo.markPng,
   },
 };
