@@ -6,6 +6,7 @@ import { AuditService } from '../logging/audit.service';
 import { TelegramService } from '../telegram/telegram.service';
 import { InstagramService } from '../instagram/instagram.service';
 import { SmsService } from '../sms/sms.service';
+import { DiscountError, discountedUnit, lockDiscount } from '../discounts/discounts';
 import { orderTotal, pickDefaultMethod, shippingCostFor } from './shipping';
 
 export type NewOrderItem = { variantId: string; quantity: number };
@@ -29,6 +30,8 @@ export type NewOrder = {
   shippingMethodId?: string;
   /** تخفیف دستی (تومان)؛ فقط سمت سرور اعمال می‌شود. */
   discount?: number;
+  discountCode?: string;
+  expectedCouponDiscount?: number;
 };
 
 /** سفارش پرداخت‌نشده بعد از این مدت با بازگشت موجودی لغو می‌شود. */
@@ -69,6 +72,21 @@ export class OrdersService {
     private readonly sms: SmsService,
   ) {}
 
+  async previewDiscount(shopId: string, customerKey: string, code: string, items: NewOrderItem[]) {
+    return this.db.$transaction(async tx => {
+      const coupon = await lockDiscount(tx,shopId,code,customerKey);
+      let discount=0, subtotal=0;
+      for (const item of items) {
+        const variant=await tx.variant.findFirst({where:{shopId,id:item.variantId,active:true,product:{active:true}},select:{price:true,productId:true}});
+        if(!variant) throw new DiscountError('محصول در دسترس نیست.');
+        subtotal += variant.price*item.quantity;
+        discount += (variant.price-discountedUnit(coupon,variant.productId,variant.price))*item.quantity;
+      }
+      if(discount<=0) throw new DiscountError('این کد برای اقلام سبد خرید تخفیفی ایجاد نمی‌کند.');
+      return {code:coupon.code,discount,subtotal};
+    });
+  }
+
   // ------------------------------------------------------------------ ایجاد
   async create(shopId: string, input: NewOrder) {
     if (!input.items.length) throw new BadRequestException('سفارش بدون قلم است.');
@@ -79,6 +97,10 @@ export class OrdersService {
     const created = await this.db.$transaction(async tx => {
       const items: Prisma.OrderItemUncheckedCreateWithoutOrderInput[] = [];
       let subtotal = 0;
+      let couponDiscount = 0;
+      const customerKey = input.chatId || input.customerPhone;
+      if (input.discountCode && !customerKey) throw new DiscountError('برای استفاده از کد، هویت مشتری لازم است.');
+      const coupon = input.discountCode ? await lockDiscount(tx, shopId, input.discountCode, customerKey) : undefined;
 
       for (const line of input.items) {
         // decrement شرطی: اگر موجودی کافی نباشد هیچ ردیفی به‌روز نمی‌شود.
@@ -96,15 +118,17 @@ export class OrdersService {
 
         const variant = await tx.variant.findFirstOrThrow({
           where: { shopId, id: line.variantId },
-          select: { id: true, price: true, size: true, color: true, product: { select: { title: true } } },
+          select: { id: true, productId: true, price: true, size: true, color: true, product: { select: { title: true } } },
         });
         const spec = [variant.size ? `سایز ${variant.size}` : '', variant.color ? `رنگ ${variant.color}` : ''].filter(Boolean).join('، ');
         subtotal += variant.price * line.quantity;
+        const discountedPrice = coupon ? discountedUnit(coupon, variant.productId, variant.price) : variant.price;
+        couponDiscount += (variant.price - discountedPrice) * line.quantity;
 
         await tx.stockMovement.create({
           data: { shopId, variantId: variant.id, delta: -line.quantity, reason: 'order', actorId: SHOP_ACTOR },
         });
-        items.push({ shopId, variantId: variant.id, title: variant.product.title, spec, price: variant.price, quantity: line.quantity });
+        items.push({ shopId, variantId: variant.id, title: variant.product.title, spec, price: variant.price, ...(coupon ? {discountedPrice} : {}), quantity: line.quantity });
       }
 
       // هزینه ارسال فقط سمت سرور و از روی روش‌های فروشگاه محاسبه می‌شود؛
@@ -116,8 +140,11 @@ export class OrdersService {
       const shippingCost = method
         ? shippingCostFor(method, { subtotal, province: input.province ?? '', city: input.city ?? '' })
         : 0;
-      const discount = Math.max(0, Math.min(input.discount ?? 0, subtotal + shippingCost));
+      if (coupon && input.expectedCouponDiscount!==undefined && couponDiscount!==input.expectedCouponDiscount) throw new DiscountError('مبلغ تخفیف تغییر کرده است؛ لطفاً کد را دوباره وارد کنید.');
+      if (coupon && couponDiscount <= 0) throw new DiscountError('این کد برای اقلام سبد خرید تخفیفی ایجاد نمی‌کند.');
+      const discount = coupon ? couponDiscount : Math.max(0, Math.min(input.discount ?? 0, subtotal + shippingCost));
       const total = orderTotal(subtotal, shippingCost, discount);
+      if (![subtotal, shippingCost, discount, total].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647)) throw new BadRequestException('مبلغ سفارش از محدوده مجاز خارج است.');
 
       return tx.order.create({
         data: {
@@ -140,6 +167,7 @@ export class OrdersService {
           shippingCost,
           shippingMethodId: method?.id ?? null,
           discount,
+          ...(coupon ? {appliedDiscountCode:coupon.code, discountUse:{create:{discountId:coupon.id,customerKey}}} : {}),
           total,
           items: { create: items },
         },

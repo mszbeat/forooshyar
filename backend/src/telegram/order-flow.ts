@@ -62,6 +62,8 @@ export type OrderDraft = {
   items?: { title: string; spec: string; price: number; quantity: number }[];
   shippingCost?: number;
   total?: number;
+  discountCode?: string;
+  couponDiscount?: number;
   name?: string;
   phone?: string;
   province?: string;
@@ -365,7 +367,9 @@ export function promptFor(draft: OrderDraft, telegramName = ''): BotReply {
               ]),
           ...(draft.items?.length ? [`جمع کالاها: <b>${toman(draft.items.reduce((sum, item) => sum + item.price * item.quantity, 0))}</b>`] : []),
           ...(draft.shippingCost != null ? [`هزینه‌ی ارسال: <b>${toman(draft.shippingCost)}</b>`] : []),
-          ...(draft.total != null ? [`مبلغ نهایی: <b>${toman(draft.total)}</b>`] : []),
+          ...(draft.couponDiscount ? [`کد ${escapeHtml(draft.discountCode ?? '')} — تخفیف: <b>${toman(draft.couponDiscount)}</b>`] : []),
+          ...(draft.total != null ? [`مبلغ نهایی: <b>${toman(draft.total - (draft.couponDiscount ?? 0))}</b>`] : []),
+          'کد تخفیف دارید؟ «کد SAVE10» را با کد خودتان جایگزین و ارسال کنید. برای حذف، «حذف کد» را بفرستید.',
           '',
           `👤 ${escapeHtml(draft.name ?? '—')}`,
           `📱 ${escapeHtml(draft.phone ?? '—')}`,

@@ -125,13 +125,13 @@ export type TelegramStatus = {
 };
 export type OrderStatus = 'AWAITING_PAYMENT' | 'RECEIPT_RECEIVED' | 'NEEDS_REVIEW' | 'PAID' | 'PREPARING' | 'SHIPPED' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED';
 export type OrderItem = {
-  id: string; title: string; spec: string; price: number; quantity: number; variantId: string | null;
+  id: string; title: string; spec: string; price: number; discountedPrice?: number|null; quantity: number; variantId: string | null;
 };
 export type Order = {
   id: string; code: string; status: OrderStatus;
   chatId: string | null; customerName: string; customerPhone: string; address: string; note: string;
   province: string; city: string; street: string; alley: string; plaque: string; unit: string; postalCode: string;
-  subtotal?: number; shippingCost?: number; discount?: number; shippingMethodId?: string | null;
+  subtotal?: number; shippingCost?: number; discount?: number; appliedDiscountCode?: string|null; shippingMethodId?: string | null;
   total: number; paymentProvider: string; paymentRefId: string; paidAt: string | null;
   cancelledReason: string; createdAt: string; updatedAt: string;
   items: OrderItem[]; itemsCount?: number;
@@ -460,8 +460,8 @@ export const api = {
       body: { quantity },
       headers: { 'Idempotency-Key': `web-${crypto.randomUUID()}` },
     }),
-  adjustStock: (id: string, delta: number, reason: 'restock' | 'manual' = 'manual') =>
-    request<Variant>(`/variants/${id}/stock`, { method: 'POST', body: { delta, reason } }),
+  adjustStock: (id: string, delta: number, reason: 'restock' | 'manual' = 'manual', allVariants = false) =>
+    request<Variant>(`/variants/${id}/stock`, { method: 'POST', body: { delta, reason, allVariants } }),
   movements: (variantId: string) =>
     request<{ id: string; delta: number; reason: string; createdAt: string }[]>(`/variants/${variantId}/movements`),
 

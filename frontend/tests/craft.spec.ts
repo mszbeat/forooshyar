@@ -17,22 +17,12 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('quick search finds an RTL route and Enter selects it, Escape closes and restores focus', async ({ page }) => {
+test('seller quick search and redundant profile pricing link are removed', async ({page})=>{
   await page.goto('/app/import');
-  const trigger = page.getByRole('button', { name: /جست‌وجوی سریع/ });
-  await expect(trigger).toBeVisible();
+  await expect(page.getByRole('button',{name:/جست‌وجوی سریع/})).toHaveCount(0);
   await page.keyboard.press('Control+k');
-  const search = page.getByRole('combobox', { name: 'جست‌وجوی صفحات' });
-  await expect(search).toBeFocused();
-  await search.fill('محصول');
-  await expect(page.getByRole('option', { name: 'محصولات و موجودی' })).toBeVisible();
-  await search.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  await search.fill('محصول');
-  await search.press('Enter');
-  await expect(page).toHaveURL(/\/app\/products$/);
+  await expect(page.getByRole('combobox',{name:'جست‌وجوی صفحات'})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'کدهای تخفیف',includeHidden:true})).toHaveCount(1);
 });
 
 test('uploader validates, sends unchanged multipart payload, shows actual pending/result and warning toast', async ({ page }) => {
@@ -68,7 +58,10 @@ test('uploader validates, sends unchanged multipart payload, shows actual pendin
 test('reduced motion disables the expensive mesh and CSS background motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' });
   await page.goto('/app/import');
-  await expect(page.locator('.craft-ambient')).toHaveAttribute('data-quiet','true');
-  await expect(page.locator('.craft-mesh')).toHaveCount(0);
-  await expect(page.locator('.craft-mesh-fallback')).toHaveCSS('animation-name','none');
+  await expect(page.locator('.silk-ambient canvas')).toHaveCount(1);
+  const canvas=page.locator('.silk-ambient canvas');
+  await page.waitForFunction(()=>{const c=document.querySelector<HTMLCanvasElement>('.silk-ambient canvas');return c?.width===144||c?.width===240});
+  const sample=await canvas.evaluate(e=>(e as HTMLCanvasElement).toDataURL());
+  await page.waitForTimeout(500);
+  expect(await canvas.evaluate(e=>(e as HTMLCanvasElement).toDataURL())).toBe(sample);
 });

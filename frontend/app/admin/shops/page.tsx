@@ -17,6 +17,7 @@ export default function AdminShopsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
+  const [page,setPage]=useState(1);
   const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('all');
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ManagedShop | null>(null);
@@ -41,6 +42,9 @@ export default function AdminShopsPage() {
     return matchStatus && (!needle || `${shop.name} ${shop.email}`.toLocaleLowerCase().includes(needle));
   }), [shops, status, query]);
 
+  useEffect(()=>setPage(1),[query,status]);
+  const pages=Math.max(1,Math.ceil(visible.length/20));
+  const currentPage=Math.min(page,pages);
   function openCreate() {
     setEditing(null); setForm(EMPTY); setFormOpen(true); setError('');
   }
@@ -152,7 +156,7 @@ export default function AdminShopsPage() {
           <div className="table-wrap shop-table-wrap">
             <table className="table shop-table">
               <thead><tr><th>فروشگاه</th><th>حساب مالک</th><th>وضعیت</th><th>محصول</th><th>سفارش</th><th>تاریخ ساخت</th><th>عملیات</th></tr></thead>
-              <tbody>{visible.map(shop => (
+              <tbody>{visible.slice((currentPage-1)*20,currentPage*20).map(shop => (
                 <tr key={shop.id}>
                   <td><strong>{shop.name}</strong></td>
                   <td><span className="ltr" dir="ltr">{shop.email}</span></td>
@@ -167,6 +171,7 @@ export default function AdminShopsPage() {
                 </tr>
               ))}</tbody>
             </table>
+            {pages>1&&<div className="row-between support-pagination"><button className="btn btn-ghost" disabled={currentPage<=1} onClick={()=>setPage(currentPage-1)}>قبلی</button><span>{faNum(currentPage)} / {faNum(pages)}</span><button className="btn btn-ghost" disabled={currentPage>=pages} onClick={()=>setPage(currentPage+1)}>بعدی</button></div>}
           </div>
         )}
         <div className="card-foot small muted">غیرفعال‌سازی دسترسی پنل فروشنده را می‌بندد و اطلاعات را نگه می‌دارد. حذف دائمی با تأیید نام فروشگاه، داده‌های وابسته را پاک می‌کند.</div>

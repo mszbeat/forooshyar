@@ -47,6 +47,7 @@ model User {
   phoneVerifiedAt DateTime?
   createdAt    DateTime @default(now())
   shop         Shop?
+  supportTickets SupportTicket[]
 }
 
 model Shop {
@@ -72,6 +73,7 @@ model Shop {
   /// پیامک سفارش (به مشتری و فروشنده) برای این فروشگاه فعال است؟
   /// فقط وقتی پلن آن را دارد یا افزودنی‌اش خریداری شده.
   orderSmsEnabled Boolean @default(false)
+  productDiscounts ProductDiscount[]
   subscriptions  Subscription[]
   products       Product[]
   variants       Variant[]
@@ -384,6 +386,8 @@ model Order {
   shippingMethod  ShippingMethod? @relation(fields: [shippingMethodId], references: [id], onDelete: SetNull)
   /// تخفیف (تومان)؛ فعلاً فقط دستی از پنل.
   discount        Int         @default(0)
+  appliedDiscountCode String?
+  discountUse ProductDiscountUse?
   total           Int
   // پرداخت (کارت‌به‌کارت؛ درگاه آنلاین فقط برای پلن/اعتبار پلتفرم است)
   paymentProvider String      @default("card_to_card")
@@ -471,6 +475,7 @@ model OrderItem {
   title     String
   spec      String   @default("")
   price     Int
+  discountedPrice Int?
   quantity  Int
 
   @@index([orderId])
@@ -887,4 +892,79 @@ model Cart {
 
   @@unique([shopId, conversationId])
   @@index([shopId, expiresAt])
+}
+
+// Product discounts are independent of platform subscription coupons.
+enum ProductDiscountMode {
+  PERCENT
+  FINAL_PRICE
+}
+model ProductDiscount {
+  id String @id @default(uuid()) @db.Uuid
+  shopId String @db.Uuid
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  code String
+  mode ProductDiscountMode
+  percent Int?
+  allProducts Boolean @default(true)
+  productIds String[] @db.Uuid
+  finalPrices Json @default("{}")
+  startsAt DateTime
+  expiresAt DateTime
+  totalLimit Int?
+  perUserLimit Int?
+  active Boolean @default(true)
+  deletedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  uses ProductDiscountUse[]
+  @@unique([shopId, code])
+  @@index([shopId, deletedAt])
+}
+model ProductDiscountUse {
+  id String @id @default(uuid()) @db.Uuid
+  discountId String @db.Uuid
+  discount ProductDiscount @relation(fields: [discountId], references: [id], onDelete: Cascade)
+  orderId String @unique @db.Uuid
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customerKey String
+  createdAt DateTime @default(now())
+  @@index([discountId, customerKey])
+}
+enum SupportStatus {
+  OPEN
+  ANSWERED
+  CLOSED
+}
+enum SupportSender {
+  USER
+  ADMIN
+}
+model SupportTicket {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String? @db.Uuid
+  owner User? @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  guestTokenHash String?
+  subject String
+  category String
+  status SupportStatus @default(OPEN)
+  adminUnread Boolean @default(true)
+  userUnread Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  messages SupportMessage[]
+  @@index([ownerId, updatedAt])
+  @@index([status, updatedAt])
+}
+model SupportMessage {
+  id String @id @default(uuid()) @db.Uuid
+  ticketId String @db.Uuid
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender SupportSender
+  body String
+  fileName String?
+  fileMime String?
+  fileData Bytes?
+  createdAt DateTime @default(now())
+  @@index([ticketId, createdAt])
 }

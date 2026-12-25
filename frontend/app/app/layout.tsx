@@ -8,10 +8,10 @@ import { BrandLogo } from '@/components/brand-logo';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { Spinner } from '@/components/ui';
+import { SupportUnread } from '@/components/support-unread';
 import { NotificationBell } from '@/components/notifications';
 
 import { Headset, PanelRightClose, PanelRightOpen } from 'lucide-react';
-import { CommandPalette } from '@/components/command-palette';
 import { ThemeToggle } from '@/components/theme';
 import {
   IconBolt,
@@ -39,6 +39,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: '/app', label: 'داشبورد', icon: IconDashboard, exact: true },
       { href: '/app/orders', label: 'سفارش‌ها', icon: IconReceipt },
       { href: '/app/products', label: 'محصولات و موجودی', icon: IconBox },
+      { href: '/app/discounts', label: 'کدهای تخفیف', icon: IconWallet },
       { href: '/app/import', label: 'ورود از فایل', icon: IconUpload },
     ],
   },
@@ -159,9 +160,9 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
       </nav>
 
       <div className="sidebar-foot">
-        <Link className="nav-item" href="/support" title="پشتیبانی">
+        <Link className="nav-item" href="/app/support" title="پشتیبانی">
           <Headset className="nav-icon" size={18} aria-hidden="true" />
-          <span>پشتیبانی</span>
+          <span>پشتیبانی</span><SupportUnread role="seller"/>
         </Link>
         <button
           type="button"
@@ -228,7 +229,6 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
               آزمایش دستیار
             </Link>
             <NotificationBell />
-            <CommandPalette groups={NAV_GROUPS} />
             <ThemeToggle />
             <span className="topbar-divider hide-sm" aria-hidden="true" />
             <button
@@ -257,10 +257,6 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
                   <Link href="/app/settings" onClick={() => setProfile(false)}>
                     <IconSettings size={17} />
                     تنظیمات فروشگاه
-                  </Link>
-                  <Link href="/#plans">
-                    <IconWallet size={17} />
-                    تعرفه‌ها
                   </Link>
                   <button type="button" onClick={logout}>
                     <IconLogout size={17} />

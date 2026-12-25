@@ -47,7 +47,7 @@ export function CraftFileUpload({file,accept,formats,hint,busy,completed,onSelec
           style={{left:p.x*100+'%',top:p.y*100+'%','--tile-size':(p.size/560*100)+'%', '--tile-rotation':p.rotation+'deg'} as CSSProperties}>
           <Icon size={15}/><b>{format}</b></span>})}
       </div>
-      <button className="craft-upload-target" type="button" disabled={busy} onClick={()=>input.current?.click()} aria-label="انتخاب فایل کاتالوگ" aria-busy={busy}>
+      <button className="craft-upload-target" type="button" disabled={busy} onClick={()=>input.current?.click()} aria-label="انتخاب فایل" aria-busy={busy}>
         <span className="craft-upload-icon">{completed?<Check size={26}/>:<Upload size={27}/>}</span>
         <strong>{busy?'در حال پردازش…':dragging?'فایل را رها کنید':completed?'فایل پردازش شد':file?'تغییر فایل':'فایل را انتخاب کنید'}</strong>
         <small>{dragging?hint:'یا اینجا بکشید و رها کنید'}</small>

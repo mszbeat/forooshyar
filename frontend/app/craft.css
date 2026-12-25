@@ -201,3 +201,71 @@ body .btn,.shell .nav-item,.adm-shell .adm-nav-item {transition-property:transfo
 .adm-shell .card,.shell .stat-strip,.shell .conv-full-shell {box-shadow:var(--craft-glass-shadow)}
 .adm-shell .ai-host-menu,.workspace-site nav,.notif-panel {background:var(--surface);color:var(--ink);border-color:var(--line-strong);box-shadow:var(--craft-glass-shadow)}
 body .segmented,body .chart-switch {background:var(--craft-well);border-color:var(--line-strong);box-shadow:inset 0 1px 3px var(--craft-edge)}
+
+/* Satin folds, low-contrast glass foreground and an understated footer fade. */
+.silk-ambient .silk-fallback {position:absolute;inset:0;background:linear-gradient(125deg,#0b1618,#17484e 34%,#08191c 46%,#205259 63%,#122728 78%)}
+html[data-theme='light'] .silk-ambient .silk-fallback {background:linear-gradient(125deg,#d9e8e7,#b3cccb 34%,#dce8e7 46%,#a7c7c7 63%,#d6e5e3 78%)}
+.silk-ambient canvas {position:absolute;inset:0;width:100%;height:100%;opacity:.94;filter:blur(2px);pointer-events:none}
+.site-footer {position:relative; isolation:isolate;overflow:hidden}
+.site-footer::before {content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(100deg,transparent 10%,color-mix(in srgb,var(--brand,#148b96) 18%,transparent) 48%,transparent 84%);background-size:230% 100%;animation:footer-fade 14s ease-in-out infinite alternate}
+@keyframes footer-fade {from{background-position:0 50%;opacity:.45}to{background-position:100% 50%;opacity:.9}}
+@media(prefers-reduced-motion:reduce){.site-footer::before{animation:none}}
+
+/* Shared workspace primitives for support and promotions. */
+.workspace-feature {display:grid;gap:22px;min-width:0;max-width:1440px;margin:0 auto;width:100%}
+.feature-head {gap:16px;flex-wrap:wrap}
+.feature-head h1{font-size:clamp(23px,3vw,34px);line-height:1.55;margin:5px 0;font-weight:850}
+.feature-head p{margin:2px 0;line-height:1.9}
+.feature-kicker{display:flex;align-items:center;gap:8px;color:var(--brand);font-size:13px;font-weight:700}
+.feature-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px;min-width:0}
+.feature-toolbar .input-icon{flex:1;min-width:180px}
+.feature-toolbar .select{width:auto;min-width:140px}
+.feature-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;min-height:180px;padding:28px;color:var(--muted)}
+.feature-empty svg{color:var(--brand)}
+.feature-form{display:grid;gap:14px;min-width:0}
+.feature-form label:not(.row){display:grid;gap:7px;min-width:0;font-size:13px;font-weight:600}
+.feature-form textarea{resize:vertical;min-height:85px}
+.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.feature-select{display:grid;gap:10px;max-height:207px;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:13px}
+.feature-preview{border:1px solid var(--line);background:var(--surface-2,var(--card));border-radius:13px;padding:15px;display:grid;gap:11px;overflow-wrap:anywhere}
+.feature-preview .row-between {gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--line)}
+.feature-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px;border-bottom:1px solid var(--line)}
+.feature-list-head h2{margin:0;font-size:18px}
+.feature-list-head .select{width:auto}
+.public-support{max-width:1240px;padding:clamp(24px,4vw,48px) clamp(16px,4vw,38px);min-height:65vh}
+.support-contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+.contact-card{padding:21px;display:flex;flex-direction:column;gap:10px;align-items:flex-start;color:var(--text);text-decoration:none;overflow-wrap:anywhere;transition:transform .2s,border-color .2s}
+.contact-card h3,.contact-card p{margin:0;line-height:1.9}
+.contact-card svg{color:var(--brand)}
+.contact-card:hover{transform:translateY(-3px);border-color:var(--brand)}
+.support-workspace{display:grid;grid-template-columns:minmax(255px,.86fr) minmax(0,1.65fr);gap:18px;align-items:start}
+.support-list,.support-detail{overflow:hidden;min-width:0;min-height:280px}
+.support-filters{padding:13px}
+.support-ticket{width:100%;padding:14px 16px;display:grid;text-align:right;gap:6px;appearance:none;background:transparent;color:inherit;border:0;border-top:1px solid var(--line);cursor:pointer;font:inherit;overflow-wrap:anywhere}
+.support-ticket:hover,.support-ticket.selected{background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.support-ticket .badge{justify-self:start}
+.unread-dot{width:8px;height:8px;flex-shrink:0;border-radius:50%;background:var(--brand)}
+.support-pagination{padding:12px;gap:8px;border-top:1px solid var(--line)}
+.support-messages{display:grid;gap:14px;padding:18px;max-height:460px;overflow:auto}
+.support-message{padding:13px 15px;border:1px solid var(--line);border-radius:16px;min-width:0;background:color-mix(in srgb,var(--brand) 8%,transparent)}
+.support-message.from-admin{margin-inline-start:24px;background:color-mix(in srgb,var(--brand) 15%,transparent)}
+.support-message p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;margin:9px 0}
+.support-reply{padding:16px;border-top:1px solid var(--line)}
+.support-attachment summary{display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:8px;color:var(--muted);font-size:13px}
+.support-attachment .craft-upload-tray{min-height:180px;max-height:250px}
+.support-recovery{flex:1;min-width:190px;display:grid;gap:7px;color:var(--muted);font-size:13px}
+.support-detail>.feature-empty{height:100%;min-height:260px}
+@media(max-width:850px){.support-workspace{grid-template-columns:1fr}.support-list{max-height:520px;overflow:auto}.feature-head h1{font-size:24px}.workspace-feature{gap:16px}}
+@media(max-width:480px){.feature-grid{grid-template-columns:1fr}.feature-toolbar .select{width:100%}.support-contact-grid{grid-template-columns:1fr}.support-message.from-admin{margin-inline-start:8px}.support-messages{padding:12px}}
+@media(prefers-reduced-motion:reduce){.contact-card{transition:none}}
+
+/* The glass background shorthand must not tile the data-URI select chevron. */
+body select.select {background-repeat:no-repeat!important;background-position:left 12px center!important;background-size:16px 16px!important;padding-inline-end:36px}
+.feature-toolbar .input-icon,.support-filters .input-icon{position:relative;display:flex;align-items:center;width:100%;min-width:0}
+.feature-toolbar .input-icon>svg,.support-filters .input-icon>svg{position:absolute;inset-inline-start:13px;pointer-events:none;color:var(--muted)}
+.feature-toolbar .input-icon>.input,.support-filters .input-icon>.input{padding-inline-start:39px}
+.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)){width:min(720px,100%);display:flex;flex-direction:column;overflow:hidden;max-height:min(93dvh,950px)}
+.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)) .modal-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)) :is(.modal-head,.modal-foot){flex-shrink:0;padding-block:16px}
+.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)) .modal-foot{border-top:1px solid var(--line)}
+.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)) .modal-head{border-bottom:1px solid var(--line)}

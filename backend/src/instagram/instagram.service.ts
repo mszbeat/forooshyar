@@ -1,3 +1,5 @@
+import { pickDefaultMethod, shippingCostFor } from '../orders/shipping';
+import { DiscountError } from '../discounts/discounts';
 import { forwardRef, Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '@prisma/client';
@@ -1464,6 +1466,35 @@ export class InstagramService {
     draft: OrderDraft,
     input: { text?: string; data?: string },
   ): Promise<InstagramHandleResult> {
+    if (draft.step === 'confirm' && input.text) {
+      const text = input.text.trim();
+      const code = /^(?:کد(?: تخفیف)?|coupon)\s+([^\s]+)$/iu.exec(text);
+      if (code || text === 'حذف کد') {
+        let notice = '';
+        try {
+          if (code) {
+            const cart = await this.cart.get(conversation.shopId, conversation.chatId);
+            const items = cart.length ? cart : [{variantId:draft.variantId,quantity:draft.quantity??1}];
+            const preview = await this.orders.previewDiscount(conversation.shopId,conversation.chatId,code[1],items);
+            draft.discountCode=preview.code;
+            draft.couponDiscount=preview.discount;
+            const methods=await this.db.shippingMethod.findMany({where:{shopId:conversation.shopId,active:true},orderBy:[{sortOrder:'asc'},{createdAt:'asc'}]});
+            const method=pickDefaultMethod(methods);
+            draft.shippingCost=method?shippingCostFor(method,{subtotal:preview.subtotal,province:draft.province??'',city:draft.city??''}):0;
+            draft.total=preview.subtotal+draft.shippingCost;
+            notice='کد تخفیف اعمال شد.\n';
+          } else {
+            delete draft.discountCode; delete draft.couponDiscount;
+            notice='کد تخفیف حذف شد.\n';
+          }
+          await this.saveDraft(conversation.id,draft);
+        } catch(e) { notice=(e instanceof DiscountError?e.message:'بررسی کد انجام نشد؛ دوباره تلاش کنید.')+'\n'; }
+        const prompt=promptFor(draft);
+        const message=notice+prompt.text;
+        const sent=await this.send(conversation, message, prompt.buttons);
+        return {status:'handled',replies:sent?1:0,kind:'order_discount'};
+      }
+    }
     const outcome = applyInput(draft, { text: input.text, data: input.data, telegramName: conversation.firstName });
     if (outcome.kind === 'cancel') {
       await this.clearDraft(conversation.id);
@@ -1472,6 +1503,7 @@ export class InstagramService {
       return { status: 'handled', replies: sent ? 1 : 0, kind: 'order_cancelled' };
     }
     if (outcome.kind === 'ready') return this.finishOrder(conversation, outcome.draft);
+    if (draft.step==='confirm' && outcome.draft.step!=='confirm') { delete outcome.draft.discountCode; delete outcome.draft.couponDiscount; }
 
     await this.saveDraft(conversation.id, outcome.draft);
     const textFallback = outcome.draft.step === 'confirm'
@@ -1527,6 +1559,8 @@ export class InstagramService {
         unit: draft.unit ?? '',
         postalCode: draft.postalCode ?? '',
         items,
+        discountCode: draft.discountCode,
+        expectedCouponDiscount: draft.couponDiscount,
       });
       await this.cart.clear(conversation.shopId, conversation.chatId);
       await this.clearDraft(conversation.id);
@@ -1547,6 +1581,7 @@ export class InstagramService {
         `کد سفارش: ${order.code}`,
         `${draftTitle(draft)}`,
         `${(draft.quantity ?? 1).toLocaleString('fa-IR')} عدد`,
+        ...(order.appliedDiscountCode ? [`تخفیف ${order.appliedDiscountCode}: ${order.discount.toLocaleString('fa-IR')} تومان`] : []),
         `مبلغ قابل پرداخت: ${order.total.toLocaleString('fa-IR')} تومان`,
         fullAddress(draft),
         '',
@@ -1567,6 +1602,10 @@ export class InstagramService {
       this.audit.record({ action: 'instagram.order_created', entity: 'order', entityId: order.id, shopId: conversation.shopId, meta: { code: order.code, total: order.total, payment: 'card_to_card' } });
       return { status: 'handled', replies: sent ? 1 : 0, kind: 'order_created' };
     } catch (error) {
+      if(error instanceof DiscountError) {
+        await this.send(conversation, error.message+'\nکد دیگری وارد کنید یا «حذف کد» را بفرستید.');
+        return {status:'handled',replies:1,kind:'order_invalid_discount'};
+      }
       const message = error instanceof Error ? error.message : 'خطای نامشخص';
       this.logger.error(`ثبت سفارش اینستاگرام ناموفق: ${message}`);
       await this.clearDraft(conversation.id);

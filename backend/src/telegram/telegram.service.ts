@@ -1,3 +1,4 @@
+import { DiscountError } from '../discounts/discounts';
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { OrderStatus, Prisma } from '@prisma/client';
@@ -1002,6 +1003,35 @@ export class TelegramService {
     draft: OrderDraft,
     input: { text?: string; data?: string; telegramName?: string },
   ): Promise<HandleResult> {
+    if (draft.step === 'confirm' && input.text) {
+      const text = input.text.trim();
+      const code = /^(?:کد(?: تخفیف)?|coupon)\s+([^\s]+)$/iu.exec(text);
+      if (code || text === 'حذف کد') {
+        let notice = '';
+        try {
+          if (code) {
+            const cart = await this.cart.get(conversation.shopId, conversation.chatId);
+            const items = cart.length ? cart : [{variantId:draft.variantId,quantity:draft.quantity??1}];
+            const preview = await this.orders.previewDiscount(conversation.shopId,conversation.chatId,code[1],items);
+            draft.discountCode=preview.code;
+            draft.couponDiscount=preview.discount;
+            const methods=await this.db.shippingMethod.findMany({where:{shopId:conversation.shopId,active:true},orderBy:[{sortOrder:'asc'},{createdAt:'asc'}]});
+            const method=pickDefaultMethod(methods);
+            draft.shippingCost=method?shippingCostFor(method,{subtotal:preview.subtotal,province:draft.province??'',city:draft.city??''}):0;
+            draft.total=preview.subtotal+draft.shippingCost;
+            notice='کد تخفیف اعمال شد.\n';
+          } else {
+            delete draft.discountCode; delete draft.couponDiscount;
+            notice='کد تخفیف حذف شد.\n';
+          }
+          await this.saveDraft(conversation.id,draft);
+        } catch(e) { notice=(e instanceof DiscountError?e.message:'بررسی کد انجام نشد؛ دوباره تلاش کنید.')+'\n'; }
+        const prompt=promptFor(draft);
+        const message=notice+prompt.text;
+        const sent=await this.sendWithButtons(conversation.chatId, message, prompt.buttons, prompt.parseMode);
+        return {status:'handled',replies:sent?1:0,kind:'order_discount'};
+      }
+    }
     const outcome = applyInput(draft, input);
 
     // انتخاب تعداد، پایان مرحله‌ی انتخاب محصول است: قلم دقیقاً با همان تعداد
@@ -1027,6 +1057,7 @@ export class TelegramService {
     }
 
     if (outcome.kind === 'ready') return this.finishOrder(conversation, outcome.draft);
+    if (draft.step==='confirm' && outcome.draft.step!=='confirm') { delete outcome.draft.discountCode; delete outcome.draft.couponDiscount; }
 
     if (outcome.kind === 'prompt' && outcome.draft.step === 'confirm' && outcome.draft.items?.length) {
       const subtotal = outcome.draft.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
@@ -1073,6 +1104,8 @@ export class TelegramService {
         unit: draft.unit ?? '',
         postalCode: draft.postalCode ?? '',
         items,
+        discountCode: draft.discountCode,
+        expectedCouponDiscount: draft.couponDiscount,
       });
       await this.cart.clear(conversation.shopId, conversation.chatId);
       await this.db.telegramConversation.update({ where: { id: conversation.id }, data: { draft: Prisma.DbNull } });
@@ -1095,6 +1128,7 @@ export class TelegramService {
           `🆔 کد سفارش: <code>${order.code}</code>`,
           ...order.items.map(item => `🛍 ${escapeHtml(item.title)}${item.spec ? ` (${escapeHtml(item.spec)})` : ''} × ${item.quantity.toLocaleString('fa-IR')} · ${item.price.toLocaleString('fa-IR')} تومان`),
           `🔢 مجموع تعداد: ${order.items.reduce((sum, item) => sum + item.quantity, 0).toLocaleString('fa-IR')} عدد`,
+          ...(order.appliedDiscountCode ? [`تخفیف ${escapeHtml(order.appliedDiscountCode)}: ${order.discount.toLocaleString('fa-IR')} تومان`] : []),
           `💰 مبلغ قابل پرداخت: <b>${order.total.toLocaleString('fa-IR')} تومان</b>`,
           `📍 ${escapeHtml(fullAddress(draft))}`,
           '',
@@ -1115,6 +1149,10 @@ export class TelegramService {
       });
       return { status: 'handled', replies: sent ? 1 : 0, kind: 'order_created' };
     } catch (error) {
+      if(error instanceof DiscountError) {
+        await this.send(conversation.chatId, error.message+'\nکد دیگری وارد کنید یا «حذف کد» را بفرستید.');
+        return {status:'handled',replies:1,kind:'order_invalid_discount'};
+      }
       await this.db.telegramConversation.update({ where: { id: conversation.id }, data: { draft: Prisma.DbNull } });
       const message = error instanceof Error ? error.message : 'سفارش ثبت نشد.';
       this.logger.warn(`ثبت سفارش ناموفق (${conversation.shopId}): ${message}`);
