@@ -9,6 +9,7 @@ import './studio.css';
 import './workspace.css';
 import './glass.css';
 import './auth.css';
+import './craft.css';
 import { SiteFrame } from '@/components/site-frame';
 import { brand } from '@/lib/brand';
 

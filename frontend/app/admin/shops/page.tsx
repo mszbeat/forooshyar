@@ -66,7 +66,7 @@ export default function AdminShopsPage() {
       }
       closeForm(); await load();
     } catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'ذخیرهٔ فروشگاه انجام نشد.');
+      const message = problem instanceof Error ? problem.message : 'ذخیرهٔ فروشگاه انجام نشد.'; setError(message); toast.error('ذخیرهٔ فروشگاه انجام نشد.', message);
     } finally { setBusy(false); }
   }
 
@@ -78,7 +78,7 @@ export default function AdminShopsPage() {
         ? 'ورود مالک و دسترسی پنل فروشنده متوقف شد؛ اطلاعات فروشگاه حفظ شد.'
         : 'دسترسی مالک و پنل فروشنده دوباره برقرار شد.');
       await load();
-    } catch (problem) { setError(problem instanceof Error ? problem.message : 'تغییر وضعیت انجام نشد.'); }
+    } catch (problem) { const message = problem instanceof Error ? problem.message : 'تغییر وضعیت انجام نشد.'; setError(message); toast.error('تغییر وضعیت انجام نشد.', message); }
     finally { setBusy(false); }
   }
 
@@ -94,7 +94,7 @@ export default function AdminShopsPage() {
       await adminApi.deleteShop(shop.id);
       toast.success('فروشگاه حذف شد', `«${shop.name}» و داده‌های وابسته حذف شدند. سوابق ممیزی سامانه حفظ می‌شوند.`);
       await load();
-    } catch (problem) { setError(problem instanceof Error ? problem.message : 'حذف فروشگاه انجام نشد.'); }
+    } catch (problem) { const message = problem instanceof Error ? problem.message : 'حذف فروشگاه انجام نشد.'; setError(message); toast.error('حذف فروشگاه انجام نشد.', message); }
     finally { setBusy(false); }
   }
 

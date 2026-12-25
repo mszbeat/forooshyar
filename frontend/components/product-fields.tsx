@@ -82,6 +82,7 @@ function CategoryPicker({
   const [category, setCategory] = useState(saved.category);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
+  const [keyboardIndex, setKeyboardIndex] = useState(-1);
   const options = useMemo(() => {
     const seen = new Set<string>();
     const local = products
@@ -108,6 +109,7 @@ function CategoryPicker({
     setCategory(value);
     setQuery('');
     setExpanded(false);
+    setKeyboardIndex(-1);
   }
   const visible = hits.slice(0, expanded ? 30 : 6);
   if (!typed && category && !visible.includes(category)) visible.unshift(category);
@@ -149,22 +151,32 @@ function CategoryPicker({
           maxLength={Math.max(0, 200 - (audience ? audience.length + 3 : 0))}
           onChange={(e) => {
             setQuery(e.target.value);
+            setKeyboardIndex(-1);
             setExpanded(false);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
-              if (typed) select(exact || hits[0] || typed);
+              setKeyboardIndex(Math.max(0, Math.min(visible.length - 1, keyboardIndex + (e.key === 'ArrowDown' ? 1 : -1))));
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              if (keyboardIndex >= 0 && visible[keyboardIndex]) select(visible[keyboardIndex]);
+              else if (typed) select(exact || hits[0] || typed);
+            } else if (e.key === 'Escape' && typed) {
+              e.stopPropagation();
+              setQuery('');
+              setKeyboardIndex(-1);
             }
           }}
         />
       </div>
       <div className="tag-options" aria-label="دسته‌های پیشنهادی">
-        {visible.map((value) => (
+        {visible.map((value, index) => (
           <button
             key={value}
             type="button"
             aria-pressed={value === current}
+            data-keyboard-active={index === keyboardIndex}
             onClick={() => select(value === category && !typed ? '' : value)}
           >
             {value === current && <Check size={14} />}

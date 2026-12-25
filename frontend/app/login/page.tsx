@@ -139,7 +139,9 @@ export default function LoginPage() {
         auth: false,
       });
       setOtpSent(true);
-      setNotice(otpSent ? 'کد جدید ارسال شد.' : 'اگر شماره در حساب شما تأیید شده باشد، کد ارسال شد.');
+      const message = otpSent ? 'کد جدید ارسال شد.' : 'اگر شماره در حساب شما تأیید شده باشد، کد ارسال شد.';
+      setNotice(message);
+      toast.info('درخواست کد ثبت شد', message);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'درخواست کد انجام نشد.');
     } finally {
@@ -221,6 +223,7 @@ export default function LoginPage() {
               : problem.message
           : 'ارتباط با سرور برقرار نشد. اتصال شبکه را بررسی کنید.';
       setError(message);
+      toast.error('ورود یا ثبت‌نام ناموفق بود', message);
     } finally {
       setBusy(false);
     }

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Spinner } from '@/components/ui';
+import { Spinner, useToast } from '@/components/ui';
 import { IconCheck, IconRefresh, IconAlertCircle } from '@/components/icons';
 
 export type ProbeResult = {
@@ -124,6 +124,7 @@ export function ServiceCard({
    */
   onResult?: (result: ProbeResult | null) => void;
 }) {
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ProbeResult | null>(null);
 
@@ -136,11 +137,14 @@ export function ServiceCard({
       const next = await onProbe();
       setResult(next);
       onResult?.(next);
+      if (next.tone === "ok") toast.success("اتصال برقرار است", title);
+      else toast.error("اتصال ناموفق بود", title);
     } catch (problem) {
       const split = splitProviderError(problem instanceof Error ? problem.message : '');
       const failed: ProbeResult = { tone: 'bad', lines: [], error: split.headline, detail: split.detail, statusText: split.code };
       setResult(failed);
       onResult?.(failed);
+      toast.error("اتصال ناموفق بود", title);
     } finally {
       setBusy(false);
     }

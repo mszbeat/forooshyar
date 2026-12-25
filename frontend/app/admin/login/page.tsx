@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminApi, adminToken, AdminError } from '@/lib/admin';
-import { Field, Spinner } from '@/components/ui';
+import { Field, Spinner, useToast } from '@/components/ui';
 import { BrandLogo } from '@/components/brand-logo';
 import { IconAlertCircle, IconArrowLeft, IconCheckCircle, IconEye, IconShield } from '@/components/icons';
 
@@ -23,6 +23,7 @@ const CHECKS = [
  */
 export default function AdminLoginPage() {
   const router = useRouter();
+  const toast = useToast();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [reveal, setReveal] = useState(false);
@@ -55,6 +56,7 @@ export default function AdminLoginPage() {
       router.replace('/admin');
     } catch (problem) {
       setError(problem instanceof AdminError ? problem.message : 'ارتباط با سرور برقرار نشد.');
+      toast.error('ورود انجام نشد');
     } finally {
       setBusy(false);
     }
@@ -74,6 +76,7 @@ export default function AdminLoginPage() {
       router.replace('/admin');
     } catch (problem) {
       setError(problem instanceof AdminError ? problem.message : 'تغییر رمز انجام نشد.');
+      toast.error('تغییر رمز انجام نشد');
     } finally {
       setBusy(false);
     }
