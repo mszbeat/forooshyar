@@ -1,12 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <defs>
-    <linearGradient id="glass" x2=".76" y2="1">
-      <stop stop-color="#147f82"/>
-      <stop offset=".58" stop-color="#033537"/>
-      <stop offset="1" stop-color="#001619"/>
-    </linearGradient>
-  </defs>
-  <rect x=".75" y=".75" width="30.5" height="30.5" rx="8" fill="url(#glass)" stroke="#57babe" stroke-width="1.5"/>
-  <path d="M18.2 7H14C6 7 5.6 14 14 15.6l4 .8C26.4 18 26 25 18 25h-6.6" fill="none" stroke="#f4ffff" stroke-width="3.8" stroke-linecap="round"/>
-  <path d="M5 23.5C5.6 17 17.8 16 22.5 9L20 8l7-3-1 7-1.9-1.5C18.7 20 9 17.8 6.7 25Z" fill="#65ebdd" stroke="#013e40" stroke-width=".8" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
+  <rect x="0" y="0" width="320" height="320" rx="72" fill="#071315"/>
+  <g transform="translate(32 32) scale(.8)">
+    <path fill="#E4F2F4" d="M18 108C18 65 50 31 94 31H213C239 31 258 49 258 74C258 83 255 92 250 99C244 87 234 80 216 80H119C96 80 81 97 81 120C81 145 95 161 117 171C103 175 83 174 64 172L21 197Q19 198 20 195L35 155C24 141 18 126 18 108Z"/>
+  <path fill="#2499A2" d="M143 124H239C275 124 301 152 301 188C301 218 286 243 260 254L267 287Q268 291 264 288L227 260H109C82 260 66 242 69 217C70 210 72 204 75 199C82 211 93 216 109 216H207C223 216 235 204 235 188C235 172 223 160 207 160H143C132 160 123 152 123 142C123 132 131 124 143 124Z"/>
+  </g>
 </svg>

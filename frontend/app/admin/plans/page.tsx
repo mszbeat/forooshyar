@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { plansAdminApi, type AdminPlan } from '@/lib/admin';
-import { PageHeader, Spinner } from '@/components/ui';
+import { PageHeader, Spinner, useToast } from '@/components/ui';
 
 /**
  * تنظیم پلن‌ها — نوار تب با نام پلن‌ها؛ با زدن روی هر نام، ویرایشگر همان
@@ -10,6 +10,7 @@ import { PageHeader, Spinner } from '@/components/ui';
  * (نه اینکه مودال جدید زیر مودال قبلی اضافه شود).
  */
 export default function AdminPlansPage() {
+  const toast = useToast();
   const [rows, setRows] = useState<AdminPlan[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,9 +31,11 @@ export default function AdminPlansPage() {
     try {
       await plansAdminApi.save(row);
       setNotice(`پلن «${row.name}» ذخیره شد.`);
+      toast.success("پلن ذخیره شد", row.name);
       await reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'ذخیره ناموفق بود.');
+      const message = e instanceof Error ? e.message : 'ذخیره ناموفق بود.';
+      setError(message); toast.error('ذخیره ناموفق بود', message);
     } finally { setBusy(false); }
   }
 

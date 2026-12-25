@@ -1,12 +1,12 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import type { ChangeEvent, DragEvent } from 'react';
+import { useState } from 'react';
+import { CraftFileUpload } from '@/components/craft-file-upload';
 import Link from 'next/link';
 import { api, ApiError, type ImportResult } from '@/lib/api';
 import { faNum } from '@/lib/format';
 import { EmptyState, PageHeader, Spinner, useToast } from '@/components/ui';
-import { IconAlertCircle, IconCheckCircle, IconDownload, IconFile, IconInfo, IconUpload, IconX } from '@/components/icons';
+import { IconAlertCircle, IconCheckCircle, IconDownload, IconInfo, IconUpload, IconX } from '@/components/icons';
 
 const SAMPLE_CSV = [
   'code,name,price,stock,attribute_1,value_1,attribute_2,value_2',
@@ -41,50 +41,43 @@ const COLUMNS = [
 
 export default function ImportPage() {
   const toast = useToast();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<ImportResult | null>(null);
   const [error, setError] = useState('');
 
-  function pick(event: ChangeEvent<HTMLInputElement>) {
-    const selected = event.target.files?.[0];
-    if (selected) accept(selected);
-  }
-
   function accept(selected: File) {
+    if (busy) return;
     setError('');
     setReport(null);
+    setFile(null);
     if (!/\.(csv|xlsx)$/i.test(selected.name)) {
       setError('فقط فایل CSV یا XLSX پشتیبانی می‌شود.');
+      toast.warning('فرمت فایل نامعتبر است', 'فقط CSV و XLSX قابل بارگذاری هستند.');
       return;
     }
     if (selected.size > 2 * 1024 * 1024) {
       setError('حجم فایل باید کمتر از ۲ مگابایت باشد.');
+      toast.warning('حجم فایل بیش از حد مجاز است', 'حداکثر ۲ مگابایت.');
       return;
     }
     setFile(selected);
   }
 
-  function onDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    setDragging(false);
-    const dropped = event.dataTransfer.files?.[0];
-    if (dropped) accept(dropped);
-  }
-
   async function upload() {
-    if (!file) return;
+    if (!file || busy) return;
     setBusy(true);
+    setReport(null);
     setError('');
     try {
       const result = await api.importCatalog(file);
       setReport(result);
       if (result.failed === 0) toast.success('همه ردیف‌ها ثبت شد', `${faNum(result.imported)} محصول ساخته شد.`);
-      else toast.push('info', 'پردازش با خطا تمام شد', `${faNum(result.imported)} موفق و ${faNum(result.failed)} ناموفق.`);
+      else toast.push('warning', 'پردازش با خطا تمام شد', `${faNum(result.imported)} موفق و ${faNum(result.failed)} ناموفق.`);
     } catch (problem) {
-      setError(problem instanceof ApiError ? problem.message : 'بارگذاری فایل انجام نشد.');
+      const message = problem instanceof ApiError ? problem.message : 'بارگذاری فایل انجام نشد.';
+      setError(message);
+      toast.error('بارگذاری ناموفق بود', message);
     } finally {
       setBusy(false);
     }
@@ -120,38 +113,8 @@ export default function ImportPage() {
             </div>
           </div>
           <div className="card-body stack" style={{ gap: 14 }}>
-            <div
-              className={`dropzone ${dragging ? 'drag' : ''}`}
-              onClick={() => inputRef.current?.click()}
-              onDragOver={event => { event.preventDefault(); setDragging(true); }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-              role="button"
-              tabIndex={0}
-              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click(); }}
-            >
-              <div className="empty-ico" style={{ width: 46, height: 46 }}>
-                <IconUpload size={22} />
-              </div>
-              <div className="strong" style={{ fontSize: 'var(--fs-md)' }}>فایل را اینجا رها کنید یا کلیک کنید</div>
-              <div className="small muted">فرمت‌های مجاز: .csv و .xlsx</div>
-              <input ref={inputRef} type="file" accept=".csv,.xlsx" onChange={pick} hidden />
-            </div>
-
-            {file && (
-              <div className="row-between" style={{ padding: '10px 14px', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', background: 'var(--surface-2)' }}>
-                <div className="row" style={{ gap: 10 }}>
-                  <span className="avatar avatar-brand"><IconFile size={15} /></span>
-                  <div>
-                    <div className="strong" style={{ fontSize: 'var(--fs-sm)' }}>{file.name}</div>
-                    <div className="small muted">{faNum(Math.max(1, Math.round(file.size / 1024)))} کیلوبایت</div>
-                  </div>
-                </div>
-                <button className="btn btn-ghost btn-icon btn-sm" onClick={() => { setFile(null); setReport(null); }} aria-label="حذف فایل">
-                  <IconX size={15} />
-                </button>
-              </div>
-            )}
+            <CraftFileUpload file={file} accept=".csv,.xlsx" formats={['CSV','XLSX']} hint="CSV یا XLSX، حداکثر ۲ مگابایت"
+              busy={busy} completed={!!report} onSelect={accept} onClear={()=>{setFile(null);setReport(null);setError('')}} />
 
             {error && <div className="alert alert-error"><IconAlertCircle /><span>{error}</span></div>}
 

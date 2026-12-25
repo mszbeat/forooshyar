@@ -11,6 +11,7 @@ import { Spinner } from '@/components/ui';
 import { NotificationBell } from '@/components/notifications';
 
 import { Headset, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { CommandPalette } from '@/components/command-palette';
 import { ThemeToggle } from '@/components/theme';
 import {
   IconBolt,
@@ -227,6 +228,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
               آزمایش دستیار
             </Link>
             <NotificationBell />
+            <CommandPalette groups={NAV_GROUPS} />
             <ThemeToggle />
             <span className="topbar-divider hide-sm" aria-hidden="true" />
             <button

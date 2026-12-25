@@ -83,7 +83,7 @@ export function SettingsPanel({
               : `${result.saved.length} تنظیم به‌روزرسانی شد.`,
       );
       if (result.warnings?.length) {
-        toast.error('تنظیم ذخیره شد، اما webhook کامل ثبت نشد', result.warnings.join(' '));
+        toast.warning('تنظیم ذخیره شد، اما webhook کامل ثبت نشد', result.warnings.join(' '));
       }
       await load();
     } catch (problem) {
