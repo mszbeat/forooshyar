@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { SiteFooter, WorkspaceSiteMenu } from '@/components/site-frame';
+import { WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
@@ -269,7 +269,6 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
         </header>
 
         <main className="page">{children}</main>
-        <SiteFooter compact/>
         <nav className="fy-bottom" aria-label="دسترسی سریع">
           {mobileLinks.map(({ href, label, icon: Icon, exact }) => (
             <Link key={href} href={href} aria-current={isActive(href, exact) ? 'page' : undefined}>

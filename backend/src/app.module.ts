@@ -35,6 +35,7 @@ import { AdminModule } from './admin/admin.module';
 import { InstagramModule } from './instagram/instagram.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { PublicSupportController, SellerSupportController, AdminSupportController } from './support/support.controller';
+import { AppearanceService, PublicAppearanceController, AdminAppearanceController } from './appearance/appearance';
 import { SupportService } from './support/support.service';
 import { AdminGuard } from './admin/admin.guard';
 import { ProductDiscountsController } from './discounts/discounts.controller';
@@ -70,8 +71,8 @@ class HealthController {
 }
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true }), RealtimeModule, CacheModule, DatabaseModule, LoggingModule, JwtModule.registerAsync({ global: true, useFactory: () => ({ secret: loadConfig(process.env).JWT_SECRET, signOptions: { expiresIn: '1h', algorithm: 'HS256' } }) }), ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]), AiModule, AdminModule, TelegramModule, OrdersModule, InstagramModule, SubscriptionsModule, SmsModule, PaymentsModule, ChannelsModule, AutomationModule, AssistantModule],
-  controllers: [RootController, HealthController, AuthController, ShopController, CatalogController, ImportController, FreshController, ReportsController, ProductDiscountsController, PublicSupportController, SellerSupportController, AdminSupportController],
-  providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }, PrismaService, AuthGuard, AdminGuard, SupportService, AuthService, CatalogService, ImportService, ReportsService, { provide: APP_GUARD, useClass: PersianThrottlerGuard }],
+  controllers: [RootController, HealthController, AuthController, ShopController, CatalogController, ImportController, FreshController, ReportsController, ProductDiscountsController, PublicSupportController, SellerSupportController, AdminSupportController, PublicAppearanceController, AdminAppearanceController],
+  providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }, PrismaService, AuthGuard, AdminGuard, SupportService, AppearanceService, AuthService, CatalogService, ImportService, ReportsService, { provide: APP_GUARD, useClass: PersianThrottlerGuard }],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

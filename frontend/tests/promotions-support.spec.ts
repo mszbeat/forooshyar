@@ -40,12 +40,12 @@ test('public support shows contact links and requires login before a ticket can 
  await expect(page).toHaveURL(/login\?next=%2Fapp%2Fticket/);
 });
 
-test('admin login card and footer fit the desktop/mobile viewport; temporary-password route works',async({page})=>{
+test('admin login card fits the desktop/mobile viewport; temporary-password route works',async({page})=>{
  await page.route('**/api/admin/auth/login',route=>route.fulfill({json:{accessToken:'test-only',mustChangePassword:true}}));
  await page.route('**/api/admin/auth/password',route=>route.fulfill({json:{ok:true}}));
  await page.goto('/admin/login');
  await expect(page.locator('.adm-login-card')).toBeVisible();
- const bounds=await page.evaluate(()=>{const card=document.querySelector('.adm-login-card')!.getBoundingClientRect(), footer=document.querySelector('.site-footer')!.getBoundingClientRect();return card.left>=0 && card.right<=innerWidth+1&&footer.bottom<=innerHeight+2&&document.documentElement.scrollWidth<=innerWidth+1});
+ const bounds=await page.evaluate(()=>{const card=document.querySelector('.adm-login-card')!.getBoundingClientRect();return card.left>=0 && card.right<=innerWidth+1&&card.bottom<=innerHeight+2&&!document.querySelector('.site-footer')&&document.documentElement.scrollWidth<=innerWidth+1});
  expect(bounds).toBe(true);
  await page.getByLabel('ایمیل ادمین').fill('admin@example.invalid');await page.getByLabel('رمز عبور',{exact:true}).fill('temporary1234');
  await page.getByRole('button',{name:'ورود به اتاق کنترل',exact:true}).click();

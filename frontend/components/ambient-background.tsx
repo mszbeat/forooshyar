@@ -10,6 +10,8 @@ export function AmbientBackground() {
     if(!canvas||!ctx)return;
     const reduce=matchMedia('(prefers-reduced-motion: reduce)'), small=matchMedia('(max-width:760px)');
     let frame=0,last=0,phase=0,light=false;
+    let base=[8,8,9],surface=[20,20,22],accent=[128,201,208];
+    const rgb=(value:string,fallback:number[])=>/^#[0-9a-f]{6}$/i.test(value.trim())?[1,3,5].map(i=>parseInt(value.trim().slice(i,i+2),16)):fallback;
     const weak=(navigator.hardwareConcurrency||8)<=4;
     function draw(t:number){
       if(!canvas||!ctx)return;
@@ -24,9 +26,11 @@ export function AmbientBackground() {
         const lum=glow+ridge*.43+shadow*.17;
         const grain=((x*37+y*71)%19-9)*.13;
         const i=(y*w+x)*4;
-        data[i]=light?150+91*lum+grain:7+29*lum+grain;
-        data[i+1]=light?177+71*lum+grain:17+78*lum+grain;
-        data[i+2]=light?178+73*lum+grain:20+84*lum+grain;
+        // Dark folds are predominantly neutral; the accent only catches the crest.
+        for(let c=0;c<3;c++){
+          const tint=light?.015:.038;
+          data[i+c]=base[c]+(surface[c]-base[c])*(.16+lum*.9)+(accent[c]-base[c])*ridge*tint+grain;
+        }
         data[i+3]=255;
       }
       ctx.putImageData(pixels,0,0);
@@ -42,12 +46,16 @@ export function AmbientBackground() {
       cancelAnimationFrame(frame);
       document.documentElement.dataset.motionPaused=String(document.hidden||reduce.matches);
       light=document.documentElement.dataset.theme==='light';
+      const style=getComputedStyle(document.documentElement);
+      base=rgb(style.getPropertyValue('--site-bg'),light?[244,246,247]:[8,8,9]);
+      surface=rgb(style.getPropertyValue('--site-surface'),light?[255,255,255]:[20,20,22]);
+      accent=rgb(style.getPropertyValue('--site-accent'),light?[7,109,117]:[128,201,208]);
       canvas!.width=small.matches||weak?144:240;canvas!.height=small.matches||weak?100:156;
       draw(phase);last=performance.now();
       if(!document.hidden&&!reduce.matches)frame=requestAnimationFrame(tick);
     }
     const observer=new MutationObserver(refresh);
-    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','style']});
     reduce.addEventListener('change',refresh);small.addEventListener('change',refresh);document.addEventListener('visibilitychange',refresh);
     refresh();
     return()=>{cancelAnimationFrame(frame);observer.disconnect();reduce.removeEventListener('change',refresh);small.removeEventListener('change',refresh);document.removeEventListener('visibilitychange',refresh);};
