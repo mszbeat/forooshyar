@@ -52,7 +52,7 @@ async function bootstrap() {
       return callback(null, allowed.length === 0 || allowed.includes(origin));
     },
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Ticket-Access'],
     credentials: false,
   });
   app.enableShutdownHooks();

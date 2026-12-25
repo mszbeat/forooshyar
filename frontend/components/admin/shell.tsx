@@ -8,6 +8,7 @@ import { adminApi, adminToken, AdminError, type AdminIdentity, type Overview } f
 import { Spinner } from '@/components/ui';
 import { SiteFooter, WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
+import { SupportUnread } from '@/components/support-unread';
 import { CommandPalette } from '@/components/command-palette';
 import { ThemeToggle } from '@/components/theme';
 import {
@@ -17,6 +18,7 @@ import {
 
 const NAV = [
   { href: '/admin', label: 'نمای کلی', icon: IconDashboard, exact: true, note: 'overview' },
+  { href: '/admin/support', label: 'تیکت‌ها و پشتیبانی', icon: IconChat, note: 'support' },
   { href: '/admin/shops', label: 'فروشگاه‌ها', icon: IconStore, note: 'shops' },
   { href: '/admin/ai', label: 'هوش مصنوعی', icon: IconSparkles, note: 'ai' },
   { href: '/admin/telegram', label: 'تلگرام و ربات', icon: IconTelegram, note: 'telegram' },
@@ -30,8 +32,15 @@ const NAV = [
   { href: '/admin/account', label: 'حساب ادمین', icon: IconAccount, note: 'account' },
 ];
 
+const NAV_GROUPS = [
+  {label:'مدیریت و ارتباط', notes:['overview','shops','support']},
+  {label:'اشتراک و پرداخت', notes:['plans','payments']},
+  {label:'کانال‌ها و هوش مصنوعی', notes:['ai','telegram','messengers','integrations','otp']},
+  {label:'زیرساخت و امنیت', notes:['database','system','account']},
+].map(g=>({label:g.label,items:g.notes.flatMap(n=>NAV.filter(i=>i.note===n))}));
 const TITLES: Record<string, { title: string; crumb: string }> = {
   '/admin': { title: 'نمای کلی پلتفرم', crumb: 'CONTROL ROOM' },
+  '/admin/support': {title:'مرکز پشتیبانی',crumb:'SUPPORT'},
   '/admin/shops': { title: 'مدیریت فروشگاه‌ها', crumb: 'SHOPS · ACCOUNTS' },
   '/admin/ai': { title: 'مدل هوش مصنوعی', crumb: 'AI · MODEL ROUTING' },
   '/admin/telegram': { title: 'تلگرام و ربات', crumb: 'BOT · WEBHOOK' },
@@ -123,18 +132,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="adm-nav">
-          <div className="adm-nav-lab">پیکربندی</div>
-          {NAV.map(item => {
+          {NAV_GROUPS.map(group=><div key={group.label}>
+          <div className="adm-nav-lab">{group.label}</div>
+          {group.items.map(item => {
             const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
             const Icon = item.icon;
             return (
               <Link key={item.href} href={item.href} aria-current={active?"page":undefined} className={`adm-nav-item${active ? ' active' : ''}`} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined} onClick={() => setNavOpen(false)}>
                 <Icon size={18} />
-                <span>{item.label}</span>
+                <span>{item.label}</span>{item.note==='support'&&<SupportUnread role="admin"/>}
 
               </Link>
             );
-          })}
+          })}</div>)}
           <div className="adm-nav-lab">دسترسی سریع</div>
           <Link href="/app" className="adm-nav-item" title={collapsed ? 'پنل فروشنده' : undefined} aria-label={collapsed ? 'پنل فروشنده' : undefined} onClick={() => setNavOpen(false)}>
             <IconStore size={16} />
@@ -208,7 +218,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <h1>{meta.title}</h1>
           </div>
           <div className="sp">
-            <CommandPalette groups={[{label:"مدیریت سامانه",items:NAV}]} />
+            <CommandPalette groups={NAV_GROUPS} />
             <ThemeToggle className="adm-theme-toggle" />
             <span className={`adm-pipe ${ai?.ready ? 'on' : ai?.enabled ? 'warn' : 'off'}`}>
               <i /><span className="mono">AI</span>

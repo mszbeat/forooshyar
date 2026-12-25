@@ -1,47 +1,55 @@
 'use client';
+import { useEffect, useRef } from 'react';
 
-import { memo, useEffect, useState } from 'react';
-import { MeshGradient } from '@paper-design/shaders-react';
-
-const mix = (a: string, b: string, k: number) => '#' + [1,3,5].map(i =>
-  Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,'0')
-).join('');
-const palette = (t: string) => [mix(t,'#000000',.42),t,mix(t,'#ffffff',.38),mix(t,'#000000',.18),mix(t,'#ffffff',.12)];
-const DARK = palette('#16444a'), LIGHT = palette('#b8d5d4');
-const Shader = memo(function Shader({ light, paused }: { light: boolean; paused: boolean }) {
-  // Craft 01: the same mesh shader at one-third resolution, scaled behind the interface.
-  return <MeshGradient colors={light ? LIGHT : DARK} speed={paused ? 0 : .32} distortion={.75} swirl={.2}
-    minPixelRatio={1} maxPixelCount={600_000} style={{width:'100%',height:'100%'}} />;
-});
-
+// Low-resolution satin lighting: warped folds, soft self-shadow and specular ridges.
+// Render independently of React; stop drawing in inactive tabs and reduced-motion mode.
 export function AmbientBackground() {
-  const [state, setState] = useState({ light: false, paused: true, capable: false, quiet: true });
+  const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const mobile = matchMedia('(max-width: 760px), (pointer: coarse)');
-    const weak = (navigator.hardwareConcurrency || 8) <= 4 || ((navigator as Navigator & {deviceMemory?: number}).deviceMemory ?? 8) <= 4;
-    let supported: boolean | undefined;
-    function update() {
-      const quiet = reduced.matches || mobile.matches || weak;
-      if (!quiet && supported === undefined) {
-        try {
-          const context = document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:true});
-          supported = !!context;
-          context?.getExtension('WEBGL_lose_context')?.loseContext();
-        } catch { supported = false; }
+    const canvas=ref.current, ctx=canvas?.getContext('2d',{alpha:false});
+    if(!canvas||!ctx)return;
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)'), small=matchMedia('(max-width:760px)');
+    let frame=0,last=0,phase=0,light=false;
+    const weak=(navigator.hardwareConcurrency||8)<=4;
+    function draw(t:number){
+      if(!canvas||!ctx)return;
+      const w=canvas.width,h=canvas.height, pixels=ctx.createImageData(w,h), data=pixels.data;
+      // Twist the cloth along a fluid, diagonally sloping axis. Highlight only the convex peaks.
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const u=x/w,v=y/h;
+        const a=u*5.5+v*3.2+1.35*Math.sin(v*4.8-u*1.9+t*.55)+.65*Math.sin(u*2.7+v*6.2-t*.4);
+        const fold=Math.sin(a*2.3+t*.42+.45*Math.sin(a*1.7-v*4));
+        const ridge=Math.pow(Math.max(0,fold),9), shadow=(1+Math.sin(a*2.3+t*.42-.72))/2;
+        const glow=.18+.24*Math.sin(u*3.1-v*1.9+t*.22)**2;
+        const lum=glow+ridge*.43+shadow*.17;
+        const grain=((x*37+y*71)%19-9)*.13;
+        const i=(y*w+x)*4;
+        data[i]=light?150+91*lum+grain:7+29*lum+grain;
+        data[i+1]=light?177+71*lum+grain:17+78*lum+grain;
+        data[i+2]=light?178+73*lum+grain:20+84*lum+grain;
+        data[i+3]=255;
       }
-      setState({ light: document.documentElement.dataset.theme === 'light', paused: document.hidden || quiet, capable: !quiet && !!supported, quiet });
+      ctx.putImageData(pixels,0,0);
     }
-    const observer = new MutationObserver(update);
+    function tick(now:number){
+      if(document.hidden||reduce.matches)return;
+      if(now-last> (small.matches||weak?140:48)){
+        phase+=Math.min(now-last,160)*.00042;last=now;draw(phase);
+      }
+      frame=requestAnimationFrame(tick);
+    }
+    function refresh(){
+      cancelAnimationFrame(frame);
+      light=document.documentElement.dataset.theme==='light';
+      canvas!.width=small.matches||weak?144:240;canvas!.height=small.matches||weak?100:156;
+      draw(phase);last=performance.now();
+      if(!document.hidden&&!reduce.matches)frame=requestAnimationFrame(tick);
+    }
+    const observer=new MutationObserver(refresh);
     observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
-    document.addEventListener('visibilitychange',update);
-    reduced.addEventListener('change',update); mobile.addEventListener('change',update);
-    update();
-    return () => { observer.disconnect(); document.removeEventListener('visibilitychange',update); reduced.removeEventListener('change',update); mobile.removeEventListener('change',update); };
+    reduce.addEventListener('change',refresh);small.addEventListener('change',refresh);document.addEventListener('visibilitychange',refresh);
+    refresh();
+    return()=>{cancelAnimationFrame(frame);observer.disconnect();reduce.removeEventListener('change',refresh);small.removeEventListener('change',refresh);document.removeEventListener('visibilitychange',refresh);};
   },[]);
-  return <div className="ambient craft-ambient" aria-hidden="true" data-paused={state.paused} data-quiet={state.quiet}>
-    <div className="craft-mesh-fallback" />
-    {state.capable && <div className="craft-mesh"><Shader light={state.light} paused={state.paused} /></div>}
-    <i /><i /><div className="craft-grain" />
-  </div>;
+  return <div className="ambient craft-ambient silk-ambient" aria-hidden="true"><div className="silk-fallback"/><canvas ref={ref}/></div>;
 }

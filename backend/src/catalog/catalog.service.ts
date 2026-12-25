@@ -189,34 +189,29 @@ export class CatalogService {
       throw error;
     }
   }
-  async changeStock(shopId: string, userId: string, variantId: string, delta: number, reason: string) {
-    const variant = await this.db.$transaction(async tx => {
-      const result = await tx.variant.updateMany({ where: { id: variantId, shopId, ...(reason === 'sale' ? { active: true, product: { active: true } } : {}), stock: delta < 0 ? { gte: -delta } : { lte: 2147483647 - delta } }, data: { stock: { increment: delta }, stockUpdatedAt: new Date() } });
-      if (!result.count) {
-        const exists = await tx.variant.findFirst({ where: { id: variantId, shopId }, select: { id: true } });
-        if (!exists) throw new NotFoundException('Variant not found');
-        throw new ConflictException('Insufficient stock or stock limit exceeded');
+  async changeStock(shopId: string, userId: string, variantId: string, delta: number, reason: string, allVariants = false) {
+    const variants = await this.db.$transaction(async tx => {
+      const selected = await tx.variant.findFirst({where:{id:variantId,shopId}});
+      if (!selected) throw new NotFoundException('Variant not found');
+      const targets = allVariants
+        ? await tx.variant.findMany({where:{shopId,productId:selected.productId,active:true,product:{active:true}},orderBy:{id:'asc'}})
+        : [selected];
+      if (!targets.length || (allVariants && !targets.some(x=>x.id===variantId))) throw new ConflictException('واریانت فعال در دسترس نیست.');
+      const changed = [];
+      for(const target of targets){
+        const result = await tx.variant.updateMany({where:{id:target.id,shopId,...(allVariants||reason==='sale'?{active:true,product:{active:true}}:{}),stock:delta<0?{gte:-delta}:{lte:2147483647-delta}},data:{stock:{increment:delta},stockUpdatedAt:new Date()}});
+        if(!result.count) throw new ConflictException(allVariants?'موجودی یکی از واریانت‌ها کافی نیست؛ هیچ تغییری ثبت نشد.':'موجودی کافی نیست یا از سقف مجاز عبور می‌کند.');
+        await tx.stockMovement.create({data:{shopId,variantId:target.id,delta,reason,actorId:userId}});
+        changed.push(await tx.variant.findFirstOrThrow({where:{id:target.id,shopId}}));
       }
-      await tx.stockMovement.create({ data: { shopId, variantId, delta, reason, actorId: userId } });
-      return tx.variant.findFirstOrThrow({ where: { id: variantId, shopId } });
+      return changed;
     });
-    // افزایش موجودی → به مشتریانی که «خبرم کن» زده بودند اطلاع می‌دهیم.
-    // عمداً await نمی‌شود: کندی تلگرام نباید ذخیره‌ی موجودی را معطل کند.
-    if (delta > 0) {
-      this.telegram.notifyRestock(shopId, variant.productId).catch((error: unknown) => {
-        console.warn(`[restock] notify failed: ${String(error)}`);
-      });
+    const variant=variants.find(x=>x.id===variantId)!;
+    if(delta>0) this.telegram.notifyRestock(shopId,variant.productId).catch((error:unknown)=>console.warn(`[restock] notify failed: ${String(error)}`));
+    for(const v of variants){
+      if(reason!=='sale') this.audit.record({action:reason==='restock'?'variant.restock':'variant.stock_adjust',entity:'variant',entityId:v.id,shopId,userId,meta:{delta,reason,stockAfter:v.stock,allVariants}});
+      this.realtime.emitShop(shopId,'stock',{variantId:v.id,stockAfter:v.stock,reason});
     }
-
-    // `sell` writes its own, richer event; here we only log explicit adjustments.
-    if (reason !== 'sale') {
-      this.audit.record({
-        action: reason === 'restock' ? 'variant.restock' : 'variant.stock_adjust',
-        entity: 'variant', entityId: variantId, shopId, userId,
-        meta: { delta, reason, stockAfter: variant.stock },
-      });
-    }
-    this.realtime.emitShop(shopId, 'stock', { variantId, stockAfter: variant.stock, reason });
     return variant;
   }
   async movements(shopId: string, variantId: string) {

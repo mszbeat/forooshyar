@@ -610,7 +610,7 @@ export default function OrdersPage() {
                         {item.spec ? <span className="muted"> · {item.spec}</span> : ''}
                       </td>
                       <td className="td-num">{faNum(item.quantity)}</td>
-                      <td className="td-num nowrap">{toman(item.price * item.quantity)}</td>
+                      <td className="td-num nowrap">{item.discountedPrice!=null&&item.discountedPrice!==item.price?<><s className="muted small">{toman(item.price*item.quantity)}</s><div>{toman(item.discountedPrice*item.quantity)}</div></>:toman(item.price*item.quantity)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -628,7 +628,7 @@ export default function OrdersPage() {
               </div>
               {(open.discount ?? 0) > 0 && (
                 <div className="row-between">
-                  <span className="muted">تخفیف</span>
+                  <span className="muted">تخفیف {open.appliedDiscountCode && <b dir="ltr">{open.appliedDiscountCode}</b>}</span>
                   <span className="num">−{toman(open.discount ?? 0)}</span>
                 </div>
               )}
@@ -857,6 +857,7 @@ function download(order: Order) {
         `${item.title}${item.spec ? ` (${item.spec})` : ''} × ${item.quantity} = ${item.price * item.quantity} تومان`,
     ),
     '',
+    ...(order.appliedDiscountCode?[`کد تخفیف: ${order.appliedDiscountCode} · ${order.discount} تومان`]:[]),
     `مبلغ کل: ${order.total} تومان`,
     `گیرنده: ${order.customerName}`,
     `موبایل: ${order.customerPhone}`,

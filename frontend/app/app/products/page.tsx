@@ -34,7 +34,6 @@ export default function ProductsPage() {
     if (open) setKind('PRODUCT');
     setDialogOpen(open);
   }
-  const [variantFor, setVariantFor] = useState<Product | null>(null);
   const [attributesFor, setAttributesFor] = useState<Product | null>(null);
   const [bulkFor, setBulkFor] = useState<Product | null>(null);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
@@ -146,20 +145,6 @@ export default function ProductsPage() {
     }, body.type === 'SERVICE' ? 'خدمت ثبت شد.' : 'محصول ثبت شد.');
   }
 
-  async function submitVariant(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!variantFor) return;
-    const data = new FormData(event.currentTarget);
-    const body = {
-      sku: String(data.get('sku') ?? '').trim() || undefined,
-      size: String(data.get('size') ?? '').trim(),
-      color: String(data.get('color') ?? '').trim(),
-      price: Number(data.get('price')),
-      stock: Number(data.get('stock')),
-    };
-    const ok = await run(variantFor.id, () => api.createVariant(variantFor.id, body), 'تنوع اضافه شد.');
-    if (ok) { setVariantFor(null); setExpanded(variantFor.id); }
-  }
 
   async function submitProductEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -189,7 +174,7 @@ export default function ProductsPage() {
     const amount = Math.abs(Number(data.get('amount')));
     const direction = String(data.get('direction'));
     const delta = direction === 'out' ? -amount : amount;
-    const ok = await run(stockFor.variant.id, () => api.adjustStock(stockFor.variant.id, delta, direction === 'out' ? 'manual' : 'restock'),
+    const ok = await run(stockFor.variant.id, () => api.adjustStock(stockFor.variant.id, delta, direction === 'out' ? 'manual' : 'restock', data.get('allVariants') === 'on'),
       direction === 'out' ? 'کاهش موجودی ثبت شد.' : 'موجودی شارژ شد.');
     if (ok) setStockFor(null);
   }
@@ -321,9 +306,7 @@ export default function ProductsPage() {
                     <button className="btn btn-outline btn-sm" onClick={() => setEditProduct(product)} disabled={busyId === product.id}>
                       <IconEdit size={14} />ویرایش
                     </button>
-                    {!service && <><button className="btn btn-soft btn-sm" onClick={() => setVariantFor(product)} disabled={busyId === product.id}>
-                      <IconPlus size={14} />سایز / رنگ
-                    </button>
+                    {!service && <>
                     <button className="btn btn-outline btn-sm" onClick={() => setAttributesFor(product)} disabled={busyId === product.id}>
                       <Layers size={15} />ساخت واریانت
                     </button></>}
@@ -373,7 +356,7 @@ export default function ProductsPage() {
                           <tr>
                             <td colSpan={6}>
                               <div className="small muted" style={{ padding: '10px 0' }}>
-                                هیچ تنوع فعالی ندارد. با دکمه «سایز / رنگ» اولین تنوع را اضافه کنید.
+                                هیچ تنوع فعالی ندارد. با دکمه «ساخت واریانت» اولین تنوع را اضافه کنید.
                               </div>
                             </td>
                           </tr>
@@ -435,33 +418,10 @@ export default function ProductsPage() {
                         })}
                       </tbody>
                     </table>
-                    <div className="card-foot row-between" style={{ borderTop: '1px solid var(--line)' }}>
-                      <span className="row" style={{ gap: 6 }}>
-                        <span className="small muted">{product.description || 'بدون توضیح'}</span>
-                        {activeVariants.length > 1 && (
-                          <button className="btn btn-ghost btn-sm" onClick={() => setBulkFor(product)} disabled={busyId === product.id}>
-                            <IconEdit size={13} />عملیات گروهی
-                          </button>
-                        )}
-                      </span>
-                      {product.active ? (
-                        <button
-                          className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }}
-                          onClick={() => setConfirmArchive({ kind: 'product', product })}
-                        >
-                          <IconTrash size={14} />غیرفعال‌سازی محصول
-                        </button>
-                      ) : (
-                        <button
-                          className="btn btn-primary btn-sm"
-                          onClick={() => void run(product.id, () => api.updateProduct(product.id, { active: true }), 'محصول دوباره فعال شد.')}
-                          disabled={busyId === product.id}
-                        >
-                          {busyId === product.id ? <Spinner size={13} /> : <IconRefresh size={14} />}
-                          فعال‌سازی محصول
-                        </button>
-                      )}
-                    </div>
+                    {(product.description || activeVariants.length > 1) && <div className="card-foot row-between">
+                      {product.description && <span className="small muted">{product.description}</span>}
+                      {activeVariants.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setBulkFor(product)} disabled={busyId === product.id}><IconEdit size={13} />عملیات گروهی</button>}
+                    </div>}
                   </div>
                 )}
               </article>
@@ -489,25 +449,7 @@ export default function ProductsPage() {
         </form>
       </Modal>
 
-      <Modal
-        open={Boolean(variantFor)} onClose={() => setVariantFor(null)}
-        title={`افزودن سایز / رنگ`} description={variantFor?.title}
-        footer={<><button className="btn btn-ghost" onClick={() => setVariantFor(null)}>انصراف</button><button className="btn btn-primary" form="new-variant" disabled={busyId === variantFor?.id}>{busyId === variantFor?.id && <Spinner size={14} />}ثبت تنوع</button></>}
-      >
-        <form id="new-variant" onSubmit={submitVariant} style={{ display: 'grid', gap: 14 }}>
-          <div className="grid g-2">
-            <Field label="سایز" htmlFor="size"><input id="size" name="size" className="input" maxLength={200} placeholder="M / ۳۸ / Free" /></Field>
-            <Field label="رنگ" htmlFor="color"><input id="color" name="color" className="input" maxLength={200} placeholder="مشکی، کرم…" /></Field>
-          </div>
-          <div className="grid g-2">
-            <Field label="قیمت (تومان)" required htmlFor="price"><input id="price" name="price" type="number" min={0} max={2147483647} className="input input-ltr" required placeholder="890000" /></Field>
-            <Field label="موجودی اولیه" required htmlFor="stock"><input id="stock" name="stock" type="number" min={0} max={2147483647} className="input input-ltr" required defaultValue={0} /></Field>
-          </div>
-          <Field label="کد کالا (SKU)" htmlFor="sku" hint="اختیاری و در هر فروشگاه یکتا است.">
-            <input id="sku" name="sku" className="input input-ltr" maxLength={200} placeholder="MN-KTN-M-KRM" />
-          </Field>
-        </form>
-      </Modal>
+
 
       <Modal
         open={Boolean(editProduct)} size="lg" onClose={() => setEditProduct(null)} title={editProduct?.type === 'SERVICE' ? 'ویرایش خدمت' : 'ویرایش محصول'}
@@ -565,6 +507,7 @@ export default function ProductsPage() {
           <Field label="تعداد" required htmlFor="amount" hint="هر تغییر همراه با دلیل در دفتر گردش ثبت می‌شود.">
             <input id="amount" name="amount" type="number" min={1} max={2147483647} className="input input-ltr" required defaultValue={1} />
           </Field>
+          {stockFor && stockFor.product.variants.filter(v=>v.active).length > 1 && <label className="row"><input type="checkbox" name="allVariants"/> اعمال همین تغییر به همه واریانت‌های فعال محصول</label>}
         </form>
       </Modal>
 

@@ -139,3 +139,39 @@ test('real PostgreSQL: auth, tenant isolation and concurrent stock ledger', { sk
     await db.$disconnect();
   }
 });
+
+test('real PostgreSQL: discount usage row lock caps concurrent checkout; tickets isolate owners', {skip:!databaseUrl,timeout:60000},async()=>{
+  const { lockDiscount }=await import('../src/discounts/discounts');
+  const { SupportService }=await import('../src/support/support.service');
+  const db=new PrismaClient({datasources:{db:{url:databaseUrl}}});
+  const run=randomUUID();
+  const a=await db.user.create({data:{email:`discount-${run}@example.com`,passwordHash:'test-only'}});
+  const b=await db.user.create({data:{email:`support-${run}@example.com`,passwordHash:'test-only'}});
+  const shop=await db.shop.create({data:{ownerId:a.id,name:'Test only'}});
+  try {
+    const coupon=await db.productDiscount.create({data:{shopId:shop.id,code:'SAVE10',mode:'PERCENT',percent:10,productIds:[],startsAt:new Date(Date.now()-10000),expiresAt:new Date(Date.now()+60000),totalLimit:1}});
+    const runCheckout=(customerKey:string)=>db.$transaction(async tx=>{
+      const locked=await lockDiscount(tx,shop.id,'SAVE10',customerKey);
+      return tx.order.create({data:{shopId:shop.id,code:randomUUID(),subtotal:100,discount:10,total:90,appliedDiscountCode:locked.code,discountUse:{create:{discountId:locked.id,customerKey}}}});
+    });
+    const results=await Promise.allSettled([runCheckout('a'),runCheckout('b')]);
+    assert.equal(results.filter(x=>x.status==='fulfilled').length,1);
+    assert.equal(await db.productDiscountUse.count({where:{discountId:coupon.id}}),1);
+    const service=new SupportService(db as any);
+    const ticket=await service.create({role:'seller',ownerId:a.id},{subject:'test',category:'other',message:'test'},undefined);
+    await assert.rejects(service.detail({role:'seller',ownerId:b.id},ticket.id));
+    await service.reply({role:'admin'},ticket.id,{message:'answer'},undefined);
+    const detail=await service.detail({role:'seller',ownerId:a.id},ticket.id);
+    assert.equal(detail.messages.length,2);
+    const guest=await service.create({role:'guest',token:''},{subject:'guest test',category:'other',message:'test'},undefined);
+    try {
+      await assert.rejects(service.detail({role:'guest',token:'A'.repeat(43)},guest.id));
+      assert.equal((await service.detail({role:'guest',token:guest.token!},guest.id)).id,guest.id);
+    } finally {await db.supportTicket.delete({where:{id:guest.id}})}
+  } finally {
+    await db.order.deleteMany({where:{shopId:shop.id}});
+    await db.shop.delete({where:{id:shop.id}});
+    await db.user.deleteMany({where:{id:{in:[a.id,b.id]}}});
+    await db.$disconnect();
+  }
+});
