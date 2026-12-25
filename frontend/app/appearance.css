@@ -23,40 +23,22 @@ html[data-theme='dark']{--night:var(--site-bg);--night-2:var(--site-surface);--n
 body .btn.btn-primary,body .btn.btn-primary:hover,body .authx-tabs [aria-selected=true]{background:var(--grad);color:var(--site-on-primary);border-color:color-mix(in srgb,var(--site-primary) 50%,var(--site-text));box-shadow:inset 0 1px #ffffff20,var(--sh-brand)}
 body .btn.btn-primary:hover:not(:disabled){background:var(--site-primary);color:var(--site-on-primary)}
 .fy .fy-copy h1 span{color:var(--site-accent)}
-/* Sharp, unblurred satin crests, gently drifting as a single composited layer.
-   The color stays anchored to the configured palette in both themes. */
-.ambient.silk-ambient {
-  background:var(--site-bg);
-  --silk-shadow:color-mix(in srgb,var(--site-bg) 80%,#000);
-  --silk-face:color-mix(in srgb,var(--site-bg) 78%,var(--site-text));
-  --silk-ridge:color-mix(in srgb,var(--site-bg) 65%,var(--site-text));
-  --silk-edge:color-mix(in srgb,var(--site-bg) 84%,var(--site-accent));
-}
-.silk-folds {
-  position:absolute;inset:-12%;pointer-events:none;
-  background:
-    radial-gradient(ellipse 96% 62% at 12% -3%,transparent 42%,var(--silk-shadow) 48%,var(--silk-edge) 49.4%,var(--silk-ridge) 50.1%,var(--silk-face) 52.3%,transparent 61%),
-    radial-gradient(ellipse 100% 69% at 84% 114%,transparent 43%,var(--silk-shadow) 48.5%,var(--silk-ridge) 50%,var(--silk-face) 52%,transparent 62%),
-    radial-gradient(ellipse 82% 105% at 100% 4%,transparent 49%,var(--silk-edge) 54%,var(--silk-shadow) 56%,transparent 67%),
-    linear-gradient(132deg,var(--site-bg) 12%,var(--site-surface) 44%,var(--site-bg) 82%);
-  transform:translate3d(-1%,-1%,0) rotate(-5deg);
-  backface-visibility:hidden;
-  animation:sellora-satin 32s ease-in-out infinite alternate;
-  will-change:transform;
-}
-@keyframes sellora-satin {
-  to {transform:translate3d(2%,2%,0) rotate(5deg)}
-}
-html[data-motion-paused=true] .silk-folds{animation-play-state:paused}
+/* Original flowing cloth field. No CSS blur or stretched radial ribbons. */
+.ambient.silk-ambient{background:var(--site-bg)}
+.silk-folds{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.silk-folds canvas{position:absolute;inset:0;width:100%;height:100%;display:none;filter:none}
+.silk-ambient[data-renderer=gpu] .silk-gpu{display:block}
+.silk-ambient[data-renderer=fallback] .silk-still{display:block}
+.silk-still-second{opacity:0;animation:sellora-satin-fade 11s ease-in-out infinite alternate;will-change:opacity}
+@keyframes sellora-satin-fade{to{opacity:1}}
+html[data-motion-paused=true] .silk-still-second{animation-play-state:paused}
 @media(max-width:760px),(pointer:coarse){
-  .silk-folds{inset:-7%;transform:translate3d(-2%,0,0);animation:sellora-satin-mobile 42s ease-in-out infinite alternate}
   /* Avoid constant re-sampling of blurred glass over moving content on phones. */
   .fy-header.fy,.shell .topbar,.shell .sidebar,.adm-shell .adm-top,.adm-shell .adm-side,.shell .fy-bottom{
     backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,var(--site-surface) 97%,transparent)
   }
 }
-@keyframes sellora-satin-mobile{to{transform:translate3d(2%,1%,0)}}
-@media(prefers-reduced-motion:reduce){.silk-folds{animation:none;transform:none;will-change:auto}}
+@media(prefers-reduced-motion:reduce){.silk-still-second{animation:none;opacity:0;will-change:auto}}
 /* Keep the robot's integrated teal highlights, but remove a separate green
    shadow/pool from the lower silhouette, so it fades into the actual fabric. */
 .fy .fy-sky::before,.fy .fy-sky::after{display:none}
