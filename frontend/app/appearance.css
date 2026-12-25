@@ -117,3 +117,8 @@ html[data-theme='dark'] :is(.shell .card,.adm-shell .adm-card,.adm-shell .adm-se
 .support-contact-section h2{margin:0;font-size:1.25rem}
 .support-contact-section .contact-card span{overflow-wrap:anywhere;max-width:100%}
 .support-contact-section .contact-card{min-width:0}
+
+/* Primary actions share one accessible foreground, including the signed-in header CTA and its children. */
+body .fy-header .fy-nav .fy-actions .btn.btn-primary,body .fy-header .fy-nav .fy-actions .btn.btn-primary:hover,body .fy-header .fy-nav .fy-actions .btn.btn-primary:focus-visible {color:var(--site-on-primary);background:var(--site-primary)}
+body .fy-header .fy-nav .fy-actions .btn.btn-primary.nav-start {color:#000;background:var(--site-nav-primary)}
+body .btn.btn-primary :is(span,svg,strong) {color:inherit}

@@ -104,3 +104,35 @@ describe('سرویس مدل زبانی', () => {
     delete process.env.AI_ENABLED;
   });
 });
+
+describe('Text-only provider selection and probes', () => {
+  it('rejects audio and batch endpoints and filters output modalities', async () => {
+    const { textChatModel } = await import('../src/ai/text-model');
+    assert.equal(textChatModel({ id: 'google/lyria-4' }), false);
+    assert.equal(textChatModel({ id: 'example/model:batch' }), false);
+    assert.equal(textChatModel({ id: 'example/voice', architecture: { input_modalities: ['text'], output_modalities: ['text', 'audio'] } }), false);
+    assert.equal(textChatModel({ id: 'example/chat', architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] } }), true);
+  });
+  it('probes real text responses and redacts provider errors', async () => {
+    const original = globalThis.fetch;
+    try {
+      let requests = 0;
+      globalThis.fetch = (async (_url, init) => {
+        requests++;
+        assert.deepEqual(JSON.parse(String(init?.body)).modalities, ['text']);
+        return requests === 1
+          ? new Response(JSON.stringify({ choices: [{ message: { content: 'اتصال برقرار است.' } }] }))
+          : new Response(JSON.stringify({ error: { message: 'Provider returned error', metadata: { account: 'private-test-data' } } }), { status: 404 });
+      }) as typeof fetch;
+      const ai = new AiService();
+      const options = { baseUrl: 'https://openrouter.ai/api/v1/chat/completions', model: 'example/chat', apiKey: 'test-key' };
+      assert.equal((await ai.probe(options)).ok, true);
+      const failed = await ai.probe(options);
+      assert.equal(failed.ok,false);
+      assert.equal(failed.status,404);
+      assert.doesNotMatch(failed.error ?? '',/private-test-data/);
+      assert.equal((await ai.probe({...options,model:'google/lyria-4'})).ok,false);
+      assert.equal(requests,2);
+    } finally {globalThis.fetch=original;}
+  });
+});

@@ -303,7 +303,7 @@ describe('سفارش گام‌به‌گام', () => {
   });
 
   it('کد پستی اختیاری است و با دکمه رد می‌شود', () => {
-    const postalStep = { ...draft, step: 'postal' as const, quantity: 1, name: 'علی', phone: '09123456789', province: 'تهران', city: 'تهران', street: 'ولیعصر', alley: 'ندارد', plaque: '12' };
+    const postalStep = { ...draft, step: 'postal' as const, quantity: 1, name: 'علی رضایی', phone: '09123456789', province: 'تهران', city: 'تهران', street: 'ولیعصر', alley: 'ندارد', plaque: '12' };
     const outcome = applyInput(postalStep, { data: 'flow:postal:skip' });
     assert.equal(outcome.kind, 'prompt');
     if (outcome.kind === 'prompt') {
@@ -314,7 +314,7 @@ describe('سفارش گام‌به‌گام', () => {
   });
 
   it('دکمه‌ی بازگشت مرحله را عقب می‌برد و مقدار را پاک می‌کند', () => {
-    const atPlaque = { ...draft, step: 'plaque' as const, quantity: 1, name: 'علی', phone: '09123456789', province: 'تهران', city: 'تهران', street: 'ولیعصر', alley: 'گلستان' };
+    const atPlaque = { ...draft, step: 'plaque' as const, quantity: 1, name: 'علی رضایی', phone: '09123456789', province: 'تهران', city: 'تهران', street: 'ولیعصر', alley: 'گلستان' };
     const back = applyInput(atPlaque, { data: 'flow:back' });
     assert.equal(back.kind, 'prompt');
     if (back.kind === 'prompt') {
@@ -385,7 +385,7 @@ describe('سفارش گام‌به‌گام', () => {
   });
 
   it('حالت وب اینستاگرام: تأیید نهایی با عدد ۱', () => {
-    const confirmStep = { ...draft, step: 'confirm' as const, quantity: 1, name: 'علی', phone: '09123456789', province: 'تهران', city: 'تهران', street: 'ولیعصر', alley: 'ندارد', plaque: '12' };
+    const confirmStep = { ...draft, step: 'confirm' as const, quantity: 1, name: 'علی رضایی', phone: '09123456789', province: 'تهران', city: 'تهران', street: 'ولیعصر', alley: 'ندارد', plaque: '12' };
     const prompt = promptFor(confirmStep);
     assert.match(prompt.text, /۱\) تأیید و دریافت لینک پرداخت/);
     assert.equal(applyInput(confirmStep, { text: '۱' }).kind, 'ready');
@@ -428,14 +428,13 @@ describe('سفارش گام‌به‌گام', () => {
     assert.equal(MAX_QUANTITY, 10);
   });
 
-  it('نام از تلگرام با دکمه', () => {
+  it('نام پستی کامل به فارسی لازم است و نام کاربری یا پروفایل استفاده نمی‌شود', () => {
     const step = { ...draft, step: 'name' as const, quantity: 1 };
-    const outcome = applyInput(step, { data: 'flow:name:self', telegramName: 'سارا' });
-    assert.equal(outcome.kind, 'prompt');
-    if (outcome.kind === 'prompt') {
-      assert.equal(outcome.draft.name, 'سارا');
-      assert.equal(outcome.draft.step, 'phone');
-    }
+    assert.equal(applyInput(step, { data: 'flow:name:self', telegramName: 'msz' }).kind, 'invalid');
+    assert.equal(applyInput(step, { text: 'سارا' }).kind, 'invalid');
+    assert.equal(applyInput(step, { text: 'msz' }).kind, 'invalid');
+    assert.equal(applyInput(step, { text: 'سارا رضایی' }).kind, 'prompt');
+    assert.ok(!(promptFor(step, 'msz').buttons ?? []).flat().some(b => b.data === 'flow:name:self'));
   });
 });
 

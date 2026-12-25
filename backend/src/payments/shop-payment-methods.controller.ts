@@ -8,7 +8,7 @@ type Request = { principal: Principal };
 
 const createSchema = z.object({
   holderName: text,
-  cardNumber: z.string().trim().min(16).max(19),
+  cardNumber: z.string().trim().min(1).max(64),
   bankName: z.string().trim().max(100).optional(),
   sheba: z.string().trim().max(26).optional(),
   instruction: z.string().trim().max(500).optional(),
@@ -16,7 +16,7 @@ const createSchema = z.object({
 
 const updateSchema = z.object({
   holderName: text.optional(),
-  cardNumber: z.string().trim().min(16).max(19).optional(),
+  cardNumber: z.string().trim().min(1).max(64).optional(),
   bankName: z.string().trim().max(100).optional(),
   sheba: z.string().trim().max(26).optional(),
   instruction: z.string().trim().max(500).optional(),

@@ -228,3 +228,108 @@ describe('Messenger receipt attachment support', () => {
     } finally { globalThis.fetch = originalFetch; }
   });
 });
+
+describe('Native inline message updates', () => {
+  it('recognizes a StartedBot event with the referral at update root', () => {
+    const value=RubikaAdapter.normalize({update:{type:'StartedBot',chat_id:'c1',start_id:'shopcode1'}});
+    assert.equal(value?.startCode,'shopcode1');
+    assert.equal(value?.started,true);
+    assert.equal(value?.text,'/start shopcode1');
+  });
+  it('edits both Rubika text and keypad on the original message', async () => {
+    const original=globalThis.fetch;
+    const calls:{url:string;body:any}[]=[];
+    globalThis.fetch=(async (url,init)=>{
+      calls.push({url:String(url),body:JSON.parse(String(init?.body))});
+      return new Response(JSON.stringify({status:'OK'}));
+    }) as typeof fetch;
+    try{
+      const result=await new RubikaAdapter('token').edit('msg1',{chatId:'chat1',text:'<b>نام کامل</b>',buttons:[[{text:'بازگشت',data:'i:123:0'}]]});
+      assert.equal(result.ok,true);
+      assert.equal(calls.length,2);
+      assert.match(calls[0].url,/editMessageText$/);
+      assert.match(calls[1].url,/editMessageKeypad$/);
+      assert.equal(calls[0].body.message_id,'msg1');
+      assert.equal(calls[1].body.message_id,'msg1');
+      assert.equal(calls[1].body.inline_keypad.rows[0].buttons[0].id,'i:123:0');
+    }finally{globalThis.fetch=original;}
+  });
+  it('edits Bale message text and inline keyboard in one request', async () => {
+    const original=globalThis.fetch;
+    globalThis.fetch=(async (url,init)=>{
+      assert.match(String(url),/editMessageText$/);
+      const body=JSON.parse(String(init?.body));
+      assert.equal(body.message_id,34);
+      assert.equal(body.reply_markup.inline_keyboard[0][0].callback_data,'i:123:0');
+      return new Response(JSON.stringify({ok:true}));
+    }) as typeof fetch;
+    try{assert.equal((await new BaleAdapter('token').edit('34',{chatId:'chat1',text:'نام کامل',buttons:[[{text:'بازگشت',data:'i:123:0'}]]})).ok,true);}
+    finally{globalThis.fetch=original;}
+  });
+});
+
+describe('Shared bot routing and menu revisions', () => {
+  it('routes a Rubika start_id and plain text with one connected store without relying on Telegram activation', async () => {
+    const {MessengerWebhookController}=await import('../src/channels/messenger.webhook.controller');
+    const old=process.env.RUBIKA_WEBHOOK_SECRET;
+    process.env.RUBIKA_WEBHOOK_SECRET='test-secret';
+    const calls:unknown[][]=[];
+    const channel={shopId:'shop1',code:'shopcode1'};
+    const db={
+      channel:{findFirst:async ({where}:any)=>{assert.equal(where.active,undefined);return where.code===channel.code?channel:null;},findMany:async()=>[channel]},
+      telegramConversation:{findFirst:async()=>null,upsert:async ({create}:any)=>{assert.equal(create.shopId,'shop1');}},
+    };
+    const handler=new MessengerWebhookController(db as never,{} as never,{
+      handleMessengerStart:async (...args:unknown[])=>{calls.push(args);},
+      handleMessengerText:async (...args:unknown[])=>{calls.push(args);},
+    } as never);
+    try{
+      await handler.rubika('test-secret',{update:{type:'StartedBot',chat_id:'c1',start_id:'shopcode1'}});
+      await handler.rubika('test-secret',{update:{type:'NewMessage',chat_id:'c1',new_message:{text:'سلام'}}});
+      assert.equal(calls.length,2);
+      assert.deepEqual(calls[0],['rubika:c1','shopcode1','','']);
+      assert.deepEqual(calls[1],['rubika:c1','سلام']);
+    }finally{if(old===undefined)delete process.env.RUBIKA_WEBHOOK_SECRET;else process.env.RUBIKA_WEBHOOK_SECRET=old;}
+  });
+
+  it('edits native Bale menu, keeps the anchor and ignores the obsolete callback', async () => {
+    const {TelegramService}=await import('../src/telegram/telegram.service');
+    const {Prisma}=await import('@prisma/client');
+    const old=process.env.BALE_BOT_TOKEN;
+    const fetchOld=globalThis.fetch;
+    process.env.BALE_BOT_TOKEN='test-token';
+    const conversation:any={id:'conversation1',shopId:'shop1',chatId:'bale:1',firstName:'',draft:null,interactiveState:null,humanTakeover:false};
+    const assign=(data:any)=>{if('interactiveState' in data)conversation.interactiveState=data.interactiveState===Prisma.DbNull?null:data.interactiveState;if('draft' in data)conversation.draft=null;};
+    const db={telegramConversation:{
+      findFirst:async()=>({...conversation}),
+      update:async ({data}:any)=>{assign(data);return conversation;},
+      updateMany:async ({where,data}:any)=>{
+        const equal=where.interactiveState.equals===Prisma.DbNull?null:where.interactiveState.equals;
+        if(JSON.stringify(equal)!==JSON.stringify(conversation.interactiveState))return {count:0};
+        assign(data);return {count:1};
+      },
+    },shop:{findUniqueOrThrow:async()=>({name:'فروشگاه آزمایشی'})}};
+    const service=new TelegramService(db as never,{} as never,{} as never,{} as never,{} as never,{} as never,{status:async()=>({active:true})} as never,{} as never,{} as never);
+    const methods:string[]=[];
+    globalThis.fetch=(async (url,init)=>{
+      const method=String(url).split('/').pop()!;
+      methods.push(method);
+      const body=JSON.parse(String(init?.body));
+      if(method==='editMessageText')assert.equal(body.message_id,81);
+      return new Response(JSON.stringify({ok:true,result:{message_id:81}}));
+    }) as typeof fetch;
+    try{
+      await (service as any).sendWithButtons('bale:1','منوی اولیه',[[{text:'منو',data:'menu:home'}]]);
+      const initial=conversation.interactiveState;
+      assert.equal(initial.messageId,'81');
+      const callback='i:'+initial.nonce+':0';
+      const first=await service.handleMessengerCallback('bale:1',callback,'81');
+      assert.equal(first.status,'handled');
+      assert.equal(conversation.interactiveState.messageId,'81');
+      assert.notEqual(conversation.interactiveState.nonce,initial.nonce);
+      const stale=await service.handleMessengerCallback('bale:1',callback,'81');
+      assert.deepEqual(stale,{status:'ignored',reason:'stale_menu'});
+      assert.deepEqual(methods,['sendMessage','editMessageText']);
+    }finally{globalThis.fetch=fetchOld;if(old===undefined)delete process.env.BALE_BOT_TOKEN;else process.env.BALE_BOT_TOKEN=old;}
+  });
+});

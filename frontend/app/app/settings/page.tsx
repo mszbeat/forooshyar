@@ -550,8 +550,8 @@ function PaymentMethodModal({ method, onClose, onSaved }: { method: PaymentMetho
         <Field label="نام دارنده‌ی کارت" required htmlFor="holderName">
           <input id="holderName" name="holderName" className="input" required maxLength={200} defaultValue={method?.holderName ?? ''} placeholder="مثلاً علی رضایی" autoFocus />
         </Field>
-        <Field label="شماره کارت (۱۶ رقم)" required={!method} htmlFor="cardNumber" hint={method ? 'خالی بگذارید تا شماره‌ی فعلی بماند.' : 'با رقم کنترل اعتبارسنجی می‌شود.'}>
-          <input id="cardNumber" name="cardNumber" className="input input-ltr" required={!method} inputMode="numeric" maxLength={19} placeholder="6037 9912 3456 7893" />
+        <Field label="شماره کارت (۱۶ رقم)" required={!method} htmlFor="cardNumber" hint={method ? 'خالی بگذارید تا شماره‌ی فعلی بماند.' : 'ارقام فارسی و انگلیسی پذیرفته می‌شوند؛ رقم کنترل بررسی می‌شود.'}>
+          <input id="cardNumber" name="cardNumber" className="input input-ltr" required={!method} inputMode="numeric" autoComplete="off" maxLength={64} placeholder="6037 9912 3456 7893" />
         </Field>
         <div className="grid g-2">
           <Field label="نام بانک" htmlFor="bankName">

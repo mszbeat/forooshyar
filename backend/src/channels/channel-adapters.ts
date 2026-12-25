@@ -21,6 +21,8 @@ export interface IncomingMessage {
   updateId?: string;
   /** کد start که در Rubika داخل aux_data.start_id می‌آید. */
   startCode?: string;
+  /** Explicit start event (including those without a referral). */
+  started?: boolean;
   hasPhoto: boolean;
   /** Provider-specific uploaded image identifier for receipt vision processing. */
   photoFileId?: string;
@@ -34,10 +36,10 @@ export interface OutgoingMessage {
   buttons?: OutgoingButton[][];
 }
 
-export type AdapterResult = { ok: true } | { ok: false; error: string };
+export type AdapterResult = { ok: true; messageId?: string } | { ok: false; error: string };
 
 /** Normalize native inline-button click updates from Bale and Rubika. */
-export function extractButtonClick(platform: 'BALE' | 'RUBIKA', input: unknown): { chatId: string; data: string; updateId?: string } | null {
+export function extractButtonClick(platform: 'BALE' | 'RUBIKA', input: unknown): { chatId: string; data: string; updateId?: string; messageId?: string; callbackId?: string } | null {
   const root = (input ?? {}) as Record<string, unknown>;
   const update = (root.update ?? root) as Record<string, unknown>;
   if (platform === 'BALE') {
@@ -46,13 +48,13 @@ export function extractButtonClick(platform: 'BALE' | 'RUBIKA', input: unknown):
     const chat = (msg.chat ?? {}) as Record<string, unknown>;
     const chatId = String(chat.id ?? '');
     const data = String(callback.data ?? '');
-    return chatId && data ? { chatId, data, updateId: root.update_id != null ? String(root.update_id) : undefined } : null;
+    return chatId && data ? { chatId, data, updateId: root.update_id != null ? String(root.update_id) : undefined, ...(msg.message_id != null ? {messageId: String(msg.message_id)} : {}), ...(callback.id != null ? {callbackId: String(callback.id)} : {}) } : null;
   }
-  const inline = (update.inline_message ?? root.inline_message ?? {}) as Record<string, unknown>;
+  const inline = (update.inline_message ?? root.inline_message ?? update.new_message ?? {}) as Record<string, unknown>;
   const aux = (inline.aux_data ?? {}) as Record<string, unknown>;
   const chatId = String(inline.chat_id ?? update.chat_id ?? '');
   const data = String(aux.button_id ?? inline.button_id ?? '');
-  return chatId && data ? { chatId, data, updateId: root.update_id != null ? String(root.update_id) : update.update_id != null ? String(update.update_id) : undefined } : null;
+  return chatId && data ? { chatId, data, updateId: root.update_id != null ? String(root.update_id) : update.update_id != null ? String(update.update_id) : undefined, ...(inline.message_id != null ? {messageId:String(inline.message_id)} : {}) } : null;
 }
 
 /**
@@ -71,7 +73,7 @@ export function verifyWebhookSecret(expected: string, provided: string): boolean
  * مال کدام فروشگاه است.
  */
 export function extractShopCode(text: string): string {
-  const match = /^\s*\/?start\s+([A-Za-z0-9_-]{4,64})\s*$/i.exec(text ?? '');
+  const match = /^\s*\/?start(?:@\w+)?[\s=:]+([A-Za-z0-9_-]{4,64})\s*$/i.exec(text ?? '');
   return match ? match[1] : '';
 }
 
@@ -178,18 +180,38 @@ export class BaleAdapter {
         signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) return { ok: false, error: `بله پاسخ ${response.status} داد.` };
-      const payload = (await response.json().catch(() => null)) as { ok?: boolean; description?: string } | null;
+      const payload = (await response.json().catch(() => null)) as { ok?: boolean; description?: string; result?:{message_id?: string|number} } | null;
       if (payload && payload.ok === false) return { ok: false, error: payload.description ?? 'ارسال ناموفق بود.' };
-      return { ok: true };
+      return { ok: true, ...(payload?.result?.message_id != null ? {messageId:String(payload.result.message_id)} : {}) };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : 'خطای شبکه' };
     }
   }
 
+  async edit(messageId: string, message: OutgoingMessage): Promise<AdapterResult> {
+    return this.action('editMessageText', {
+      chat_id: message.chatId, message_id: Number(messageId), text: plainText(message.text),
+      reply_markup: {inline_keyboard:(message.buttons ?? []).map(row=>row.map(button=>button.url
+        ? {text:button.text,url:button.url} : {text:button.text,callback_data:button.data ?? ''}))},
+    });
+  }
+  async remove(chatId: string, messageId: string) { return this.action('deleteMessage',{chat_id:chatId,message_id:Number(messageId)}); }
+  async acknowledge(callbackId: string) { return this.action('answerCallbackQuery',{callback_query_id:callbackId}); }
+  private async action(method:string, body:unknown): Promise<AdapterResult> {
+    if (!this.configured) return {ok:false,error:'بات بله تنظیم نشده است.'};
+    try {
+      const response=await fetch(this.url(method),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(6000)});
+      const payload=await response.json().catch(()=>null) as {ok?:boolean;description?:string}|null;
+      if ((response.ok && payload?.ok===true) || /message is not modified/i.test(payload?.description??'')) return {ok:true};
+      return {ok:false,error:`بله درخواست ${method} را نپذیرفت (${response.status}).`};
+    } catch { return {ok:false,error:'ارتباط با بله قطع شد.'}; }
+  }
+
   /** نرمال‌سازی update بله به IncomingMessage. */
   static normalize(update: unknown): IncomingMessage | null {
     const root = (update ?? {}) as Record<string, unknown>;
-    const message = (root.message ?? root.edited_message ?? {}) as Record<string, unknown>;
+    const nested = (root.update ?? root) as Record<string, unknown>;
+    const message = (nested.message ?? nested.edited_message ?? {}) as Record<string, unknown>;
     const chat = (message.chat ?? {}) as Record<string, unknown>;
     const from = (message.from ?? {}) as Record<string, unknown>;
     const chatId = String(chat.id ?? '');
@@ -199,7 +221,7 @@ export class BaleAdapter {
       platform: 'BALE',
       chatId,
       text,
-      senderName: String(from.first_name ?? '').trim(),
+      senderName: [from.first_name,from.last_name].filter(Boolean).join(' ').trim(),
       senderUsername: String(from.username ?? '').trim(),
       updateId: root.update_id != null ? String(root.update_id) : undefined,
       hasPhoto: (Array.isArray(message.photo) && message.photo.length > 0) || Boolean(message.document && String((message.document as Record<string, unknown>).mime_type ?? '').startsWith('image/')),
@@ -245,14 +267,31 @@ export class RubikaAdapter {
         signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) return { ok: false, error: `روبیکا پاسخ ${response.status} داد.` };
-      const payload = (await response.json().catch(() => null)) as { status?: string; message?: string; error?: string } | null;
+      const payload = (await response.json().catch(() => null)) as { status?: string; message?: string; error?: string; data?:{message_id?:string|number}; message_id?:string|number } | null;
       if (payload?.status && payload.status.toUpperCase() !== 'OK') {
         return { ok: false, error: payload.message ?? payload.error ?? 'روبیکا ارسال پیام را نپذیرفت.' };
       }
-      return { ok: true };
+      const id=payload?.data?.message_id ?? payload?.message_id;
+      return { ok: true, ...(id != null ? {messageId:String(id)} : {}) };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : 'خطای شبکه' };
     }
+  }
+
+  async edit(messageId:string, message:OutgoingMessage):Promise<AdapterResult> {
+    const target={chat_id:message.chatId,message_id:messageId};
+    const text=await this.action('editMessageText',{...target,text:plainText(message.text)});
+    if (!text.ok) return text;
+    return this.action('editMessageKeypad',{...target,inline_keypad:{rows:(message.buttons??[]).map(row=>({buttons:row.map(button=>({id:button.data??button.url??'',type:button.url?'Link':'Simple',button_text:button.text,...(button.url?{url:button.url}:{})}))}))}});
+  }
+  async remove(chatId:string,messageId:string){return this.action('deleteMessage',{chat_id:chatId,message_id:messageId});}
+  private async action(method:string,body:unknown):Promise<AdapterResult>{
+    if(!this.configured)return {ok:false,error:'بات روبیکا تنظیم نشده است.'};
+    try{
+      const response=await fetch(this.url(method),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(6000)});
+      const data=await response.json().catch(()=>null) as {status?:string}|null;
+      return response.ok&&data?.status?.toUpperCase()==='OK'?{ok:true}:{ok:false,error:`روبیکا درخواست ${method} را نپذیرفت (${response.status}).`};
+    }catch{return {ok:false,error:'ارتباط با روبیکا قطع شد.'};}
   }
 
   /** نرمال‌سازی ساختار رسمی update روبیکا به IncomingMessage. */
@@ -262,21 +301,25 @@ export class RubikaAdapter {
     const message = (update.new_message ?? update.message ?? root.message ?? update) as Record<string, unknown>;
     const chat = (message.chat ?? {}) as Record<string, unknown>;
     const sender = (message.sender ?? {}) as Record<string, unknown>;
-    const aux = (message.aux_data ?? update.aux_data ?? {}) as Record<string, unknown>;
+    const aux = (message.aux_data ?? update.aux_data ?? root.aux_data ?? {}) as Record<string, unknown>;
     const chatId = String(update.chat_id ?? chat.chat_id ?? chat.id ?? message.chat_id ?? '');
     if (!chatId) return null;
-    const startCode = String(aux.start_id ?? update.start_id ?? '').trim();
-    const text = String(message.text ?? '').trim() || (startCode ? `/start ${startCode}` : '');
-    const senderId = String(message.sender_id ?? sender.user_id ?? sender.id ?? '').trim();
+    const start = [aux.start_id, message.start_id, update.start_id, root.start_id].find(value=>typeof value==='string' && value.trim()) as string|undefined;
+    const startCode = start?.trim() ?? '';
+    const started = String(update.type ?? root.type ?? '').toLowerCase() === 'startedbot';
+    const text = String(message.text ?? '').trim() || (startCode ? `/start ${startCode}` : started ? '/start' : '');
+    if (String(message.sender_type ?? '').toLowerCase() === 'bot') return null;
+    if (!text && !message.file) return null;
     return {
       platform: 'RUBIKA',
       chatId,
       text,
-      senderName: String(sender.first_name ?? sender.name ?? '').trim(),
+      senderName: [sender.first_name ?? sender.name, sender.last_name].filter(Boolean).join(' ').trim(),
       // Rubika sender_id یک شناسه است، نه username؛ آن را در فیلد نام کاربری ذخیره نکن.
       senderUsername: String(sender.username ?? '').trim(),
       updateId: root.update_id != null ? String(root.update_id) : update.update_id != null ? String(update.update_id) : undefined,
       startCode: startCode || undefined,
+      ...(started ? {started:true}:{}),
       hasPhoto: Boolean(message.file && (String((message.file as Record<string, unknown>).type ?? '').toLowerCase() === 'image' || /\.(png|jpe?g|webp|gif)$/i.test(String((message.file as Record<string, unknown>).file_name ?? '')))),
       photoFileId: String(((message.file ?? {}) as Record<string, unknown>).file_id ?? '') || undefined,
     };

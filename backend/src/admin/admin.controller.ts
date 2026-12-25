@@ -134,6 +134,15 @@ export class AdminController {
    */
   @Get('ai/models')
   aiModels(@Query() query: Record<string, unknown>) {
+    return this.modelList({ ...query, apiKey: undefined });
+  }
+
+  @Post('ai/models')
+  aiModelsDraft(@Body() body: Record<string, unknown>) {
+    return this.modelList(body ?? {});
+  }
+
+  private modelList(query: Record<string, unknown>) {
     const parsed = z.object({
       provider: z.string().max(60).optional(),
       baseUrl: z.string().max(500).optional(),
