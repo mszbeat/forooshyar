@@ -53,7 +53,7 @@ async function call<T>(path: string, options: { method?: string; body?: unknown;
   let payload: unknown = null;
   if (text) { try { payload = JSON.parse(text); } catch { payload = text; } }
   if (!response.ok) {
-    if (response.status === 401 && auth && typeof window !== 'undefined') {
+    if (response.status === 401 && auth && path !== '/admin/auth/password' && typeof window !== 'undefined') {
       adminToken.clear();
       if (!window.location.pathname.startsWith('/admin/login')) window.location.assign('/admin/login');
     }
@@ -170,7 +170,7 @@ export type DatabaseProbe =
 export const adminApi = {
   login: (email: string, password: string) =>
     call<{ accessToken: string; expiresIn: number; admin: AdminIdentity; mustChangePassword: boolean }>('/admin/auth/login', { method: 'POST', body: { email, password }, auth: false }),
-  me: () => call<AdminIdentity>('/admin/auth/me'),
+  me: () => call<AdminIdentity & {mustChangePassword?:boolean}>('/admin/auth/me'),
   changePassword: (current: string, next: string) =>
     call<{ ok: true }>('/admin/auth/password', { method: 'POST', body: { current, next } }),
 

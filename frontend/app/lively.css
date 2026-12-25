@@ -1,0 +1,81 @@
+/* Sellora light system: deep petroleum, sea-glass, warm coral and honey.
+   Dense workspace surfaces stay neutral; color is reserved for hierarchy, feedback and light. */
+:root {
+  --aurora-teal:#087f83; --aurora-cyan:#21a9bf; --aurora-honey:#d58d32; --aurora-coral:#db726d; --aurora-plum:#8f699f;
+  --aurora-ink:#123b40; --aurora-light:#fbf8f2; --aurora-bubble:#d0f0eb;
+  --accent:var(--aurora-cyan); --sh-brand:0 12px 30px -13px #087f8370;
+  --craft-panel:#fcfdfbee; --craft-nav:#f8fcf9e8; --craft-well:#edf4f2; --craft-rim:#ffffffb8;
+  --lively-glow:radial-gradient(ellipse at 12% 18%,#e0ad5b2a,transparent 58%),radial-gradient(ellipse at 90% 92%,#36b4c833,transparent 65%);
+  --grad:linear-gradient(125deg,#086a73,#0b828a 72%,#15767f); --chat-own:var(--aurora-bubble); --chat-other:var(--surface-2); --chat-ink:#113d40;
+}
+html[data-theme='dark'] {
+  --aurora-teal:#4fc5bf; --aurora-cyan:#68cfe4; --aurora-honey:#f3be75; --aurora-coral:#ed9d8b; --aurora-plum:#c494c9;
+  --craft-panel:#11191bee; --craft-nav:#111a1be8; --craft-well:#10191b; --craft-rim:#d8fff331;
+  --aurora-ink:#e6f4f2; --aurora-light:#181f20; --aurora-bubble:#183f42;
+  --lively-glow:radial-gradient(ellipse at 12% 18%,#c68b3925,transparent 58%),radial-gradient(ellipse at 90% 92%,#187f8c46,transparent 65%);
+  --grad:linear-gradient(125deg,#0d6671,#127f85 65%,#286b72); --chat-own:#194347; --chat-other:#202a2d; --chat-ink:#effdfb;
+}
+/* Satin stays visible through colored pools of moving light. Two composite layers, no per-card blur. */
+.silk-ambient .silk-lights {position:absolute;inset:-14%;pointer-events:none;opacity:.73;background:radial-gradient(ellipse at 16% 23%,color-mix(in srgb,var(--aurora-honey) 30%,transparent),transparent 35%),radial-gradient(ellipse at 80% 34%,color-mix(in srgb,var(--aurora-cyan) 36%,transparent),transparent 42%),radial-gradient(ellipse at 51% 99%,color-mix(in srgb,var(--aurora-plum) 32%,transparent),transparent 46%);animation:sellora-aurora 27s ease-in-out infinite alternate;will-change:transform}
+html[data-theme='dark'] .silk-ambient canvas {opacity:.78}
+@keyframes sellora-aurora{0%{transform:translate3d(-4%,-1%,0) rotate(-8deg) scale(1.05)}100%{transform:translate3d(5%,3%,0) rotate(8deg) scale(1.12)}}
+html[data-motion-paused='true'] .silk-lights,html[data-motion-paused='true'] .footer-halo *,html[data-motion-paused='true'] .site-footer::before{animation-play-state:paused!important}
+.fy .fy-copy h1 em,.fy .fy-copy h1 span {color:var(--aurora-teal)}
+.fy .fy-copy h1 em{background:linear-gradient(110deg,var(--aurora-teal),var(--aurora-cyan) 55%,var(--aurora-honey));background-clip:text;-webkit-background-clip:text;color:transparent}
+.fy-header .fy-nav .btn-primary,.btn.btn-primary {background:var(--grad);color:#fff;border-color:#76d3d45c;box-shadow:inset 0 1px #ffffff38,var(--sh-brand)}
+.fy .fy-float,.fy .fy-telegram {border-color:color-mix(in srgb,var(--aurora-teal) 35%,var(--line));box-shadow:0 12px 36px -17px color-mix(in srgb,var(--aurora-teal) 70%,transparent),inset 0 1px var(--craft-rim)}
+.fy .fy-channels,.fy .fy-chat,.fy .plan-card,.shell .card,.adm-shell .adm-card,.adm-shell .adm-sec,.adm-shell .adm-kpi {background-color:var(--craft-panel);border-color:var(--line)}
+.shell .fy-metric:nth-child(1) .stat-ico,.adm-kpi:nth-child(1) .ico {color:var(--aurora-teal);background:color-mix(in srgb,var(--aurora-teal) 14%,transparent)}
+.shell .fy-metric:nth-child(2) .stat-ico,.adm-kpi:nth-child(2) .ico {color:var(--aurora-honey);background:color-mix(in srgb,var(--aurora-honey) 14%,transparent)}
+.shell .fy-metric:nth-child(3) .stat-ico,.adm-kpi:nth-child(3) .ico {color:var(--aurora-cyan);background:color-mix(in srgb,var(--aurora-cyan) 14%,transparent)}
+.shell .fy-metric:nth-child(4) .stat-ico,.adm-kpi:nth-child(4) .ico {color:var(--aurora-coral);background:color-mix(in srgb,var(--aurora-coral) 14%,transparent)}
+.fy .plan-card-popular {background-image:var(--lively-glow);border-color:color-mix(in srgb,var(--aurora-teal) 60%,var(--line))}
+/* Footer: original Sellora orbit artwork, behind the actual links. Full landing footer
+   has space for the halo; compact workspace/auth footer never steals height. */
+.site-footer{isolation:isolate;position:relative;overflow:hidden;background:var(--craft-nav);border-top:1px solid var(--line);}
+.site-footer::before{background:linear-gradient(110deg,transparent 5%,color-mix(in srgb,var(--aurora-cyan) 15%,transparent) 28%,color-mix(in srgb,var(--aurora-plum) 17%,transparent) 52%,color-mix(in srgb,var(--aurora-honey) 16%,transparent) 70%,transparent 100%);background-size:230% 100%}
+.site-footer .fy-wrap{position:relative;z-index:2;min-height:110px}
+.site-footer.compact .fy-wrap{min-height:0}
+.footer-halo{position:absolute;z-index:0;inset:0;pointer-events:none;overflow:hidden;display:grid;place-items:center;opacity:.65;mask-image:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent)}
+.footer-halo svg{width:clamp(280px,48vw,620px);height:auto;overflow:visible;transform:rotate(-12deg)}
+.footer-halo ellipse{fill:none;stroke-width:.7;transform-box:fill-box;transform-origin:center;animation:footer-orbit 12s ease-in-out infinite alternate;stroke:var(--aurora-teal)}
+.footer-halo ellipse:nth-child(2n){stroke:var(--aurora-cyan);animation-direction:alternate-reverse;animation-duration:16s}
+.footer-halo ellipse:nth-child(3n){stroke:var(--aurora-honey);animation-duration:19s}
+.footer-halo .halo-core{position:absolute;width:135px;height:135px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--aurora-teal) 35%,transparent),color-mix(in srgb,var(--aurora-plum) 13%,transparent) 35%,transparent 70%);animation:halo-breathe 8s ease-in-out infinite alternate}
+.site-footer.compact .footer-halo{opacity:.42}.site-footer.compact .footer-halo svg{width:320px}
+@keyframes footer-orbit{from{transform:rotate(-10deg) scale(.93,1);opacity:.2}to{transform:rotate(22deg) scale(1.04,.91);opacity:.8}}
+@keyframes halo-breathe{to{transform:scale(1.4);opacity:.5}}
+/* Admin login: constrain grid to viewport below shared header, no negative margins and a full glass card. */
+.auth-frame .adm-login{width:min(1200px,94%);margin-inline:auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:clamp(16px,3vw,46px);padding-block:clamp(10px,2.4dvh,26px)}
+.auth-frame .adm-login-side{background:var(--lively-glow),var(--craft-panel);color:var(--ink);border:1px solid var(--line);border-radius:26px;box-shadow:var(--craft-glass-shadow);padding:clamp(20px,3vw,42px);gap:clamp(10px,2.5dvh,24px);justify-content:center}
+.auth-frame .adm-login-side .adm-brand{color:var(--ink);border-color:var(--line)!important}.auth-frame .adm-login-side .adm-brand .rl,.auth-frame .adm-login-side p{color:var(--ink-2)}
+.auth-frame .adm-login-side .adm-check{color:var(--ink-2);background:var(--craft-well);border-color:var(--line)}.auth-frame .adm-login-side .adm-check .ico{color:var(--aurora-teal)}
+.auth-frame .adm-login-side .adm-checks{margin-top:auto}
+.auth-frame .adm-login-form{background:none;min-height:0;display:grid;align-items:safe center;padding:8px 2px;overflow:auto;overscroll-behavior:contain}
+.auth-frame .adm-login-card{width:min(100%,460px);max-width:460px;min-height:0;gap:clamp(12px,2dvh,20px);padding:clamp(18px,3vw,32px);border:1px solid var(--line);border-radius:24px;box-shadow:var(--craft-glass-shadow);background:var(--craft-panel)}
+.auth-frame .adm-login-card h1{line-height:1.55;margin:0 0 6px}.auth-frame .adm-login-card .sub{margin:0;line-height:1.9;max-width:44ch}.auth-frame .adm-login-card .authx-brand{display:flex;align-items:center;gap:12px}.auth-frame .adm-login-card .input-wrap .input{padding-right:44px!important;padding-left:14px!important}.auth-frame .adm-login-card .input-wrap .input-reveal{right:10px;left:auto}
+@media(max-width:980px){.auth-frame .adm-login{grid-template-columns:minmax(0,1fr);width:min(94%,600px);gap:0}.auth-frame .adm-login-side{display:none}.auth-frame .adm-login-form{padding:10px 0}.auth-frame .adm-login-card{padding:clamp(14px,5vw,25px)}}
+@media(max-height:580px){.auth-frame .adm-login-card{gap:9px;padding:14px}.auth-frame .adm-login-card .sub,.auth-frame .adm-login-card>.small{font-size:11px}}
+/* Requested width reduction applies only to the 3 annotated cards, not the viewport on mobile. */
+.automation-workspace>section.card,.accounts-workspace>.narrow-workspace{width:82%;margin-inline-start:0;margin-inline-end:auto;min-width:0}
+.accounts-workspace .platform-tile[aria-expanded=true]{border-color:var(--aurora-teal);box-shadow:inset 0 0 0 1px var(--aurora-teal);background:var(--brand-50)}
+.account-inline-config{border:1px solid color-mix(in srgb,var(--aurora-teal) 55%,var(--line));border-radius:16px;padding:16px;display:grid;gap:16px;background:var(--lively-glow),var(--craft-well)}
+.account-inline-config>.row-between{min-width:0}.account-inline-content{display:grid;gap:12px;min-width:0}.account-inline-content .card{width:100%;margin:0}
+@media(max-width:1000px){.automation-workspace>section.card,.accounts-workspace>.narrow-workspace{width:100%}}
+.shell .fy-stock,.shell .fy-stock:hover{transform:none!important}.fy-stock .inventory-ring-arc,.fy-stock .inventory-legend>div{pointer-events:none;cursor:default;transition:none!important}
+/* A shared support UI, desktop split and a single full-width conversation on phones. */
+.support-gateway .gateway-intro{padding:clamp(25px,6vw,65px);text-align:center;display:grid;justify-items:center;gap:18px;border-radius:28px;background:var(--lively-glow),var(--craft-panel)}
+.gateway-intro p{max-width:58ch;line-height:2}.gateway-icon,.chat-empty-icon{display:grid;place-items:center;border:1px solid var(--line);border-radius:24px;color:var(--aurora-teal);background:color-mix(in srgb,var(--aurora-teal) 12%,transparent);width:74px;height:74px;box-shadow:0 0 32px -17px var(--aurora-teal)}
+.support-workspace.ticket-chat{grid-template-columns:minmax(250px,.84fr) minmax(0,1.65fr);align-items:stretch;gap:16px;min-height:0}
+.ticket-chat>.card{background:var(--craft-panel);border:1px solid var(--line);border-radius:22px;box-shadow:var(--craft-glass-shadow);display:flex;flex-direction:column;min-width:0;overflow:hidden;min-height:490px;height:clamp(490px,65dvh,760px)}
+.ticket-chat .feature-list-head{min-height:70px;padding:17px 18px;flex-shrink:0;gap:12px}.ticket-chat .feature-list-head h2{font-size:1.05rem;overflow-wrap:anywhere;line-height:1.5}.ticket-chat .support-filters{display:grid;gap:10px;padding:12px 14px;flex:none}.ticket-filter-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.ticket-filter-row .select{min-width:0;font-size:12px;padding-inline:9px 26px}
+.ticket-list-scroll{overflow:auto;min-height:0;flex:1;overscroll-behavior:contain}.ticket-chat .support-ticket{display:flex;align-items:flex-start;gap:10px;border-inline-start:3px solid transparent;padding:15px 12px;min-width:0;transition:background .18s,border-color .18s}.ticket-chat .support-ticket.selected{border-inline-start-color:var(--aurora-teal);background:color-mix(in srgb,var(--aurora-teal) 11%,var(--craft-panel))}.ticket-row-content{display:grid;flex:1;min-width:0;gap:6px}.ticket-row-content .muted{overflow-wrap:anywhere;line-height:1.65}.ticket-row-icon,.chat-avatar{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;color:var(--aurora-teal);background:color-mix(in srgb,var(--aurora-teal) 12%,transparent)}.ticket-chat .support-pagination{flex:none}
+.ticket-connection{display:flex;gap:6px;align-items:center}.ticket-connection i{display:block;width:7px;height:7px;border-radius:50%;background:var(--aurora-honey)}.ticket-connection i.connected{background:var(--aurora-teal);box-shadow:0 0 9px var(--aurora-teal)}.ticket-chat-head>.row{min-width:0}.ticket-chat-head>.select{width:auto;max-width:45%}.ticket-back{display:none!important}.chat-empty{flex:1;align-content:center;justify-content:center;text-align:center;gap:14px}
+.ticket-chat .support-messages{display:flex;flex-direction:column;gap:13px;flex:1;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;padding:22px 18px;background:radial-gradient(ellipse at 60% 50%,color-mix(in srgb,var(--aurora-teal) 5%,transparent),transparent 75%),var(--craft-well)}
+.chat-message-group{display:grid;gap:12px}.chat-date{align-self:center;justify-self:center;width:fit-content;color:var(--ink-3);font-size:.77rem;border:1px solid var(--line);background:var(--craft-panel);padding:5px 12px;border-radius:100px;margin:0 auto 4px;flex-shrink:0}.chat-line{display:flex;gap:6px;align-items:flex-end}.chat-line.other{justify-content:flex-end}.chat-line.own{justify-content:flex-start}
+.ticket-chat .support-message{width:fit-content;max-width:min(82%,540px);min-width:110px;border-radius:17px 5px 17px 17px;box-shadow:0 3px 12px -10px #0005;background:var(--chat-own);color:var(--chat-ink);padding:12px 14px;overflow-wrap:anywhere}.ticket-chat .other .support-message{background:var(--chat-other);color:var(--ink);border-radius:5px 17px 17px 17px}.chat-sender{font-size:12px;color:var(--aurora-teal);font-weight:750}.ticket-chat .support-message p{margin:5px 0 8px;line-height:1.85}.chat-time{display:flex;align-items:center;justify-content:flex-end;gap:5px;font-size:11px;color:var(--ink-3);margin-top:5px}.chat-time svg{color:var(--aurora-teal)}.chat-file{max-width:100%;white-space:normal;margin-top:3px}.chat-sending{font-size:12px;color:var(--ink-3);display:flex;gap:8px;align-items:center}
+.ticket-chat .support-reply{flex:none;padding:13px 15px;display:grid;gap:10px;background:var(--craft-panel);overflow:auto;max-height:42%;overscroll-behavior:contain}.chat-compose{display:flex;gap:9px;align-items:center}.chat-compose .input{resize:none;flex:1;min-width:0;line-height:1.6;border-radius:15px}.chat-send{width:46px;height:46px;flex:none;padding:0!important;border-radius:15px}.ticket-chat .support-attachment{max-width:100%}.ticket-chat .support-attachment summary{margin:0;min-height:26px}.ticket-closed,.support-legacy-note{padding:14px;display:flex;gap:10px;align-items:center;color:var(--ink-2);background:var(--craft-well);border-radius:12px}.support-legacy-note{border:1px solid var(--line)}
+@media(max-width:850px){.support-workspace.ticket-chat{display:block}.ticket-chat>.card{height:clamp(420px,68dvh,700px);min-height:0}.ticket-chat:not(.has-selection) .support-detail,.ticket-chat.has-selection .support-list{display:none}.ticket-back{display:inline-flex!important}.ticket-chat .feature-list-head{padding:12px;min-height:64px}.ticket-chat .support-messages{padding:14px 10px}.ticket-chat .support-message{max-width:88%}.ticket-chat .support-reply{padding:10px}.ticket-chat .chat-avatar{display:none}}
+@media(max-width:500px){.support-center .feature-head h1{font-size:1.35rem}.support-center .feature-head{gap:12px}.ticket-chat .support-ticket{padding:12px 10px}.ticket-chat>.card{height:clamp(390px,63dvh,680px)}.footer-halo{opacity:.4}.silk-ambient .silk-lights{animation-duration:42s;opacity:.52}}
+@media(prefers-reduced-motion:no-preference){.lively-enter{animation:lively-enter .34s cubic-bezier(.2,.8,.2,1) both}.lively-reveal{animation:lively-enter .5s cubic-bezier(.2,.8,.2,1) both}.account-inline-config{animation:lively-enter .24s ease both}.btn:not(:disabled):active{transform:scale(.98)}.ticket-chat .support-ticket:hover:not(.selected){background:color-mix(in srgb,var(--aurora-cyan) 7%,var(--craft-panel))}@keyframes lively-enter{from{opacity:.55;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}}
+@media(prefers-reduced-motion:reduce){.footer-halo *, .silk-lights,.lively-enter,.lively-reveal{animation:none!important;transform:none!important}}

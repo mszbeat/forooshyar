@@ -8,7 +8,7 @@ import { adminApi, adminToken, AdminError, type AdminIdentity, type Overview } f
 import { Spinner } from '@/components/ui';
 import { SiteFooter, WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
-import { SupportUnread } from '@/components/support-unread';
+import { SupportUnread,SupportLiveProvider } from '@/components/support-unread';
 import { CommandPalette } from '@/components/command-palette';
 import { ThemeToggle } from '@/components/theme';
 import {
@@ -85,7 +85,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!adminToken.get()) { setState('out'); router.replace('/admin/login'); return; }
     adminApi.me()
-      .then(identity => { setAdmin(identity); setState('ready'); })
+      .then(identity => { if(identity.mustChangePassword){setState('out');router.replace('/admin/login');return}setAdmin(identity); setState('ready'); })
       .catch((problem: unknown) => {
         if (problem instanceof AdminError && problem.status === 401) { setState('out'); router.replace('/admin/login'); }
         else setState('ready');
@@ -109,7 +109,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const db = overview?.services.database;
 
   return (
-    <div className={`adm-shell${navOpen ? ' nav-open' : ''}${collapsed ? ' collapsed' : ''}`}>
+    <SupportLiveProvider role="admin"><div className={`adm-shell${navOpen ? ' nav-open' : ''}${collapsed ? ' collapsed' : ''}`}>
       {/* در موبایل، لایه‌ی تاریک پشت منو؛ با لمس بیرون بسته می‌شود. */}
       <button
         type="button" className="adm-scrim" aria-label="بستن منو"
@@ -233,6 +233,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <div className="adm-body">{children}</div>
         <SiteFooter compact/>
       </main>
-    </div>
+    </div></SupportLiveProvider>
   );
 }

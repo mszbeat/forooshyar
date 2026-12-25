@@ -40,6 +40,7 @@ export function AmbientBackground() {
     }
     function refresh(){
       cancelAnimationFrame(frame);
+      document.documentElement.dataset.motionPaused=String(document.hidden||reduce.matches);
       light=document.documentElement.dataset.theme==='light';
       canvas!.width=small.matches||weak?144:240;canvas!.height=small.matches||weak?100:156;
       draw(phase);last=performance.now();
@@ -51,5 +52,5 @@ export function AmbientBackground() {
     refresh();
     return()=>{cancelAnimationFrame(frame);observer.disconnect();reduce.removeEventListener('change',refresh);small.removeEventListener('change',refresh);document.removeEventListener('visibilitychange',refresh);};
   },[]);
-  return <div className="ambient craft-ambient silk-ambient" aria-hidden="true"><div className="silk-fallback"/><canvas ref={ref}/></div>;
+  return <div className="ambient craft-ambient silk-ambient" aria-hidden="true"><div className="silk-fallback"/><canvas ref={ref}/><div className="silk-lights"/></div>;
 }

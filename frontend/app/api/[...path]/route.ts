@@ -76,7 +76,9 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path?: s
 
   // Render free سرویس‌ها بعد از ۱۵ دقیقه بی‌کاری خواب می‌روند و بیدار شدنشان تا
   // حدود یک دقیقه طول می‌کشد. بدون تایم‌اوت، کاربر پنل تا ابد منتظر می‌ماند.
-  if (!streaming) {
+  if (streaming) {
+    init.signal = request.signal;
+  } else {
     const timeoutMs = Number(process.env.API_PROXY_TIMEOUT_MS ?? 45000);
     init.signal = AbortSignal.timeout(timeoutMs);
   }

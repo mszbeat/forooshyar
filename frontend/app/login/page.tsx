@@ -33,7 +33,7 @@ const registerSchema = z.object({
 function safeNext(): string {
   if (typeof window === 'undefined') return '/app';
   const next = new URLSearchParams(window.location.search).get('next');
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/app';
+  return next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/app';
 }
 
 function asciiDigits(text: string) {

@@ -136,6 +136,7 @@ export function WorkspaceSiteMenu() {
 export function SiteFooter({ compact = false }: { compact?: boolean }) {
   return (
     <footer className={'site-footer' + (compact ? ' compact' : '')}>
+      <div className="footer-halo" aria-hidden="true"><div className="halo-core"/><svg viewBox="0 0 480 150" focusable="false">{Array.from({length:8},(_,i)=><ellipse key={i} cx="240" cy="75" rx={50+i*25} ry={23+i*7} style={{animationDelay:`${-i*1.35}s`}}/>)}</svg></div>
       <div className="fy-wrap">
         <Wordmark />
         <nav aria-label="پیوندهای پایین صفحه">
@@ -160,6 +161,12 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
 
 export function SiteFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
+  useEffect(()=>{
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const nodes=document.querySelectorAll<HTMLElement>('.fy .fy-wrap:not(.fy-nav), .fy .plan-card, .shell .fy-metric, .adm-shell .adm-kpi');
+    const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('lively-reveal');observer.unobserve(e.target)}}),{threshold:.12});nodes.forEach(node=>observer.observe(node));
+    return()=>observer.disconnect();
+  },[path]);
   const authPage = path === '/login' || path === '/admin/login';
   const panel =
     path === '/app' ||

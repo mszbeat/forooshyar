@@ -43,13 +43,11 @@ test('coupon locks row before counting uses and rejects exhausted code',async()=
  await assert.rejects(lockDiscount(tx,'shop','save10','chat'),/سقف/);
  assert.equal(calls[0],'lock');
 });
-test('ticket access scopes sellers and guests, never grants guest wildcard',()=>{
+test('ticket access requires a logged-in owner or admin; guest access is disabled',()=>{
  assert.deepEqual(ticketWhere({role:'seller',ownerId:'owner1'}),{ownerId:'owner1'});
  assert.deepEqual(ticketWhere({role:'admin'}),{});
- assert.throws(()=>ticketWhere({role:'guest',token:''}));
- const a=ticketWhere({role:'guest',token:'A'.repeat(43)});
- const b=ticketWhere({role:'guest',token:'B'.repeat(43)});
- assert.equal(a.ownerId,null);assert.notEqual(a.guestTokenHash,b.guestTokenHash);
+ assert.throws(()=>ticketWhere({role:'guest',token:'A'.repeat(43)} as any));
+ assert.throws(()=>ticketWhere({role:'seller',ownerId:''}));
 });
 test('ticket detail and replies enforce ownership and deny closed or inaccessible ticket',async()=>{
  const tx={supportTicket:{findFirst:async(args:any)=>{assert.equal(args.where.ownerId,'owner1');return null},updateMany:async(args:any)=>{assert.equal(args.where.ownerId,'owner1');return {count:0}}}};

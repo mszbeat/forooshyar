@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, type ChannelConnection } from '@/lib/api';
 import { PageHeader, SkeletonBlock } from '@/components/ui';
 import { TelegramConnect } from '@/components/telegram-connect';
@@ -46,6 +46,8 @@ export default function AccountsPage() {
   const [extraCards, setExtraCards] = useState<ConnectedCard[]>([]);
   const [openPlatform, setOpenPlatform] = useState<Platform | null>(null);
   const [expandedAccount, setExpandedAccount] = useState<string | null>(null);
+  const connectedRef=useRef<HTMLElement>(null);
+  useEffect(()=>{if(openPlatform)connectedRef.current?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},[openPlatform]);
 
   const load = () => {
     api.channels().then(setChannels).catch(() => setChannels([]));
@@ -97,14 +99,14 @@ export default function AccountsPage() {
   const platformName = (id: Platform) => PLATFORMS.find(p => p.id === id)?.name ?? id;
 
   return (
-    <div className="stack">
+    <div className="stack accounts-workspace">
       <PageHeader
         eyebrow="اتصال"
         title="کانال‌های فروش"
         description="برای دریافت پیام و سفارش، حساب فروشگاه را به یکی از این کانال‌ها وصل کنید."
       />
 
-      <section className="card">
+      <section className="card narrow-workspace">
         <div className="card-body">
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
             {PLATFORMS.map(platform => (
@@ -112,7 +114,8 @@ export default function AccountsPage() {
                 key={platform.id}
                 type="button"
                 className="platform-tile"
-                onClick={() => setOpenPlatform(platform.id)}
+                onClick={() => {setExpandedAccount(null);setOpenPlatform(old=>old===platform.id?null:platform.id)}}
+                aria-expanded={openPlatform===platform.id} aria-controls="connected-accounts"
                 style={{ textAlign: 'center', cursor: 'pointer', font: 'inherit' }}
                 aria-label={`اتصال ${platform.name}`}
               >
@@ -125,15 +128,19 @@ export default function AccountsPage() {
         </div>
       </section>
 
-      {channels === null && <SkeletonBlock height={120} />}
-
-      {channels !== null && connected.length > 0 && (
-        <section className="card">
+      <section ref={connectedRef} id="connected-accounts" className="card narrow-workspace">
           <div className="card-head">
             <div className="card-title">حساب‌های متصل</div>
             <div className="card-desc">روی هر کارت بزنید تا تنظیماتش را ببینید و ویرایش کنید.</div>
           </div>
           <div className="card-body" style={{ display: 'grid', gap: 10 }}>
+            {channels===null&&<SkeletonBlock height={100}/>}
+            {channels!==null&&connected.length===0&&!openPlatform&&<p className="muted small">هنوز هیچ حسابی وصل نشده است. برای اتصال، یک کانال را انتخاب کنید.</p>}
+            {openPlatform&&<div className="account-inline-config" key={openPlatform}><div className="row-between"><div className="row"><PlatformIcon platform={openPlatform} size={32}/><strong>پیکربندی {platformName(openPlatform)}</strong></div><button type="button" className="btn btn-ghost btn-icon" onClick={()=>setOpenPlatform(null)} aria-label="بستن تنظیمات"><IconX size={16}/></button></div><div className="account-inline-content">
+            {openPlatform==='INSTAGRAM'&&<InstagramConnect onChanged={load}/>}
+            {openPlatform==='TELEGRAM'&&<TelegramConnect onChanged={load}/>}
+            {(openPlatform==='BALE'||openPlatform==='RUBIKA')&&<ChannelConnect platform={openPlatform} onChanged={load}/>}
+            </div></div>}
             {connected.map((channel, index) => {
               const chip = statusChip(channel.status);
               const expanded = expandedAccount === channel.id;
@@ -143,7 +150,7 @@ export default function AccountsPage() {
                     type="button"
                     className={`account-card account-card-clickable${expanded ? ' expanded' : ''}`}
                     style={{ animationDelay: `${index * 0.08}s`, textAlign: 'start', font: 'inherit', cursor: 'pointer', width: '100%' }}
-                    onClick={() => setExpandedAccount(expanded ? null : channel.id)}
+                    onClick={() => {setOpenPlatform(null);setExpandedAccount(expanded ? null : channel.id)}}
                     aria-expanded={expanded}
                     aria-controls={`account-details-${channel.id}`}
                     aria-label={`${expanded ? 'بستن' : 'نمایش'} جزئیات ${channel.displayName || platformName(channel.platform)}`}
@@ -172,36 +179,6 @@ export default function AccountsPage() {
             })}
           </div>
         </section>
-      )}
-
-      {channels !== null && connected.length === 0 && (
-        <section className="card">
-          <div className="card-body" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-            <span className="stat-ico"><IconCheckCircle size={15} /></span>
-            <p className="small muted" style={{ margin: 0 }}>هنوز هیچ حسابی وصل نشده است. روی یک پلتفرم بزنید تا شروع کنید.</p>
-          </div>
-        </section>
-      )}
-
-      {openPlatform && (
-        <div className="modal-backdrop" onClick={() => setOpenPlatform(null)} role="dialog" aria-modal="true" aria-label={`اتصال ${platformName(openPlatform)}`}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
-            <div className="modal-head">
-              <div className="row" style={{ gap: 10, alignItems: 'center' }}>
-                <PlatformIcon platform={openPlatform} size={32} />
-                <div className="card-title">اتصال {platformName(openPlatform)}</div>
-              </div>
-              <button type="button" className="btn btn-ghost btn-icon" onClick={() => setOpenPlatform(null)} aria-label="بستن"><IconX size={16} /></button>
-            </div>
-            <div className="modal-body">
-              {openPlatform === 'INSTAGRAM' && <InstagramConnect onChanged={load} />}
-              {openPlatform === 'TELEGRAM' && <TelegramConnect onChanged={load} />}
-              {openPlatform === 'BALE' && <ChannelConnect platform="BALE" onChanged={load} />}
-              {openPlatform === 'RUBIKA' && <ChannelConnect platform="RUBIKA" onChanged={load} />}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
