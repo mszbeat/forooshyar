@@ -65,14 +65,21 @@ export function hashCard(cardNumber: string): string {
 }
 
 export function maskCard(cardNumber: string): string {
-  const digits = cardNumber.replace(/\D/g, '');
+  const digits = normalizeCardNumber(cardNumber).replace(/\D/g, '');
   return `**** **** **** ${digits.slice(-4)}`;
 }
 
-/** اعتبارسنجی شماره کارت ایرانی: ۱۶ رقم + Luhn. */
+/** Accept pasted Persian/Arabic digits and common grouping separators, not arbitrary junk. */
+export function normalizeCardNumber(raw: string): string {
+  return raw.replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 1776))
+    .replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 1632))
+    .replace(/[\s\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069\-‐‑–]/g, '');
+}
+
+/** اعتبارسنجی شماره کارت: ۱۶ رقم + Luhn. */
 export function isValidCardNumber(raw: string): boolean {
-  const digits = raw.replace(/[\s-]/g, '');
-  if (!/^\d{16}$/.test(digits)) return false;
+  const digits = normalizeCardNumber(raw);
+  if (!/^\d{16}$/.test(digits) || /^(\d)\1{15}$/.test(digits)) return false;
   let sum = 0;
   let double = false;
   for (let i = digits.length - 1; i >= 0; i--) {

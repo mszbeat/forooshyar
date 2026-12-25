@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { textChatModel, normalizeModelBase, openRouterBase, type ModelMetadata } from '../ai/text-model';
 import { Logger } from '@nestjs/common';
 import { AI_PROVIDERS, type AiModel, type AiProvider } from './settings.catalog';
 
@@ -16,7 +18,7 @@ import { AI_PROVIDERS, type AiModel, type AiProvider } from './settings.catalog'
  *    کند (هم سهمیه، هم سرعت).
  */
 
-type ModelsPayload = { data?: { id?: string; name?: string; context_length?: number; pricing?: Record<string, string> }[] };
+type ModelsPayload = { data?: ModelMetadata[] };
 
 const logger = new Logger('AiModels');
 const TTL_MS = 10 * 60 * 1000;
@@ -29,13 +31,8 @@ function pretty(id: string): string {
   return cleaned.replace(/\b([a-z])/g, match => match.toUpperCase()).replace(/\s+/g, ' ').trim();
 }
 
-/** فقط مدل‌های گفتگویی؛ مدل‌های امبدینگ/تصویر/صدا در این پنل کاربردی ندارند. */
-function isChatModel(id: string): boolean {
-  return !/(embed|whisper|tts|dall-e|moderation|rerank|image|vision-ocr|audio)/i.test(id);
-}
-
 function toModel(id: string, entry?: { name?: string; pricing?: Record<string, string> }): AiModel {
-  const free = id.endsWith(':free') || (entry?.pricing?.prompt === '0' && entry?.pricing?.completion === '0');
+  const free = id.endsWith(':free') || (entry?.pricing?.prompt != null && entry?.pricing?.completion != null && Number(entry.pricing.prompt) === 0 && Number(entry.pricing.completion) === 0 && Number(entry.pricing.request ?? 0) === 0);
   return {
     value: id,
     label: entry?.name?.trim() || pretty(id),
@@ -61,34 +58,34 @@ export async function listModels(
   overrides: { baseUrl?: string; apiKey?: string; refresh?: boolean } = {},
 ): Promise<ModelListResult> {
   const provider: AiProvider = AI_PROVIDERS.find(item => item.id === providerId) ?? AI_PROVIDERS[0];
-  const baseUrl = (overrides.baseUrl || provider.baseUrl).replace(/\/+$/, '');
-  const apiKey = (overrides.apiKey || process.env.AI_API_KEY || '').trim();
+  const baseUrl = normalizeModelBase(overrides.baseUrl || provider.baseUrl);
+  const savedBase = normalizeModelBase(process.env.AI_BASE_URL || 'https://api.openai.com/v1');
+  const apiKey = (overrides.apiKey || (baseUrl === savedBase ? process.env.AI_API_KEY : '') || '').trim();
   const fallback = (): ModelListResult => ({
-    provider: provider.id, live: false, fetchedAt: new Date().toISOString(), models: provider.models,
+    provider: provider.id, live: false, fetchedAt: new Date().toISOString(), models: provider.models.filter(item => textChatModel({ id: item.value })),
   });
 
   if (!baseUrl) return { ...fallback(), error: 'آدرس درگاه خالی است.' };
 
-  const key = `${baseUrl}|${apiKey.slice(0, 6)}`;
+  const key = `${baseUrl}|${createHash('sha256').update(apiKey).digest('hex')}`;
   const hit = cache.get(key);
   if (!overrides.refresh && hit && Date.now() - hit.at < TTL_MS) {
     return { provider: provider.id, live: true, fetchedAt: new Date(hit.at).toISOString(), models: hit.models };
   }
 
   try {
-    const response = await fetch(`${baseUrl}/models`, {
+    const response = await fetch(`${baseUrl}/models${openRouterBase(baseUrl) ? '?input_modalities=text&output_modalities=text&endpoints=%2Fapi%2Fv1%2Fchat%2Fcompletions' : ''}`, {
       headers: { ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) },
       signal: AbortSignal.timeout(Number(process.env.AI_MODELS_TIMEOUT_MS ?? 6000)),
     });
     if (!response.ok) {
-      const body = await response.text().catch(() => '');
-      logger.warn(`فهرست مدل‌ها نیامد (${response.status}): ${body.slice(0, 140)}`);
+      logger.warn(`فهرست مدل‌ها نیامد (${response.status})`);
       return { ...fallback(), error: `ارائه‌دهنده ${response.status} برگرداند؛ فهرست پیشنهادی نمایش داده می‌شود.` };
     }
     const payload = (await response.json()) as ModelsPayload;
     const seen = new Set<string>();
     const models = (payload.data ?? [])
-      .filter(entry => typeof entry.id === 'string' && entry.id.length > 0 && isChatModel(entry.id))
+      .filter(entry => typeof entry.id === 'string' && textChatModel(entry))
       .filter(entry => (seen.has(entry.id!) ? false : (seen.add(entry.id!), true)))
       .map(entry => toModel(entry.id!, entry))
       .sort((a, b) => Number(Boolean(b.free)) - Number(Boolean(a.free)) || a.label.localeCompare(b.label));
@@ -97,8 +94,7 @@ export async function listModels(
     cache.set(key, { at: Date.now(), models });
     return { provider: provider.id, live: true, fetchedAt: new Date().toISOString(), models };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'خطای نامشخص';
-    logger.warn(`دریافت فهرست مدل‌ها ناموفق: ${message}`);
+    logger.warn('دریافت فهرست مدل‌ها ناموفق بود.');
     return { ...fallback(), error: 'ارتباط با ارائه‌دهنده برقرار نشد؛ فهرست پیشنهادی نمایش داده می‌شود.' };
   }
 }

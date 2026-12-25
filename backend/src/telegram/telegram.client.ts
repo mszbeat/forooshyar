@@ -65,6 +65,13 @@ export class TelegramClient {
     return this.call<{ message_id: number }>('sendMessage', payload);
   }
 
+  async editMessageText(payload: SendMessagePayload & { message_id: number }): Promise<TelegramApiResult<unknown>> {
+    return this.call('editMessageText',payload);
+  }
+  async deleteMessage(chatId:string,messageId:number):Promise<TelegramApiResult<true>>{
+    return this.call('deleteMessage',{chat_id:chatId,message_id:messageId});
+  }
+
   async setWebhook(url: string, secretToken: string): Promise<TelegramApiResult<true>> {
     return this.call<true>('setWebhook', {
       url,

@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../logging/audit.service';
-import { decryptCard, encryptCard, hashCard, isValidCardNumber, maskCard } from './card-crypto';
+import { decryptCard, encryptCard, hashCard, isValidCardNumber, maskCard, normalizeCardNumber } from './card-crypto';
 
 export interface PaymentMethodView {
   id: string;
@@ -67,10 +67,9 @@ export class ShopPaymentMethodsService {
     sheba?: string;
     instruction?: string;
   }): Promise<PaymentMethodView> {
-    const digits = input.cardNumber.replace(/[\s-]/g, '');
-    if (!isValidCardNumber(digits)) {
-      throw new BadRequestException('شماره کارت معتبر نیست (۱۶ رقم و رقم کنترل).');
-    }
+    const digits = normalizeCardNumber(input.cardNumber);
+    if (!/^\d{16}$/.test(digits)) throw new BadRequestException('شماره کارت باید دقیقاً ۱۶ رقم باشد.');
+    if (!isValidCardNumber(digits)) throw new BadRequestException('رقم کنترل شماره کارت درست نیست. شماره را از روی کارت یا برنامه بانک دوباره بررسی کنید.');
     const holderName = input.holderName.trim();
     if (!holderName) throw new BadRequestException('نام دارنده‌ی کارت لازم است.');
     const sheba = (input.sheba ?? '').trim();
@@ -116,8 +115,9 @@ export class ShopPaymentMethodsService {
       data.holderName = holderName;
     }
     if (input.cardNumber !== undefined) {
-      const digits = input.cardNumber.replace(/[\s-]/g, '');
-      if (!isValidCardNumber(digits)) throw new BadRequestException('شماره کارت معتبر نیست.');
+      const digits = normalizeCardNumber(input.cardNumber);
+      if (!/^\d{16}$/.test(digits)) throw new BadRequestException('شماره کارت باید دقیقاً ۱۶ رقم باشد.');
+      if (!isValidCardNumber(digits)) throw new BadRequestException('رقم کنترل شماره کارت درست نیست. شماره را دوباره بررسی کنید.');
       data.cardNumberEnc = encryptCard(digits);
       data.cardHash = hashCard(digits);
       data.cardLast4 = digits.slice(-4);

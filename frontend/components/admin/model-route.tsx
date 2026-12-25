@@ -123,10 +123,10 @@ export function ModelRoute({ providers, draft, set }: ModelRouteProps) {
   // مودال خطا بعد از ۵ ثانیه خودش می‌رود (و با Escape/کلیک هم بسته می‌شود).
   useEffect(() => {
     if (!failure) return;
-    const timer = setTimeout(() => setFailure(null), 5000);
+    // Keep diagnostic details visible until the admin dismisses them.
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setFailure(null); };
     document.addEventListener('keydown', onKey);
-    return () => { clearTimeout(timer); document.removeEventListener('keydown', onKey); };
+    return () => { document.removeEventListener('keydown', onKey); };
   }, [failure]);
 
   // زنده اگر مال همین میزبان باشد؛ وگرنه کاتالوگ.

@@ -26,7 +26,7 @@ export type BotReply = {
   pageInfo?: { page: number; pages: number; total: number };
 };
 
-export type BrainShop = FreshShop & { name: string; returns?: string };
+export type BrainShop = FreshShop & { name: string; returns?: string; tone?: string };
 
 const toman = (value: number) => `${value.toLocaleString('fa-IR')} تومان`;
 
@@ -142,7 +142,7 @@ export function describeProduct(product: CatalogProduct, query: string): BotRepl
   const choices = orderButtons(product);
   if (wantsPrice || wantsStock) {
     lines.push('', choices.length
-      ? '👇 برای ثبت سفارش یکی از گزینه‌های موجود را انتخاب کنید.'
+      ? 'اگر دوست داشتید سفارش بدید، گزینهٔ موردنظرتون رو انتخاب کنید.'
       : '😔 فعلاً هیچ‌کدام از گزینه‌های این محصول موجود نیست. برای اینکه هنگام شارژ خبرتان کنیم، «خبرم کن» بنویسید.');
   }
 
@@ -246,8 +246,8 @@ export function clarifyProducts(products: CatalogProduct[], query: string, page 
       slice.map((product, index) => productLine(product, offset + index)).join('\n\n'),
       '',
       products.length > 1
-        ? '👇 یکی را از دکمه‌های زیر انتخاب کنید، یا نام دقیق/کد محصول را بفرستید.'
-        : '👇 برای دیدن سایز/رنگ و ثبت سفارش، دکمه‌ی زیر را بزنید.',
+        ? 'کدوم مدل مدنظرتونه؟ از گزینه‌های زیر انتخاب کنید یا نام دقیق محصول رو بفرستید.'
+        : 'برای دیدن رنگ، سایز و ثبت سفارش روی محصول بزنید.',
     ].join('\n'),
     buttons,
     listQuery: query.trim(),
@@ -283,8 +283,8 @@ export function askClarify(shop: BrainShop, products: CatalogProduct[], round: n
     products: products.length > 0,
   });
   const opener = round === 0
-    ? '🤔 مطمئن نشدم دقیقاً چه چیزی می‌خواهید.'
-    : '🙂 هنوز مطمئن نشدم منظورتون چیه.';
+    ? 'می‌شه کمی دقیق‌تر بفرمایید دنبال چی هستید؟'
+    : 'ببخشید، هنوز متوجه منظورتون نشدم.';
   return {
     kind: 'clarify',
     reason: `unclear_${round + 1}`,

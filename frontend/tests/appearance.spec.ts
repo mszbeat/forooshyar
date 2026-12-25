@@ -131,3 +131,12 @@ test('silk field deforms over time while keeping a subdued dark palette',()=>{
   expect(Math.abs(size.width/size.height-w/h)).toBeLessThan(.02);
  }
 });
+
+test('signed-in landing primary CTA has black readable text',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('forooshyar.token','test-only'));
+ await page.route('**/api/appearance',r=>r.fulfill({json:{palette:null}}));
+ await page.goto('/');
+ const cta=page.locator('.fy-header .fy-actions .btn.btn-primary');
+ await expect(cta).toBeVisible();
+ await expect(cta).toHaveCSS('color','rgb(0, 0, 0)');
+});

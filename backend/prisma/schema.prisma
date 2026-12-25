@@ -317,6 +317,8 @@ model TelegramConversation {
   profileEnrichedAt DateTime?
   messageCount Int      @default(0)
   draft        Json?
+  /// Current inline menu revision and provider message ID.
+  interactiveState Json?
   /// وضعیت سؤال روشن‌کننده: { round, messages[] } — بعد از چند بار، ارجاع به انسان.
   clarify      Json?
   /// take-over: فروشنده گفتگو را «در دست گرفته» و بات دیگر خودکار جواب نمی‌دهد.

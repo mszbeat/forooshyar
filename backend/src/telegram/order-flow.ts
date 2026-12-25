@@ -117,6 +117,13 @@ export function normalizePostalCode(input: string): string | null {
   return digits;
 }
 
+export function normalizeRecipientName(input: string): string | null {
+  const name = input.normalize('NFC').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').trim().replace(/\s+/g, ' ');
+  if (name.length > 80 || !/^[\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC\u06C0\u06C1\u200C\u0654]+(?: [\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC\u06C0\u06C1\u200C\u0654]+)+$/u.test(name)) return null;
+  if (name.split(' ').some(part => part.replace(/[‌ٔ]/g, '').length < 2)) return null;
+  return name;
+}
+
 export function startDraft(input: {
   productId: string;
   variantId: string;
@@ -155,7 +162,7 @@ function quantityButtons(draft: OrderDraft): BotButton[][] {
   for (let index = 0; index < quick.length; index += 3) {
     rows.push(quick.slice(index, index + 3).map(value => ({ text: `${fa(value)} عدد`, data: `flow:q:${value}` })));
   }
-  rows.push([cancelButton]);
+  rows.push([{ text: '◀ بازگشت به محصول', data: `p:${draft.productId}` }, cancelButton]);
   return rows;
 }
 
@@ -166,7 +173,7 @@ function provinceButtons(page: number): { rows: BotButton[][]; pages: number } {
   const slice = PROVINCES.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
   const rows: BotButton[][] = slice.map(province => [{ text: province.name, data: `flow:prov:${province.name}` }]);
   rows.push(pagerRow(current, pages, 'flow:provpage'));
-  rows.push([cancelButton]);
+  rows.push([backButton, cancelButton]);
   return { rows, pages };
 }
 
@@ -257,10 +264,8 @@ export function promptFor(draft: OrderDraft, telegramName = ''): BotReply {
     case 'name':
       return {
         kind: 'order',
-        text: `${head}<b>نام و نام خانوادگی گیرنده</b>\nهمان‌طور که روی مرسوله می‌نویسند.`,
-        buttons: [telegramName
-          ? [{ text: `همان «${telegramName.slice(0, 24)}» تلگرام`, data: 'flow:name:self' }]
-          : [], navRow()].filter(row => row.length > 0),
+        text: `${head}<b>نام و نام خانوادگی گیرنده</b>\nلطفاً نام کامل گیرنده را به فارسی بنویسید؛ همین نام روی بستهٔ پستی چاپ می‌شود.\nمثلاً: علی رضایی`,
+        buttons: [navRow()],
         parseMode: 'HTML',
       };
     case 'phone':
@@ -555,13 +560,10 @@ export function applyInput(
   }
 
   if (draft.step === 'name') {
-    if (data === 'flow:name:self') {
-      const name = (input.telegramName ?? '').trim();
-      if (!name) return retry('نام تلگرام شما در دسترس نیست؛ نام گیرنده را بنویسید.');
-      return next({ name: name.slice(0, 80) }, 'phone');
-    }
-    if (text.length < 3) return retry('نام را کامل بنویسید.');
-    return next({ name: text.slice(0, 80) }, 'phone');
+    // A profile display name/username is not a postal recipient name.
+    const name = normalizeRecipientName(text);
+    if (!name) return retry('لطفاً نام و نام خانوادگی واقعی گیرنده را کامل و با حروف فارسی بنویسید (مثلاً علی رضایی).');
+    return next({ name }, 'phone');
   }
 
   if (draft.step === 'phone') {
@@ -602,6 +604,7 @@ export function applyInput(
   }
 
   if (draft.step === 'confirm') {
+    if (!normalizeRecipientName(draft.name ?? '')) return next({ name: undefined }, 'name');
     // حالت متنی (وب اینستاگرام): ۱ = تأیید، ۲ = بازگشت، ۰ = لغو.
     if (!data) {
       const latin = toLatinDigits(text);

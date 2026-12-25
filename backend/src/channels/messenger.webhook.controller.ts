@@ -77,7 +77,7 @@ export class MessengerWebhookController {
           platform, chatId: click.chatId, text: '', senderName: '', senderUsername: '',
           updateId: click.updateId, hasPhoto: false,
         };
-        await this.route(synthetic, click.data);
+        await this.route(synthetic, click.data, click.messageId, click.callbackId);
       } else if (message) await this.route(message);
     } catch (error) {
       this.logger.error(
@@ -87,7 +87,7 @@ export class MessengerWebhookController {
     return { ok: true };
   }
 
-  private async route(message: IncomingMessage, buttonData?: string) {
+  private async route(message: IncomingMessage, buttonData?: string, messageId?: string, callbackId?: string) {
     // حذف تکراری: ارائه‌دهنده ممکن است همان update را دوباره بفرستد.
     if (message.updateId) {
       const key = `${message.platform}:${message.updateId}`;
@@ -110,31 +110,49 @@ export class MessengerWebhookController {
     // chatId با پیشوند پلتفرم ذخیره می‌شود تا با تلگرام/اینستاگرام قاطی نشود.
     const chatId = `${message.platform === 'BALE' ? 'bale' : 'rubika'}:${message.chatId}`;
 
-    // مسیریابی به فروشگاه با کد لینک؛ بدون کد، فروشگاه معلوم نیست.
-    const code = message.startCode || extractShopCode(message.text);
+    if (callbackId && adapter instanceof BaleAdapter) await adapter.acknowledge(callbackId);
+    // Shared service: NEVER guess a tenant when multiple shops are connected.
+    // A single eligible shop may be bound directly; otherwise require the
+    // explicit referral or the customer's most recent eligible conversation.
+    const connectedShop = { is: { active: true, channelConnections: { some: { platform: message.platform, status: 'CONNECTED' as const } } } };
+    const explicit = message.startCode || extractShopCode(message.text);
+    const bare = !buttonData && /^[a-z2-9]{8}$/i.test(message.text.trim()) ? message.text.trim() : '';
+    let code = explicit || '';
     let shopId = '';
-    if (code) {
-      const channel = await this.db.channel.findUnique({ where: { code }, select: { shopId: true } });
-      shopId = channel?.shopId ?? '';
+    if (explicit || bare) {
+      const channel = await this.db.channel.findFirst({
+        where: { code: explicit || bare, shop:connectedShop },
+        select: { shopId:true,code:true },
+      });
+      if (channel) { shopId=channel.shopId; code=channel.code; }
+      else if (explicit) {
+        await adapter.send({chatId:message.chatId,text:'این لینک فروشگاه معتبر نیست یا کانال غیرفعال شده است. لطفاً لینک تازه را از همان فروشگاه بگیرید.'});
+        return;
+      }
     }
     if (!shopId) {
       const existing = await this.db.telegramConversation.findFirst({
-        where: { chatId },
-        select: { shopId: true },
+        where: { chatId, shop:connectedShop },
+        orderBy: {lastSeenAt:'desc'}, select:{shopId:true},
       });
-      shopId = existing?.shopId ?? '';
+      if(existing){
+        const channel=await this.db.channel.findFirst({where:{shopId:existing.shopId,shop:connectedShop},select:{shopId:true,code:true}});
+        if(channel){shopId=channel.shopId;code=channel.code;}
+      }
     }
-
+    if (!shopId && !buttonData) {
+      const candidates=await this.db.channel.findMany({where:{shop:connectedShop},select:{shopId:true,code:true},take:2});
+      if(candidates.length===1){shopId=candidates[0].shopId;code=candidates[0].code;}
+    }
     if (!shopId) {
-      // هنوز به هیچ فروشگاهی وصل نیست: راهنما می‌فرستیم، چیزی ذخیره نمی‌کنیم.
       await adapter.send({
         chatId: message.chatId,
-        text: 'سلام! برای گفتگو با فروشگاه، از لینک همان فروشگاه وارد شوید؛ بعد از آن همین‌جا پاسخ می‌دهیم.',
+        text: 'سلام، خوش آمدید! برای اینکه به فروشگاه درست وصل شوید، لطفاً لینک اختصاصی را باز کنید. اگر لینک کد را منتقل نکرد، کد اختصاصی فروشگاه را از فروشنده بگیرید و همین‌جا بفرستید.',
       });
       return;
     }
 
-    const conversation = await this.db.telegramConversation.upsert({
+    await this.db.telegramConversation.upsert({
       where: { shopId_chatId: { shopId, chatId } },
       create: {
         shopId,
@@ -170,13 +188,13 @@ export class MessengerWebhookController {
         select: { id: true },
       });
       this.realtime.emitShop(shopId, 'chat', { chatId, messageId: clicked.id, author: 'customer' });
-      await this.telegram.handleMessengerCallback(chatId, buttonData);
+      await this.telegram.handleMessengerCallback(chatId, buttonData, messageId);
       return;
     }
 
     // کل کاتالوگ، پاسخ‌گویی و فلو سفارش از موتور مشترک تلگرام می‌آید؛ sendها
     // با chatId پلتفرمی به آداپتور بله/روبیکا هدایت می‌شوند.
-    if (code && (/^\/?start\b/i.test(message.text) || message.startCode)) {
+    if (code && (/^\/?start\b/i.test(message.text) || message.started || message.startCode || (bare && bare === code))) {
       await this.telegram.handleMessengerStart(chatId, code, message.senderName, message.senderUsername);
     } else {
       await this.telegram.handleMessengerText(chatId, message.text);

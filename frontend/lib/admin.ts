@@ -196,12 +196,7 @@ export const adminApi = {
     call<AiProbe>('/admin/diagnostics/ai', { method: 'POST', body: draft ?? {} }),
   /** فهرست مدل‌ها؛ با `refresh` کش سرور هم دور زده می‌شود. */
   aiModels: (input: { provider?: string; baseUrl?: string; apiKey?: string; refresh?: boolean }) => {
-    const params = new URLSearchParams();
-    if (input.provider) params.set('provider', input.provider);
-    if (input.baseUrl) params.set('baseUrl', input.baseUrl);
-    if (input.apiKey) params.set('apiKey', input.apiKey);
-    if (input.refresh) params.set('refresh', '1');
-    return call<AiModelList>(`/admin/ai/models?${params.toString()}`);
+    return call<AiModelList>('/admin/ai/models', { method: 'POST', body: { ...input, refresh: input.refresh ? '1' : '0' } });
   },
   probeTelegram: () => call<TelegramProbe>('/admin/diagnostics/telegram', { method: 'POST', body: {} }),
   probeDatabase: (url?: string) => call<DatabaseProbe>('/admin/diagnostics/database', { method: 'POST', body: url ? { url } : {} }),
