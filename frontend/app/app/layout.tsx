@@ -12,7 +12,6 @@ import { SupportUnread,SupportLiveProvider } from '@/components/support-unread';
 import { NotificationBell } from '@/components/notifications';
 
 import { Headset, PanelRightClose, PanelRightOpen } from 'lucide-react';
-import { ThemeToggle } from '@/components/theme';
 import {
   IconBolt,
   IconBox,
@@ -229,7 +228,6 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
               آزمایش دستیار
             </Link>
             <NotificationBell />
-            <ThemeToggle />
             <span className="topbar-divider hide-sm" aria-hidden="true" />
             <button
               type="button"

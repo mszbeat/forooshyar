@@ -142,6 +142,11 @@ export default function Home() {
             ))}
           </section>
         </div>
+        <section className="fy-wrap sellora-upgrade" aria-label="اشتراک سلورا">
+          <span className="upgrade-emblem"><Crown size={24}/></span>
+          <div className="upgrade-copy"><strong>اشتراک سلورا</strong><span>امکانات بیشتر، مدیریت حرفه‌ای‌تر فروشگاه و گفت‌وگوهای بیشتر با مشتریان</span></div>
+          <a className="upgrade-action" href="#plans">مشاهدهٔ پلن‌ها</a>
+        </section>
         <section id="features" className="fy-wrap fy-demo">
           <div>
             <span className="fy-tag">دموی تعاملی</span>
@@ -190,11 +195,6 @@ export default function Home() {
               </article>
             ))}
           </div>
-        </section>
-        <section className="fy-wrap sellora-upgrade" aria-label="اشتراک سلورا">
-          <span className="upgrade-emblem"><Crown size={24}/></span>
-          <div className="upgrade-copy"><strong>اشتراک سلورا</strong><span>امکانات بیشتر، مدیریت حرفه‌ای‌تر فروشگاه و گفت‌وگوهای بیشتر با مشتریان</span></div>
-          <a className="upgrade-action" href="#plans">مشاهدهٔ پلن‌ها</a>
         </section>
         <LandingPlans />
         <section className="fy-wrap fy-faq" id="faq">

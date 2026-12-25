@@ -11,7 +11,6 @@ import { BrandLogo } from '@/components/brand-logo';
 import { SupportUnread,SupportLiveProvider } from '@/components/support-unread';
 import { CommandPalette } from '@/components/command-palette';
 import { Palette } from 'lucide-react';
-import { ThemeToggle } from '@/components/theme';
 import {
   IconAlertCircle, IconBolt, IconChat, IconDashboard, IconIntegration, IconPlans, IconAccount, IconOtp, IconDatabase, IconLogout, IconMenu, IconShield,
   IconSparkles, IconStore, IconTelegram, IconWallet, IconX,
@@ -222,7 +221,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </div>
           <div className="sp">
             <CommandPalette groups={NAV_GROUPS} />
-            <ThemeToggle className="adm-theme-toggle" />
             <span className={`adm-pipe ${ai?.ready ? 'on' : ai?.enabled ? 'warn' : 'off'}`}>
               <i /><span className="mono">AI</span>
             </span>

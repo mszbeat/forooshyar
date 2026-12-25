@@ -43,14 +43,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="fa" dir="rtl" suppressHydrationWarning>
+    <html lang="fa" dir="rtl" data-theme="dark" suppressHydrationWarning>
       <head>
-        {/* اعمال تم پیش از رنگ‌آمیزی اول — پیش‌فرض تیره */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('forooshyar.theme');if(t!=='dark'&&t!=='light'){t='dark';}document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();`,
-          }}
-        />
+        {/* The site is dark-only, including before hydration. Ignore legacy light preferences. */}
+        <script dangerouslySetInnerHTML={{__html:"document.documentElement.dataset.theme='dark';document.documentElement.style.colorScheme='dark';"}} />
+
       </head>
       <body>
         <AuthProvider>

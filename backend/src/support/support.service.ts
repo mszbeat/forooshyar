@@ -135,7 +135,7 @@ export class SupportService {
 }
 const link=(hosts:string[])=>z.string().max(250).refine(v=>{if(!v)return true;try{const u=new URL(v);return u.protocol==='https:'&&hosts.includes(u.hostname)&&!u.username&&!u.password;}catch{return false;}}).default('');
 const contactsSchema=z.object({
-  phone:z.string().regex(/^[+\d\s()-]{0,30}$/).default(''),
+  phone:z.string().transform(v=>v.replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.includes(d)?'۰۱۲۳۴۵۶۷۸۹'.indexOf(d):'٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim()).pipe(z.string().regex(/^[+\d\s()-]{0,30}$/)).default(''),
   email:z.union([z.string().email().max(150),z.literal('')]).default(''),
   telegram:link(['t.me','telegram.me']),
   instagram:link(['instagram.com','www.instagram.com']),
