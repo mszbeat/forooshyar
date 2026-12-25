@@ -82,25 +82,17 @@ test.describe('login/register toggle', () => {
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   });
 
-  test('N2 brand mark follows the active theme in header', async ({ page }) => {
+  test('N2 brand mark stays dark and ignores the legacy light preference', async ({ page }) => {
+    await page.addInitScript(()=>localStorage.setItem('forooshyar.theme','light'));
     await page.goto('/login');
-    for (const section of ['header']) {
-      const area = page.locator(section);
-      const dark = area.locator('.sellora-brand-mark--dark');
-      const light = area.locator('.sellora-brand-mark--light');
-      await expect(dark).toHaveAttribute('src', '/brand/sellora-n2-dark.svg');
-      await expect(light).toHaveAttribute('src', '/brand/sellora-n2-light.svg');
-      await expect(dark).toBeVisible();
-      await expect(light).toBeHidden();
-    }
-    await page.getByRole('button', { name: 'تغییر به حالت روشن' }).click();
-    for (const section of ['header']) {
-      const area = page.locator(section);
-      await expect(area.locator('.sellora-brand-mark--dark')).toBeHidden();
-      await expect(area.locator('.sellora-brand-mark--light')).toBeVisible();
-    }
+    const dark = page.locator('header .sellora-brand-mark--dark');
+    await expect(dark).toHaveAttribute('src', '/brand/sellora-n2-dark.svg');
+    await expect(dark).toBeVisible();
+    await expect(page.locator('header .sellora-brand-mark--light')).toHaveCount(0);
+    await expect(page.locator('.theme-toggle')).toHaveCount(0);
     await page.reload();
-    await expect(page.locator('header .sellora-brand-mark--light')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+    await expect(dark).toBeVisible();
     const favicon = await page.locator('link[rel="icon"]').first().getAttribute('href');
     expect(favicon).toMatch(/icon\.svg/);
     const icon = await page.request.get(favicon!);

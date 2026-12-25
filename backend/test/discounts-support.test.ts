@@ -62,3 +62,20 @@ test('support messages are plain text; uploaded files require matching magic byt
  assert.throws(()=>attachment({buffer:Buffer.alloc(2*1024*1024+1),mimetype:'application/pdf'} as any));
  assert.equal(attachment({buffer:Buffer.from('%PDF-1.7'),mimetype:'application/pdf'} as any).fileName,'attachment.pdf');
 });
+
+test('admin contact settings are persisted and returned unchanged by public reads',async()=>{
+ let row:any;
+ const db={appSetting:{findUnique:async({where}:any)=>{assert.equal(where.key,'SUPPORT_CONTACTS');return row},upsert:async({where,create,update}:any)=>{assert.equal(where.key,'SUPPORT_CONTACTS');row=row?{...row,...update}:create}}} as any;
+ const service=new SupportService(db);
+ assert.deepEqual(await service.contacts(),{phone:'',email:'',telegram:'',instagram:'',hours:''});
+ const values={phone:'+98 912 000 0000',email:'support@example.invalid',telegram:'https://t.me/sellora_example',instagram:'https://www.instagram.com/sellora_example/',hours:'شنبه تا چهارشنبه'};
+ assert.deepEqual(await service.saveContacts(values,'admin-test'),values);
+ assert.equal(row.updatedBy,'admin-test');
+ assert.deepEqual(await service.contacts(),values);
+ await assert.rejects(service.saveContacts({...values,telegram:'javascript:alert(1)'},'other'));
+ assert.deepEqual(await service.contacts(),values);
+ await service.saveContacts({...values,phone:'۰۹۱۲۰۰۰۰۰۰۰'},'admin-test');
+ assert.equal((await service.contacts()).phone,'09120000000');
+ await service.saveContacts({...values,phone:''},'admin-test');
+ assert.equal((await service.contacts()).phone,'');
+});

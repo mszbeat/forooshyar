@@ -7,8 +7,8 @@ import { useAuth } from '@/lib/auth';
 import { brand } from '@/lib/brand';
 import { BrandLogo } from '@/components/brand-logo';
 import { AmbientBackground } from '@/components/ambient-background';
-import { ThemeToggle } from '@/components/theme';
 import { AppearanceProvider } from '@/components/appearance-provider';
+import { SupportContactLinks, useSupportContacts } from '@/components/support-contacts';
 import { Menu, X, ChevronDown, LifeBuoy, ArrowUpLeft } from 'lucide-react';
 
 const sections = [
@@ -76,11 +76,10 @@ function PublicHeader({ authPage }: { authPage: boolean }) {
           ))}
         </nav>
         <div className="fy-actions">
-          <ThemeToggle />
           {!authPage && (
             <>
               {!token && <Link href="/login">ورود</Link>}
-              <Link className="btn btn-primary" href={token ? '/app' : '/login?mode=register'}>
+              <Link className={'btn btn-primary'+(!token?' nav-start':'')} href={token ? '/app' : '/login?mode=register'}>
                 {token ? 'پنل فروشگاه' : 'شروع رایگان'}
               </Link>
             </>
@@ -135,9 +134,10 @@ export function WorkspaceSiteMenu() {
 }
 
 export function SiteFooter() {
+  const {contacts}=useSupportContacts();
   const links = [
     { title: 'سلورا', items: [['/#features','امکانات'],['/#how','نحوه کار'],['/#plans','تعرفه‌ها']] },
-    { title: 'پشتیبانی', items: [['/support','راهنما و پشتیبانی'],['/#faq','سؤالات متداول'],['/support','تماس با ما']] },
+    { title: 'پشتیبانی', items: [['/support','راهنما و پشتیبانی'],['/#faq','سؤالات متداول'],['/support?contact=1','تماس با ما']] },
     { title: 'حساب کاربری', items: [['/login','ورود به حساب'],['/login?mode=register','ساخت فروشگاه'],['/app/ticket','تیکت‌های من']] },
   ];
   return (
@@ -149,9 +149,9 @@ export function SiteFooter() {
             <Link href="/" className="fy-word" aria-label="سلورا، خانه"><img src={brand.logo.dark} width="52" height="52" alt=""/><span className="sellora-name">{brand.name}<small dir="ltr">{brand.latin}</small></span></Link>
             <h2>فروش بیشتر، با هر گفت‌وگو</h2>
             <p>با دستیار هوشمند سلورا، پیام‌ها، سفارش‌ها و موجودی فروشگاه خود را در یک جا مدیریت کنید.</p>
-            <Link className="footer-contact" href="/support"><LifeBuoy size={20}/><span><strong>با ما در ارتباط باشید</strong><small>پشتیبانی و ثبت درخواست</small></span><ArrowUpLeft size={17}/></Link>
+            <Link className="footer-contact" href="/support?contact=1"><LifeBuoy size={20}/><span><strong>با ما در ارتباط باشید</strong><small>پشتیبانی و ثبت درخواست</small></span><ArrowUpLeft size={17}/></Link>
           </div>
-          {links.map(group=><nav key={group.title} aria-label={group.title}><h3>{group.title}</h3>{group.items.map(([href,label])=><Link key={label} href={href}>{label}</Link>)}</nav>)}
+          {links.map(group=><nav key={group.title} aria-label={group.title}><h3>{group.title}</h3>{group.items.map(([href,label])=><Link key={label} href={href}>{label}</Link>)}{group.title==='پشتیبانی'&&<SupportContactLinks contacts={contacts} compact/>}</nav>)}
         </div>
         <div className="footer-bottom"><span>© سلورا — تمامی حقوق محفوظ است.</span><nav aria-label="قوانین"><Link href="/terms">شرایط استفاده</Link><Link href="/privacy">حریم خصوصی</Link></nav></div>
       </div>

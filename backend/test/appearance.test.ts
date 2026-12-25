@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AppearanceService, parseAppearance } from '../src/appearance/appearance';
-const valid={dark:{background:'#080809',surface:'#141416',text:'#f5f5f6',primary:'#08747c',accent:'#80c9d0',highlight:'#dfbd72'},light:{background:'#f4f6f7',surface:'#ffffff',text:'#172023',primary:'#086c74',accent:'#076d75',highlight:'#94600e'}};
+const valid={dark:{background:'#000000',surface:'#0a0a0a',text:'#ffffff',primary:'#06b267',accent:'#06b267',highlight:'#dfbd72'},light:{background:'#f4f6f7',surface:'#ffffff',text:'#172023',primary:'#086c74',accent:'#076d75',highlight:'#94600e'}};
 test('site appearance accepts both safe themes, rejects injection, extra fields and poor contrast',()=>{
  assert.deepEqual(parseAppearance(valid),valid);
  assert.throws(()=>parseAppearance({...valid,dark:{...valid.dark,primary:'#abc; background:red'}}));

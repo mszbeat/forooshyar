@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res, Sse, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Query, Req, Res, Sse, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
@@ -19,7 +19,7 @@ async function download(s:SupportService,a:TicketAccess,id:string,messageId:stri
 @Controller('support')
 export class PublicSupportController {
   constructor(private readonly service:SupportService){}
-  @Get('contacts') contacts(){return this.service.contacts();}
+  @Get('contacts') @Header('Cache-Control','no-store') contacts(){return this.service.contacts();}
 
 }
 @Controller('seller/support')
@@ -47,6 +47,6 @@ export class AdminSupportController {
   @Post('tickets/:id/reply') @UseInterceptors(upload()) reply(@Param('id',ParseUUIDPipe) id:string,@Body() body:Record<string,unknown>,@UploadedFile() file:Upload){return this.service.reply(admin,id,body,file);}
   @Patch('tickets/:id/status') status(@Param('id',ParseUUIDPipe) id:string,@Body() body:{status:unknown}){return this.service.status(id,body.status);}
   @Get('tickets/:id/file/:messageId') file(@Param('id',ParseUUIDPipe) id:string,@Param('messageId',ParseUUIDPipe) mid:string,@Res({passthrough:true}) res:Response){return download(this.service,admin,id,mid,res);}
-  @Get('contacts') contacts(){return this.service.contacts();}
+  @Get('contacts') @Header('Cache-Control','no-store') contacts(){return this.service.contacts();}
   @Patch('contacts') contactsSave(@Req() r:AdminReq,@Body() body:unknown){return this.service.saveContacts(body,r.admin.id);}
 }

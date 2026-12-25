@@ -1,13 +1,9 @@
 /* Configurable role colors. Neutral black is the default dark material, not green glass. */
-:root {
- --site-bg:var(--appearance-light-background,#f4f6f7);--site-surface:var(--appearance-light-surface,#ffffff);--site-text:var(--appearance-light-text,#172023);
- --site-primary:var(--appearance-light-primary,#086c74);--site-accent:var(--appearance-light-accent,#076d75);--site-highlight:var(--appearance-light-highlight,#94600e);
- --site-on-primary:var(--appearance-light-on-primary,#fff);--site-on-accent:var(--appearance-light-on-accent,#fff);
-}
-html[data-theme='dark'] {
- --site-bg:var(--appearance-dark-background,#080809);--site-surface:var(--appearance-dark-surface,#141416);--site-text:var(--appearance-dark-text,#f5f5f6);
- --site-primary:var(--appearance-dark-primary,#08747c);--site-accent:var(--appearance-dark-accent,#80c9d0);--site-highlight:var(--appearance-dark-highlight,#dfbd72);
- --site-on-primary:var(--appearance-dark-on-primary,#fff);--site-on-accent:var(--appearance-dark-on-accent,#000);
+:root,html[data-theme='dark'] {
+ --site-bg:var(--appearance-dark-background,#000000);--site-surface:var(--appearance-dark-surface,#0a0a0a);--site-text:var(--appearance-dark-text,#ffffff);
+ --site-primary:var(--appearance-dark-primary,#06b267);--site-accent:var(--appearance-dark-accent,#06b267);--site-highlight:var(--appearance-dark-highlight,#dfbd72);
+ --site-nav-primary:var(--appearance-dark-nav-primary,#06b267);--site-on-primary:var(--appearance-dark-on-primary,#000);--site-on-accent:var(--appearance-dark-on-accent,#000);
+ color-scheme:dark;
 }
 :root,html[data-theme='dark'] {
  --bg:var(--site-bg);--bg-deep:color-mix(in srgb,var(--site-bg) 92%,#000);
@@ -24,19 +20,59 @@ html[data-theme='dark'] {
  --lively-glow:radial-gradient(ellipse at 9% 12%,color-mix(in srgb,var(--site-highlight) 6%,transparent),transparent 65%),radial-gradient(ellipse at 92% 93%,color-mix(in srgb,var(--site-accent) 7%,transparent),transparent 65%);
 }
 html[data-theme='dark']{--night:var(--site-bg);--night-2:var(--site-surface);--night-ink:var(--site-text);--night-ink-2:var(--ink-2);--night-line:var(--line)}
-html[data-theme='light']{--craft-rim:#ffffffa0;--craft-edge:#00000012}
 body .btn.btn-primary,body .btn.btn-primary:hover,body .authx-tabs [aria-selected=true]{background:var(--grad);color:var(--site-on-primary);border-color:color-mix(in srgb,var(--site-primary) 50%,var(--site-text));box-shadow:inset 0 1px #ffffff20,var(--sh-brand)}
 body .btn.btn-primary:hover:not(:disabled){background:var(--site-primary);color:var(--site-on-primary)}
 .fy .fy-copy h1 span{color:var(--site-accent)}
-.silk-ambient .silk-fallback{background:linear-gradient(125deg,var(--site-bg),var(--craft-fallback) 34%,var(--site-bg) 46%,var(--craft-glow) 63%,var(--site-bg) 78%)}
-html[data-theme='light'] .silk-ambient .silk-fallback{background:linear-gradient(125deg,var(--site-bg),var(--craft-fallback),var(--site-bg))}
-html[data-theme='dark'] .silk-ambient canvas{opacity:.94;filter:blur(1px)}
-html[data-theme='dark'] .silk-ambient .silk-lights{opacity:.11}
-html[data-theme='dark'] .fy .fy-sky::before,html[data-theme='dark'] .fy .fy-sky::after{opacity:.04}
-html[data-theme='dark'] .fy .fy-art{background:radial-gradient(ellipse,color-mix(in srgb,var(--site-accent) 7%,var(--site-bg)),transparent 68%)}
+/* Sharp, unblurred satin crests, gently drifting as a single composited layer.
+   The color stays anchored to the configured palette in both themes. */
+.ambient.silk-ambient {
+  background:var(--site-bg);
+  --silk-shadow:color-mix(in srgb,var(--site-bg) 80%,#000);
+  --silk-face:color-mix(in srgb,var(--site-bg) 78%,var(--site-text));
+  --silk-ridge:color-mix(in srgb,var(--site-bg) 65%,var(--site-text));
+  --silk-edge:color-mix(in srgb,var(--site-bg) 84%,var(--site-accent));
+}
+.silk-folds {
+  position:absolute;inset:-12%;pointer-events:none;
+  background:
+    radial-gradient(ellipse 96% 62% at 12% -3%,transparent 42%,var(--silk-shadow) 48%,var(--silk-edge) 49.4%,var(--silk-ridge) 50.1%,var(--silk-face) 52.3%,transparent 61%),
+    radial-gradient(ellipse 100% 69% at 84% 114%,transparent 43%,var(--silk-shadow) 48.5%,var(--silk-ridge) 50%,var(--silk-face) 52%,transparent 62%),
+    radial-gradient(ellipse 82% 105% at 100% 4%,transparent 49%,var(--silk-edge) 54%,var(--silk-shadow) 56%,transparent 67%),
+    linear-gradient(132deg,var(--site-bg) 12%,var(--site-surface) 44%,var(--site-bg) 82%);
+  transform:translate3d(-1%,-1%,0) rotate(-5deg);
+  backface-visibility:hidden;
+  animation:sellora-satin 32s ease-in-out infinite alternate;
+  will-change:transform;
+}
+@keyframes sellora-satin {
+  to {transform:translate3d(2%,2%,0) rotate(5deg)}
+}
+html[data-motion-paused=true] .silk-folds{animation-play-state:paused}
+@media(max-width:760px),(pointer:coarse){
+  .silk-folds{inset:-7%;transform:translate3d(-2%,0,0);animation:sellora-satin-mobile 42s ease-in-out infinite alternate}
+  /* Avoid constant re-sampling of blurred glass over moving content on phones. */
+  .fy-header.fy,.shell .topbar,.shell .sidebar,.adm-shell .adm-top,.adm-shell .adm-side,.shell .fy-bottom{
+    backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,var(--site-surface) 97%,transparent)
+  }
+}
+@keyframes sellora-satin-mobile{to{transform:translate3d(2%,1%,0)}}
+@media(prefers-reduced-motion:reduce){.silk-folds{animation:none;transform:none;will-change:auto}}
+/* Keep the robot's integrated teal highlights, but remove a separate green
+   shadow/pool from the lower silhouette, so it fades into the actual fabric. */
+.fy .fy-sky::before,.fy .fy-sky::after{display:none}
+.fy .fy-art,html[data-theme='dark'] .fy .fy-art{background:none}
+.fy .fy-art .fy-ring{background:none}
+.fy .fy-art .fy-shadow{display:none}
+.fy .fy-art>img{
+  mask-image:linear-gradient(to bottom,#000 0 70%,#000 75%,transparent 97%);
+  -webkit-mask-image:linear-gradient(to bottom,#000 0 70%,#000 75%,transparent 97%);
+}
+body .fy-header .fy-actions .btn.nav-start,body .fy-header .fy-actions .btn.nav-start:hover:not(:disabled){
+  color:#000;background:var(--site-nav-primary);
+}
 html[data-theme='dark'] :is(.shell .card,.adm-shell .adm-card,.adm-shell .adm-sec,.adm-shell .adm-kpi){background-color:var(--craft-panel)}
 /* Footer belongs only to the landing route. Its gradient blends into the body without a dividing line. */
-.site-footer.home-footer{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(to bottom,transparent 0,#050506 112px,#050506 100%);color:#e9e9eb;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:112px 0 30px;margin:0;min-height:0}
+.site-footer.home-footer{position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(to bottom,transparent 0,#000000 112px,#000000 100%);color:#e9e9eb;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:112px 0 30px;margin:0;min-height:0}
 .site-footer.home-footer::before{display:none}
 .home-footer .footer-halo{inset:100px 0 30px;opacity:.34;mask-image:radial-gradient(ellipse,#000 0%,transparent 68%);display:grid;place-items:center}
 .home-footer .footer-halo svg{width:clamp(360px,48vw,740px);height:auto;transform:rotate(-18deg)}
@@ -60,7 +96,7 @@ html[data-theme='dark'] :is(.shell .card,.adm-shell .adm-card,.adm-shell .adm-se
 .home-footer .footer-bottom{padding:24px 0 4px;border-top:1px solid #ffffff12;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;color:#94949a;font-size:.875rem}
 .site-footer.home-footer .footer-bottom nav{display:flex;gap:18px;flex-wrap:wrap;flex-basis:auto}
 /* A premium ribbon with subtle vertical texture, warm rim and cast light. */
-.fy .sellora-upgrade{isolation:isolate;position:relative;display:flex;align-items:center;gap:16px;padding:14px 20px;min-height:80px;margin-block:0 32px;border:1px solid color-mix(in srgb,var(--site-highlight) 76%,transparent);border-radius:20px;overflow:hidden;color:var(--ink);background:linear-gradient(100deg,color-mix(in srgb,var(--site-highlight) 10%,var(--site-surface)),var(--site-surface) 52%,color-mix(in srgb,var(--site-highlight) 11%,var(--site-surface)));box-shadow:0 10px 38px -25px var(--site-highlight),inset 0 1px #ffffff14}
+.fy .sellora-upgrade{isolation:isolate;position:relative;display:flex;align-items:center;gap:16px;padding:14px 20px;min-height:80px;margin-block:clamp(20px,3vw,40px) 0;border:1px solid color-mix(in srgb,var(--site-highlight) 76%,transparent);border-radius:20px;overflow:hidden;color:var(--ink);background:linear-gradient(100deg,color-mix(in srgb,var(--site-highlight) 10%,var(--site-surface)),var(--site-surface) 52%,color-mix(in srgb,var(--site-highlight) 11%,var(--site-surface)));box-shadow:0 10px 38px -25px var(--site-highlight),inset 0 1px #ffffff14}
 .fy .sellora-upgrade::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(90deg,transparent 0 13px,color-mix(in srgb,var(--site-highlight) 8%,transparent) 14px,transparent 15px);mask-image:linear-gradient(90deg,transparent,#000 35%,#000 85%,transparent);pointer-events:none}
 .upgrade-emblem{display:grid;place-items:center;flex:none;width:50px;height:50px;border:1px solid color-mix(in srgb,var(--site-highlight) 55%,transparent);border-radius:15px;color:var(--site-highlight);background:color-mix(in srgb,var(--site-highlight) 10%,transparent)}
 .upgrade-copy{flex:1;display:grid;gap:5px;min-width:0}.upgrade-copy strong{font-size:1.02rem;color:var(--site-highlight)}.upgrade-copy span{font-size:.875rem;color:var(--ink-2);line-height:1.65}
@@ -83,8 +119,19 @@ html[data-theme='dark'] :is(.shell .card,.adm-shell .adm-card,.adm-shell .adm-se
 .sample-promo{color:var(--sample-highlight);border:1px solid var(--sample-highlight);background:var(--sample-surface);padding:14px;border-radius:12px}.sample-promo>div{flex:1;display:grid;gap:4px}.sample-promo small{font-size:.78rem}
 .sample-message{justify-content:flex-start;background:var(--sample-surface);padding:12px;border-radius:10px;font-size:.8rem}.sample-message svg{color:var(--sample-accent)}
 @media(max-width:850px){.home-footer .footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}.home-footer .footer-brand{grid-column:span 2;max-width:600px}.appearance-grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:520px){.site-footer.home-footer{padding-top:76px;background:linear-gradient(transparent,#050506 76px,#050506)}.home-footer .footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}.home-footer .footer-grid nav{font-size:.9rem}.home-footer .footer-brand{grid-column:span 2}.home-footer .footer-bottom{justify-content:flex-start}.fy .sellora-upgrade{flex-wrap:wrap;padding:13px;gap:10px}.upgrade-emblem{width:42px;height:42px}.upgrade-copy{flex-basis:calc(100% - 60px)}.upgrade-action{width:100%;margin-top:4px}.appearance-editor,.appearance-preview-card{padding:15px}.appearance-sample{padding:12px;gap:14px}.sample-overview{flex-wrap:wrap}.appearance-color-value{gap:5px}}
+@media(max-width:520px){.site-footer.home-footer{padding-top:76px;background:linear-gradient(transparent,#000000 76px,#000000)}.home-footer .footer-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}.home-footer .footer-grid nav{font-size:.9rem}.home-footer .footer-brand{grid-column:span 2}.home-footer .footer-bottom{justify-content:flex-start}.fy .sellora-upgrade{flex-wrap:wrap;padding:13px;gap:10px}.upgrade-emblem{width:42px;height:42px}.upgrade-copy{flex-basis:calc(100% - 60px)}.upgrade-action{width:100%;margin-top:4px}.appearance-editor,.appearance-preview-card{padding:15px}.appearance-sample{padding:12px;gap:14px}.sample-overview{flex-wrap:wrap}.appearance-color-value{gap:5px}}
 @media(prefers-reduced-motion:reduce){.upgrade-action{transition:none}.upgrade-action:is(:hover,:focus-visible){transform:none}}
 @media(max-width:900px){.shell:not(:has(.conv-full)) .page{padding-bottom:calc(100px + env(safe-area-inset-bottom))}}
 .appearance-hex{width:85px;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px 7px;font:12px/1.3 ui-monospace,monospace;text-align:center;background:var(--craft-well);color:var(--ink);outline-offset:3px}
 .appearance-hex:focus{border-color:var(--site-accent)}
+
+/* Public business contact links share the saved admin configuration. */
+.home-footer .footer-contact-links{display:grid;gap:12px;padding:12px 0 0;margin:0;list-style:none;max-width:100%}
+.home-footer .footer-contact-links li{min-width:0}
+.home-footer .footer-contact-links :is(a,span){display:flex;align-items:flex-start;gap:8px;color:#c1c1c6;overflow-wrap:anywhere;line-height:1.55}
+.home-footer .footer-contact-links svg{flex:none;color:var(--site-accent);margin-top:2px}
+.home-footer .footer-contact-links a:hover{color:#fff}
+.support-contact-section{display:grid;gap:14px}
+.support-contact-section h2{margin:0;font-size:1.25rem}
+.support-contact-section .contact-card span{overflow-wrap:anywhere;max-width:100%}
+.support-contact-section .contact-card{min-width:0}

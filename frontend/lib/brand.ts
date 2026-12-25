@@ -15,8 +15,8 @@ export const brand = {
     light: '/brand/sellora-n2-light.svg',
   },
   colors: {
-    primary: '#07545b',
-    accent: '#267d85',
-    ink: '#050909',
+    primary: '#06b267',
+    accent: '#06b267',
+    ink: '#000000',
   },
 } as const;

@@ -55,13 +55,11 @@ test('uploader validates, sends unchanged multipart payload, shows actual pendin
   await expect(start).toBeDisabled();
 });
 
-test('reduced motion disables the expensive mesh and CSS background motion', async ({ page }) => {
+test('reduced motion stops the silk transform without an expensive canvas', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' });
   await page.goto('/app/import');
-  await expect(page.locator('.silk-ambient canvas')).toHaveCount(1);
-  const canvas=page.locator('.silk-ambient canvas');
-  await page.waitForFunction(()=>{const c=document.querySelector<HTMLCanvasElement>('.silk-ambient canvas');return c?.width===144||c?.width===240});
-  const sample=await canvas.evaluate(e=>(e as HTMLCanvasElement).toDataURL());
-  await page.waitForTimeout(500);
-  expect(await canvas.evaluate(e=>(e as HTMLCanvasElement).toDataURL())).toBe(sample);
+  await expect(page.locator('.silk-ambient canvas')).toHaveCount(0);
+  const folds=page.locator('.silk-folds');
+  await expect(folds).toHaveCSS('animation-name','none');
+  await expect(folds).toHaveCSS('filter','none');
 });
