@@ -146,7 +146,7 @@ export class OrdersService {
       const total = orderTotal(subtotal, shippingCost, discount);
       if (![subtotal, shippingCost, discount, total].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647)) throw new BadRequestException('مبلغ سفارش از محدوده مجاز خارج است.');
 
-      return tx.order.create({
+      const order = await tx.order.create({
         data: {
           shopId,
           code: orderCode(),
@@ -173,6 +173,15 @@ export class OrdersService {
         },
         include: { items: true },
       });
+      // The order and its two transcript entries commit or roll back together.
+      if (input.chatId) {
+        const scope = { shopId, chatId: input.chatId, orderId: order.id };
+        await tx.chatMessage.createMany({ data: [
+          { ...scope, direction: 'in', author: 'customer', text: 'درخواست ثبت سفارش ' + order.code + ' را ارسال کردم.', createdAt: order.createdAt },
+          { ...scope, direction: 'out', author: 'bot', text: 'سفارش ' + order.code + ' ثبت شد و در انتظار پرداخت است.', createdAt: new Date(order.createdAt.getTime() + 1) },
+        ] });
+      }
+      return order;
     });
 
     this.audit.record({
@@ -183,6 +192,7 @@ export class OrdersService {
       meta: { code: created.code, total: created.total, subtotal: created.subtotal, shippingCost: created.shippingCost, discount: created.discount, items: created.items.length, chatId: input.chatId ?? null },
     });
     // پنل باز، سفارش تازه را بدون رفرش می‌بیند؛ موجودی هم عوض شده است.
+    if (created.chatId) this.realtime.emitShop(shopId, 'chat', { chatId: created.chatId, orderId: created.id });
     this.realtime.emitShop(shopId, 'order', { id: created.id, code: created.code, status: created.status, reason: 'created' });
     this.realtime.emitShop(shopId, 'stock', { reason: 'order', orderId: created.id });
     this.realtime.emitAdmin('order', { shopId, status: created.status });

@@ -374,21 +374,21 @@ export function promptFor(draft: OrderDraft, telegramName = ''): BotReply {
           ...(draft.shippingCost != null ? [`هزینه‌ی ارسال: <b>${toman(draft.shippingCost)}</b>`] : []),
           ...(draft.couponDiscount ? [`کد ${escapeHtml(draft.discountCode ?? '')} — تخفیف: <b>${toman(draft.couponDiscount)}</b>`] : []),
           ...(draft.total != null ? [`مبلغ نهایی: <b>${toman(draft.total - (draft.couponDiscount ?? 0))}</b>`] : []),
-          'کد تخفیف دارید؟ «کد SAVE10» را با کد خودتان جایگزین و ارسال کنید. برای حذف، «حذف کد» را بفرستید.',
+          'کد تخفیف دارید؟ کلمهٔ «کد» و بعد کد تخفیف را بفرستید. برای حذف، «حذف کد» را بفرستید.',
           '',
           `👤 ${escapeHtml(draft.name ?? '—')}`,
           `📱 ${escapeHtml(draft.phone ?? '—')}`,
           `📍 ${escapeHtml(fullAddress(draft))}`,
           draft.postalCode ? `📮 کد پستی: ${escapeHtml(draft.postalCode)}` : '📮 کد پستی: ندارد',
           '',
-          'اطلاعات درست است؟ با تأیید، لینک پرداخت برایتان می‌آید.',
+          'اطلاعات را بررسی کنید. بعد از تأیید، مشخصات کارت فروشگاه را می‌بینید.',
           '',
-          `${fa(1)}) تأیید و دریافت لینک پرداخت`,
+          `${fa(1)}) تأیید و ثبت سفارش`,
           `${fa(2)}) بازگشت و ویرایش`,
           `${fa(0)}) لغو سفارش`,
         ].join('\n'),
         buttons: [
-          [{ text: '✅ تأیید و دریافت لینک پرداخت', data: 'flow:confirm' }],
+          [{ text: '✅ تأیید و ثبت سفارش', data: 'flow:confirm' }],
           [backButton, cancelButton],
         ],
         parseMode: 'HTML',
@@ -608,12 +608,12 @@ export function applyInput(
     // حالت متنی (وب اینستاگرام): ۱ = تأیید، ۲ = بازگشت، ۰ = لغو.
     if (!data) {
       const latin = toLatinDigits(text);
-      if (latin === '1') return { kind: 'ready', draft, reply: { kind: 'order', text: 'در حال ساخت لینک پرداخت…' } };
+      if (latin === '1') return { kind: 'ready', draft, reply: { kind: 'order', text: 'در حال ثبت سفارش…' } };
       if (latin === '2') return goBack();
       if (latin === '0') return cancel();
     }
     if (data === 'flow:confirm' || /^(تأیید|تایید|بله|درسته|باشه|✅)$/u.test(text)) {
-      return { kind: 'ready', draft, reply: { kind: 'order', text: 'در حال ساخت لینک پرداخت…' } };
+      return { kind: 'ready', draft, reply: { kind: 'order', text: 'در حال ثبت سفارش…' } };
     }
     return retry('برای ادامه «۱» (تأیید) را بفرستید، دکمه‌ی «تأیید» را بزنید، یا «لغو» بنویسید.');
   }

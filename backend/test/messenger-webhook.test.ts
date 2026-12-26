@@ -309,7 +309,7 @@ describe('Shared bot routing and menu revisions', () => {
         assign(data);return {count:1};
       },
     },shop:{findUniqueOrThrow:async()=>({name:'فروشگاه آزمایشی'})}};
-    const service=new TelegramService(db as never,{} as never,{} as never,{} as never,{} as never,{} as never,{status:async()=>({active:true})} as never,{} as never,{} as never);
+    const service=new TelegramService(db as never,{} as never,{} as never,{} as never,{} as never,{} as never,{botAccess:async()=>({active:true})} as never,{} as never,{} as never);
     const methods:string[]=[];
     globalThis.fetch=(async (url,init)=>{
       const method=String(url).split('/').pop()!;

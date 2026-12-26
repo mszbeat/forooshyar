@@ -1,3 +1,5 @@
+import { routedConversation, timeRubika } from './webhook-timing';
+import type { TelegramConversation } from '@prisma/client';
 import { Body, Controller, HttpCode, Logger, Param, Post } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { PrismaService } from '../database/prisma.service';
@@ -71,7 +73,7 @@ export class MessengerWebhookController {
     const message = platform === 'BALE' ? BaleAdapter.normalize(update) : RubikaAdapter.normalize(update);
     if (!message && !click) return { ok: true };
 
-    try {
+    const dispatch = async () => {
       if (click) {
         const synthetic: IncomingMessage = {
           platform, chatId: click.chatId, text: '', senderName: '', senderUsername: '',
@@ -79,18 +81,24 @@ export class MessengerWebhookController {
         };
         await this.route(synthetic, click.data, click.messageId, click.callbackId);
       } else if (message) await this.route(message);
+    };
+    try {
+      if (platform === 'RUBIKA') {
+        await timeRubika(click ? 'button' : message?.hasPhoto ? 'photo' : 'text', dispatch, event => this.logger.log(event));
+      } else await dispatch();
     } catch (error) {
-      this.logger.error(
-        `پردازش پیام ${platform} ناموفق بود: ${error instanceof Error ? error.message : 'unknown'}`,
-      );
+      this.logger.error('Messenger update failed: ' + platform + ' ' + (error instanceof Error ? error.name : 'unknown'));
     }
     return { ok: true };
   }
 
   private async route(message: IncomingMessage, buttonData?: string, messageId?: string, callbackId?: string) {
     // حذف تکراری: ارائه‌دهنده ممکن است همان update را دوباره بفرستد.
-    if (message.updateId) {
-      const key = `${message.platform}:${message.updateId}`;
+    // An inline message ID belongs to the menu, not to an individual tap.
+    const delivery = message.updateId ?? (!buttonData && message.messageId
+      ? 'message:' + message.chatId + ':' + message.messageId : undefined);
+    if (delivery) {
+      const key = message.platform + ':' + delivery;
       const now = Date.now();
       for (const [seenKey, at] of this.seenUpdates) {
         if (now - at > 10 * 60 * 1000) this.seenUpdates.delete(seenKey);
@@ -130,14 +138,17 @@ export class MessengerWebhookController {
         return;
       }
     }
+    let existing: TelegramConversation | null = null;
     if (!shopId) {
-      const existing = await this.db.telegramConversation.findFirst({
+      existing = await this.db.telegramConversation.findFirst({
         where: { chatId, shop:connectedShop },
-        orderBy: {lastSeenAt:'desc'}, select:{shopId:true},
+        orderBy: {lastSeenAt:'desc'},
       });
-      if(existing){
-        const channel=await this.db.channel.findFirst({where:{shopId:existing.shopId,shop:connectedShop},select:{shopId:true,code:true}});
-        if(channel){shopId=channel.shopId;code=channel.code;}
+      if (existing) {
+        shopId = existing.shopId;
+        if (message.started || /^\/?start\b/i.test(message.text)) {
+          code = (await this.db.channel.findFirst({ where:{shopId}, select:{code:true} }))?.code ?? '';
+        }
       }
     }
     if (!shopId && !buttonData) {
@@ -152,7 +163,9 @@ export class MessengerWebhookController {
       return;
     }
 
-    await this.db.telegramConversation.upsert({
+    const profileChanged = (message.senderUsername && message.senderUsername !== existing?.username)
+      || (message.senderName && message.senderName !== existing?.firstName);
+    const conversation = existing && !profileChanged ? existing : await this.db.telegramConversation.upsert({
       where: { shopId_chatId: { shopId, chatId } },
       create: {
         shopId,
@@ -167,37 +180,27 @@ export class MessengerWebhookController {
       },
     });
 
-    if (message.hasPhoto) {
-      if (!message.photoFileId) {
-        await this.telegram.handleMessengerPhotoError(chatId);
+    await routedConversation.run(conversation, async () => {
+      if (message.hasPhoto) {
+        if (!message.photoFileId) return this.telegram.handleMessengerPhotoError(chatId);
+        const image = await adapter.downloadPhoto(message.photoFileId).catch(() => null);
+        if (!image) return this.telegram.handleMessengerPhotoError(chatId);
+        await this.telegram.handleMessengerPhoto(chatId, image);
         return;
       }
-      try {
-        const image = await adapter.downloadPhoto(message.photoFileId);
-        await this.telegram.handleMessengerPhoto(chatId, image);
-      } catch (error) {
-        this.logger.warn(`دریافت تصویر رسید از ${message.platform} ناموفق بود: ${error instanceof Error ? error.message : 'unknown'}`);
-        await this.telegram.handleMessengerPhotoError(chatId);
+
+      if (buttonData) {
+        await this.telegram.handleMessengerCallback(chatId, buttonData, messageId);
+        return;
       }
-      return;
-    }
 
-    if (buttonData) {
-      const clicked = await this.db.chatMessage.create({
-        data: { shopId, chatId, direction: 'in', author: 'customer', text: `[button] ${buttonData}` },
-        select: { id: true },
-      });
-      this.realtime.emitShop(shopId, 'chat', { chatId, messageId: clicked.id, author: 'customer' });
-      await this.telegram.handleMessengerCallback(chatId, buttonData, messageId);
-      return;
-    }
-
-    // کل کاتالوگ، پاسخ‌گویی و فلو سفارش از موتور مشترک تلگرام می‌آید؛ sendها
-    // با chatId پلتفرمی به آداپتور بله/روبیکا هدایت می‌شوند.
-    if (code && (/^\/?start\b/i.test(message.text) || message.started || message.startCode || (bare && bare === code))) {
-      await this.telegram.handleMessengerStart(chatId, code, message.senderName, message.senderUsername);
-    } else {
-      await this.telegram.handleMessengerText(chatId, message.text);
-    }
+      if (code && (/^\/?start\b/i.test(message.text) || message.started || message.startCode || bare === code)) {
+        await this.telegram.handleMessengerStart(chatId, code, message.senderName, message.senderUsername);
+      } else if (message.messageId) {
+        await this.telegram.handleMessengerText(chatId, message.text, message.messageId);
+      } else {
+        await this.telegram.handleMessengerText(chatId, message.text);
+      }
+    });
   }
 }

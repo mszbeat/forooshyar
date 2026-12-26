@@ -1,3 +1,5 @@
+import { measure } from '../channels/webhook-timing';
+import { imageMime } from '../channels/channel-adapters';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -56,7 +58,7 @@ export class ReceiptsService {
    * استخراج + چک‌های قطعی + حکم.
    */
   async submitReceipt(shopId: string, orderId: string, image: { buffer: Buffer; mimeType: string }) {
-    if (!ALLOWED_MIME.has(image.mimeType)) {
+    if (!ALLOWED_MIME.has(image.mimeType) || imageMime(image.buffer) !== image.mimeType) {
       throw new BadRequestException('فقط تصویر (JPEG/PNG/WebP) برای رسید قبول است.');
     }
     if (image.buffer.length === 0 || image.buffer.length > MAX_RECEIPT_BYTES) {
@@ -134,8 +136,8 @@ export class ReceiptsService {
         },
       });
       await tx.order.update({
-        where: { id: orderId },
-        data: { status: verdict === 'CONFIRMED' ? 'PAID' : verdict === 'REJECTED' ? 'AWAITING_PAYMENT' : 'NEEDS_REVIEW' },
+        where: { id: orderId, shopId, status: order.status, updatedAt: order.updatedAt },
+        data: { ...(verdict === 'CONFIRMED' ? {paidAt:new Date()} : {}), status: verdict === 'CONFIRMED' ? 'PAID' : verdict === 'REJECTED' ? 'AWAITING_PAYMENT' : 'NEEDS_REVIEW' },
       });
       return created;
     });
@@ -152,12 +154,12 @@ export class ReceiptsService {
 
   /** استخراج اطلاعات رسید با مدل بینایی؛ اگر مدل نباشد، ناخوانا برمی‌گرداند. */
   private async extract(buffer: Buffer, mimeType: string): Promise<ExtractedReceipt> {
-    const raw = await this.ai.completeVision(
+    const raw = await measure('ai',()=>this.ai.completeVision(
       EXTRACTION_SYSTEM,
       buffer.toString('base64'),
       mimeType,
       'اطلاعات این رسید پرداخت را استخراج کن و فقط JSON برگردان.',
-    );
+    )).catch(() => null);
     if (!raw) return { readable: false };
     try {
       const parsed = JSON.parse(raw) as ExtractedReceipt;
@@ -187,7 +189,7 @@ export class ReceiptsService {
     if (!receipt) throw new NotFoundException('رسید پیدا نشد.');
     const updated = await this.db.$transaction(async (tx) => {
       const row = await tx.paymentReceipt.update({
-        where: { id: receiptId },
+        where: { id: receiptId, shopId, verdict: 'NEEDS_REVIEW', reviewedAt: null },
         data: {
           verdict: decision,
           verdictReason: decision === 'CONFIRMED' ? 'تأیید دستی فروشنده.' : 'رد دستی فروشنده.',
@@ -197,8 +199,8 @@ export class ReceiptsService {
         },
       });
       await tx.order.update({
-        where: { id: receipt.orderId },
-        data: { status: decision === 'CONFIRMED' ? 'PAID' : 'AWAITING_PAYMENT' },
+        where: { id: receipt.orderId, shopId, status: { in: ['NEEDS_REVIEW', 'RECEIPT_RECEIVED'] } },
+        data: { ...(decision === 'CONFIRMED' ? {paidAt:new Date()} : {}), status: decision === 'CONFIRMED' ? 'PAID' : 'AWAITING_PAYMENT' },
       });
       return row;
     });

@@ -387,7 +387,7 @@ describe('سفارش گام‌به‌گام', () => {
   it('حالت وب اینستاگرام: تأیید نهایی با عدد ۱', () => {
     const confirmStep = { ...draft, step: 'confirm' as const, quantity: 1, name: 'علی رضایی', phone: '09123456789', province: 'تهران', city: 'تهران', street: 'ولیعصر', alley: 'ندارد', plaque: '12' };
     const prompt = promptFor(confirmStep);
-    assert.match(prompt.text, /۱\) تأیید و دریافت لینک پرداخت/);
+    assert.match(prompt.text, /۱\) تأیید و ثبت سفارش/);
     assert.equal(applyInput(confirmStep, { text: '۱' }).kind, 'ready');
     assert.equal(applyInput(confirmStep, { text: '0' }).kind, 'cancel');
     const back = applyInput(confirmStep, { text: '۲' });
