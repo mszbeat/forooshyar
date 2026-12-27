@@ -1,3 +1,4 @@
+import { measure } from '../channels/webhook-timing';
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { loadConfig, warnOnRiskyPooler } from '../config';
@@ -17,6 +18,7 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {
     const config = loadConfig(process.env);
     super({ datasources: { db: { url: config.DATABASE_URL } } });
+    this.$use((params, next) => measure('db', () => next(params)));
     warnOnRiskyPooler(config.DATABASE_URL, this.logger);
   }
 

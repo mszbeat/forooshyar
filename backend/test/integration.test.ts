@@ -55,7 +55,8 @@ test('real PostgreSQL: auth, tenant isolation and concurrent stock ledger', { sk
     const previewB = await request('/bot/preview', 'POST', { message: 'قیمت مانتو آبی چنده؟' }, tokenB);
     assert.equal(previewA.status, 201);
     assert.match(previewA.data.text, /۱٬۲۵۰٬۰۰۰/);
-    assert.equal(previewB.data.kind, 'handoff');
+    assert.equal(previewB.data.reason, 'product_not_found');
+    assert.deepEqual(previewB.data.buttons, []);
     assert.doesNotMatch(previewB.data.text, /۱٬۲۵۰٬۰۰۰/);
 
     assert.equal((await request(`/variants/${variantId}/sell`, 'POST', { quantity: 1 }, tokenB)).status, 404);

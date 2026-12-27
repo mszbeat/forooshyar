@@ -129,7 +129,7 @@ export class ReportsService {
         select: { id: true, code: true, total: true, status: true, customerName: true, createdAt: true },
       }),
       this.db.chatMessage.findMany({
-        where: { shopId, createdAt: { gte: since } },
+        where: { shopId, createdAt: { gte: since }, NOT:{text:{startsWith:'[button] '}} },
         orderBy: { createdAt: 'desc' },
         take: 60,
         select: { id: true, chatId: true, direction: true, text: true, createdAt: true },

@@ -101,18 +101,20 @@ before(async () => {
 
   const { InstagramService } = await import('../src/instagram/instagram.service');
   const { OrdersService } = await import('../src/orders/orders.service');
-  const { PaymentsService } = await import('../src/payments/payments.service');
+  const { ShopPaymentMethodsService } = await import('../src/payments/shop-payment-methods.service');
+  const { CartService } = await import('../src/orders/cart.service');
+  const paymentMethods = {activeForCustomer:async()=>[{id:'test',holderName:'نمونه',cardNumber:'1234567890123456'}]} as unknown as InstanceType<typeof ShopPaymentMethodsService>;
+  const cart = new CartService(prisma as never);
   const { TelegramService } = await import('../src/telegram/telegram.service');
   const { AiService } = await import('../src/ai/ai.service');
   const { AuditService } = await import('../src/logging/audit.service');
   const audit = new AuditService(prisma as never, false);
   // جایگزین سرویس رخداد زنده: در تست رفتار واقعی SSE لازم نیست، فقط نباید بترکد.
   const realtimeStub = { emitShop: () => undefined, emitAdmin: () => undefined } as never;
-const subscriptionStub = { status: async () => ({ active: true }), assertCanConnect: async () => undefined } as never;
-  const telegram = new TelegramService(prisma as never, audit, undefined as never, undefined as never, new AiService(), realtimeStub, subscriptionStub);
-  const orders = new OrdersService(prisma as never, audit, telegram, realtimeStub);
-  const payments = new PaymentsService(orders);
-  Object.assign(telegram as unknown as Record<string, unknown>, { orders, payments });
+const subscriptionStub = { botAccess: async () => ({ active: true }), assertCanConnect: async () => undefined } as never;
+  const telegram = new TelegramService(prisma as never, audit, undefined as never, paymentMethods, new AiService(), realtimeStub, subscriptionStub, cart, {} as never);
+  const orders = new OrdersService(prisma as never, audit, telegram, realtimeStub, {} as never, {} as never);
+  Object.assign(telegram, { orders });
 
   // اتصال حساب از اجرای قبلی آزاد می‌شود؛ وگرنه پیام‌ها به فروشگاه قدیمی
   // (که هنوز در دیتابیس تست است) می‌رود و تست بی‌دلیل قرمز می‌شود.
@@ -155,7 +157,7 @@ const subscriptionStub = { status: async () => ({ active: true }), assertCanConn
   // در حالت تک‌فروشگاهی، پیام حساب ناشناس به فروشگاه پیش‌فرض وصل می‌شود.
 
   seed = { shopId, variantId: product.variants[0].id, productId: product.id, channelCode };
-  service = new InstagramService(prisma as never, audit, realtimeStub, new AiService(), orders, payments, telegram, subscriptionStub);
+  service = new InstagramService(prisma as never, audit, realtimeStub, new AiService(), orders, paymentMethods, {processComment:async()=>undefined} as never, telegram, subscriptionStub, cart);
 });
 
 after(async () => {
@@ -499,7 +501,7 @@ describe('انتخاب محصول بدون دکمه (نسخه‌ی وب اینس
     const result = await service.handleWebhook(event({ text: code }));
     assert.equal(result.status, 'handled');
     assert.equal((result as { kind?: string }).kind, 'product_pick');
-    assert.equal(captured.length, 1);
+    assert.equal(captured.filter(item=>item.action==='send_message').length, 1);
   });
 
   it('«۱» بدون فهرست قبلی محصول باز نمی‌کند', async t => {

@@ -381,7 +381,10 @@ function PromptsSection() {
 
   useEffect(load, []);
   useEffect(() => {
-    if (prompts) setDraft(prompts[tab].content);
+    if (prompts) {
+      setDraft(prompts[tab].content);
+      setLtr(/^[#\s]*[A-Za-z]/.test(prompts[tab].content));
+    }
     setHistory(null);
   }, [tab, prompts]);
 
@@ -475,7 +478,7 @@ function PromptsSection() {
               aria-label={`پرامپت ${PROMPT_TABS.find(item => item.value === tab)?.label}`}
             />
             <div className="small muted">
-              متغیر لازم: <code className="mono">{'{shop_name}'}</code> — نام فروشگاه به‌صورت خودکار جایگزین می‌شود.
+              هنگام پاسخ‌گویی، «نام فروشگاه» و <code className="mono">{'{shop_name}'}</code> با نام واقعی فروشگاه شما جایگزین می‌شوند.
             </div>
 
             <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>

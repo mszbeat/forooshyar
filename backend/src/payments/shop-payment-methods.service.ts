@@ -52,12 +52,12 @@ export class ShopPaymentMethodsService {
   }
 
   /** روش‌های فعال برای نمایش به مشتری (در فلو سفارش). */
-  async activeForCustomer(shopId: string): Promise<Array<PaymentMethodView & { cardNumber: string }>> {
+  async activeForCustomer(shopId: string): Promise<Array<PaymentMethodView & { cardNumber: string; version: number }>> {
     const rows = await this.db.shopPaymentMethod.findMany({
       where: { shopId, active: true },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
-    return rows.map(row => ({ ...toView(row), cardNumber: decryptCard(row.cardNumberEnc) }));
+    return rows.map(row => ({ ...toView(row), version: row.updatedAt.getTime(), cardNumber: decryptCard(row.cardNumberEnc) }));
   }
 
   async create(shopId: string, input: {

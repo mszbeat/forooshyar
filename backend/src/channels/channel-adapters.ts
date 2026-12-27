@@ -1,3 +1,4 @@
+import { measure } from './webhook-timing';
 /**
  * آداپتورهای پیام‌رسان‌های ایرانی (بله و روبیکا).
  *
@@ -19,6 +20,7 @@ export interface IncomingMessage {
   senderName: string;
   senderUsername: string;
   updateId?: string;
+  messageId?: string;
   /** کد start که در Rubika داخل aux_data.start_id می‌آید. */
   startCode?: string;
   /** Explicit start event (including those without a referral). */
@@ -28,7 +30,13 @@ export interface IncomingMessage {
   photoFileId?: string;
 }
 
-export interface OutgoingButton { text: string; data?: string; url?: string }
+export interface OutgoingButton { text: string; data?: string; url?: string; copyText?: string }
+export function inlineButton(button: OutgoingButton) {
+  if (button.copyText) return { text: button.text, copy_text: { text: button.copyText } };
+  if (button.url) return { text: button.text, url: button.url };
+  return { text: button.text, callback_data: button.data ?? '' };
+}
+
 export interface OutgoingMessage {
   chatId: string;
   text: string;
@@ -50,9 +58,9 @@ export function extractButtonClick(platform: 'BALE' | 'RUBIKA', input: unknown):
     const data = String(callback.data ?? '');
     return chatId && data ? { chatId, data, updateId: root.update_id != null ? String(root.update_id) : undefined, ...(msg.message_id != null ? {messageId: String(msg.message_id)} : {}), ...(callback.id != null ? {callbackId: String(callback.id)} : {}) } : null;
   }
-  const inline = (update.inline_message ?? root.inline_message ?? update.new_message ?? {}) as Record<string, unknown>;
+  const inline = (update.inline_message ?? root.inline_message ?? update.new_message ?? update) as Record<string, unknown>;
   const aux = (inline.aux_data ?? {}) as Record<string, unknown>;
-  const chatId = String(inline.chat_id ?? update.chat_id ?? '');
+  const chatId = String(inline.chat_id ?? update.chat_id ?? root.chat_id ?? '');
   const data = String(aux.button_id ?? inline.button_id ?? '');
   return chatId && data ? { chatId, data, updateId: root.update_id != null ? String(root.update_id) : update.update_id != null ? String(update.update_id) : undefined, ...(inline.message_id != null ? {messageId:String(inline.message_id)} : {}) } : null;
 }
@@ -97,7 +105,7 @@ function plainText(value: string): string {
 }
 
 
-function largestPhotoId(value: unknown): string | undefined {
+export function largestPhotoId(value: unknown): string | undefined {
   if (!Array.isArray(value)) return undefined;
   const photo = [...value].sort((a, b) => Number((b as Record<string, unknown>).file_size ?? 0) - Number((a as Record<string, unknown>).file_size ?? 0)).at(0) as Record<string, unknown> | undefined;
   return photo?.file_id ? String(photo.file_id) : undefined;
@@ -105,10 +113,21 @@ function largestPhotoId(value: unknown): string | undefined {
 
 export type DownloadedImage = { buffer: Buffer; mimeType: 'image/jpeg' | 'image/png' | 'image/webp' };
 
-async function readImage(url: string): Promise<DownloadedImage> {
+export function imageMime(buffer: Buffer) {
+  const mimeType: DownloadedImage['mimeType'] | undefined = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    ? 'image/jpeg'
+    : buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      ? 'image/png'
+      : buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
+        ? 'image/webp'
+        : undefined;
+  return mimeType;
+}
+
+export async function readImage(url: string): Promise<DownloadedImage> {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:') throw new Error('آدرس فایل تصویر امن نیست.');
-  const response = await fetch(parsed, { signal: AbortSignal.timeout(10000) });
+  const response = await fetch(parsed, { signal: AbortSignal.timeout(10000), redirect: 'error' });
   if (!response.ok) throw new Error(`دریافت تصویر از پیام‌رسان ناموفق بود (${response.status}).`);
   const declaredMime = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
   if (declaredMime && !['image/jpeg', 'image/png', 'image/webp', 'application/octet-stream', 'binary/octet-stream'].includes(declaredMime)) throw new Error('رسید باید تصویر JPEG، PNG یا WebP باشد.');
@@ -130,13 +149,7 @@ async function readImage(url: string): Promise<DownloadedImage> {
   }
   if (total === 0) throw new Error('محتوای تصویر رسید خالی است.');
   const buffer = Buffer.concat(chunks, total);
-  const mimeType: DownloadedImage['mimeType'] | undefined = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
-    ? 'image/jpeg'
-    : buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
-      ? 'image/png'
-      : buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
-        ? 'image/webp'
-        : undefined;
+  const mimeType = imageMime(buffer);
   if (!mimeType || (declaredMime.startsWith('image/') && declaredMime !== mimeType)) throw new Error('محتوای فایل دریافتی تصویر معتبر JPEG، PNG یا WebP نیست.');
   return { buffer, mimeType };
 }
@@ -173,9 +186,7 @@ export class BaleAdapter {
           // chats despite parse_mode; send normalized plain text to guarantee
           // customers never see markup tokens.
           text: plainText(message.text).replace(/:white_check_mark:/gi, '✅').replace(/:point_down:/gi, '👇'),
-          ...(message.buttons?.length ? { reply_markup: { inline_keyboard: message.buttons.map(row => row.map(button => button.url
-            ? { text: button.text, url: button.url }
-            : { text: button.text, callback_data: button.data ?? '' })) } } : {}),
+          ...(message.buttons?.length ? { reply_markup: { inline_keyboard: message.buttons.map(row => row.map(inlineButton)) } } : {}),
         }),
         signal: AbortSignal.timeout(15000),
       });
@@ -191,8 +202,7 @@ export class BaleAdapter {
   async edit(messageId: string, message: OutgoingMessage): Promise<AdapterResult> {
     return this.action('editMessageText', {
       chat_id: message.chatId, message_id: Number(messageId), text: plainText(message.text),
-      reply_markup: {inline_keyboard:(message.buttons ?? []).map(row=>row.map(button=>button.url
-        ? {text:button.text,url:button.url} : {text:button.text,callback_data:button.data ?? ''}))},
+      reply_markup: {inline_keyboard:(message.buttons ?? []).map(row=>row.map(inlineButton))},
     });
   }
   async remove(chatId: string, messageId: string) { return this.action('deleteMessage',{chat_id:chatId,message_id:Number(messageId)}); }
@@ -219,6 +229,7 @@ export class BaleAdapter {
     const text = String(message.text ?? message.caption ?? '').trim();
     return {
       platform: 'BALE',
+      ...(message.message_id != null && (!chat.type || chat.type === 'private') ? { messageId: String(message.message_id) } : {}),
       chatId,
       text,
       senderName: [from.first_name,from.last_name].filter(Boolean).join(' ').trim(),
@@ -241,7 +252,10 @@ export class RubikaAdapter {
     return `https://botapi.rubika.ir/v3/${encodeURIComponent(this.token)}/${method}`;
   }
 
-  async downloadPhoto(fileId: string): Promise<DownloadedImage> {
+  downloadPhoto(fileId: string): Promise<DownloadedImage> {
+    return measure('api', () => this.performDownloadPhoto(fileId));
+  }
+  private async performDownloadPhoto(fileId: string): Promise<DownloadedImage> {
     const response = await fetch(this.url('getFile'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file_id: fileId }), signal: AbortSignal.timeout(8000) });
     if (!response.ok) throw new Error(`روبیکا فایل رسید را پیدا نکرد (${response.status}).`);
     const payload = await response.json() as { status?: string; data?: { download_url?: string }; download_url?: string };
@@ -250,7 +264,10 @@ export class RubikaAdapter {
     return readImage(downloadUrl);
   }
 
-  async send(message: OutgoingMessage): Promise<AdapterResult> {
+  send(message: OutgoingMessage): Promise<AdapterResult> {
+    return measure('api', () => this.performSend(message));
+  }
+  private async performSend(message: OutgoingMessage): Promise<AdapterResult> {
     if (!this.configured) return { ok: false, error: 'توکن بات روبیکا تنظیم نشده است.' };
     try {
       const response = await fetch(this.url('sendMessage'), {
@@ -280,12 +297,17 @@ export class RubikaAdapter {
 
   async edit(messageId:string, message:OutgoingMessage):Promise<AdapterResult> {
     const target={chat_id:message.chatId,message_id:messageId};
-    const text=await this.action('editMessageText',{...target,text:plainText(message.text)});
-    if (!text.ok) return text;
-    return this.action('editMessageKeypad',{...target,inline_keypad:{rows:(message.buttons??[]).map(row=>({buttons:row.map(button=>({id:button.data??button.url??'',type:button.url?'Link':'Simple',button_text:button.text,...(button.url?{url:button.url}:{})}))}))}});
+    const [text, keypad] = await Promise.all([
+      this.action('editMessageText',{...target,text:plainText(message.text)}),
+      this.action('editMessageKeypad',{...target,inline_keypad:{rows:(message.buttons??[]).map(row=>({buttons:row.map(button=>({id:button.data??button.url??'',type:button.url?'Link':'Simple',button_text:button.text,...(button.url?{url:button.url}:{})}))}))}}),
+    ]);
+    return text.ok ? keypad : text;
   }
   async remove(chatId:string,messageId:string){return this.action('deleteMessage',{chat_id:chatId,message_id:messageId});}
-  private async action(method:string,body:unknown):Promise<AdapterResult>{
+  private action(method:string,body:unknown): Promise<AdapterResult> {
+    return measure('api', () => this.performAction(method, body));
+  }
+  private async performAction(method:string,body:unknown):Promise<AdapterResult>{
     if(!this.configured)return {ok:false,error:'بات روبیکا تنظیم نشده است.'};
     try{
       const response=await fetch(this.url(method),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(6000)});
@@ -312,6 +334,7 @@ export class RubikaAdapter {
     if (!text && !message.file) return null;
     return {
       platform: 'RUBIKA',
+      ...(message.message_id != null ? { messageId: String(message.message_id) } : {}),
       chatId,
       text,
       senderName: [sender.first_name ?? sender.name, sender.last_name].filter(Boolean).join(' ').trim(),

@@ -5,6 +5,8 @@ import { AuditService } from '../logging/audit.service';
 import { SmsService } from '../sms/sms.service';
 import { endsAtFrom, instagramAddonMonthlyPrice, orderSmsAddonMonthlyPrice, quotePrice } from './pricing';
 
+type ReplyLimits = { name:string; monthlyMessageLimit:number; dailyMessageLimit:number };
+
 /**
  * پلن‌های پیش‌فرض (مقادیر نمونه — ادمین در `/admin/plans` قیمت نهایی را تنظیم می‌کند).
  * هر پیج اینستاگرام اضافه هزینه‌ی واقعی دارد و جداگانه قیمت‌گذاری می‌شود؛
@@ -193,15 +195,34 @@ export class SubscriptionsService implements OnModuleInit {
     await this.db.subscriptionPlan.updateMany({ where: { slug: { in: ['basic', 'business'] } }, data: { active: false } }).catch(() => undefined);
   }
 
+  /** A webhook only needs eligibility and plan limits, not the public plans
+   * list or usage counters on every menu tap. Match status()'s active window. */
+  async botAccess(shopId: string) {
+    const now = new Date();
+    const shop = await this.db.shop.findUniqueOrThrow({
+      where: { id: shopId },
+      select: {
+        trialEndsAt: true,
+        subscriptions: {
+          where: { status: 'ACTIVE', endsAt: { gt: now } },
+          orderBy: { endsAt: 'desc' }, take: 1,
+          select: { plan: { select: { name: true, monthlyMessageLimit: true, dailyMessageLimit: true } } },
+        },
+      },
+    });
+    const plan = shop.subscriptions[0]?.plan ?? null;
+    return { active: Boolean(plan || (shop.trialEndsAt && shop.trialEndsAt > now)), plan };
+  }
+
   /** مصرف پاسخ هوش مصنوعی این ماه/امروز (از پیام‌های بات) در برابر سقف پلن. */
-  async aiUsage(shopId: string) {
+  async aiUsage(shopId: string, knownPlan?: ReplyLimits | null) {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const [usedMonth, usedDay, current] = await Promise.all([
       this.db.chatMessage.count({ where: { shopId, author: 'bot', createdAt: { gte: monthStart } } }),
       this.db.chatMessage.count({ where: { shopId, author: 'bot', createdAt: { gte: dayStart } } }),
-      this.db.subscription.findFirst({ where: { shopId, status: 'ACTIVE', endsAt: { gt: now } }, include: { plan: true }, orderBy: { endsAt: 'desc' } }),
+      knownPlan !== undefined ? {plan:knownPlan} : this.db.subscription.findFirst({ where: { shopId, status: 'ACTIVE', endsAt: { gt: now } }, include: { plan: true }, orderBy: { endsAt: 'desc' } }),
     ]);
     const plan = current?.plan ?? null;
     const monthlyLimit = plan?.monthlyMessageLimit ?? 0;
@@ -215,8 +236,9 @@ export class SubscriptionsService implements OnModuleInit {
   }
 
   /** آیا سقف پاسخ هوش مصنوعی پر شده؟ (برای fallback به پاسخ قالبی) */
-  async aiLimitExceeded(shopId: string): Promise<boolean> {
-    const usage = await this.aiUsage(shopId).catch(() => null);
+  async aiLimitExceeded(shopId: string, knownPlan?: ReplyLimits | null): Promise<boolean> {
+    if (knownPlan === null || (knownPlan && !knownPlan.monthlyMessageLimit && !knownPlan.dailyMessageLimit)) return false;
+    const usage = await this.aiUsage(shopId, knownPlan).catch(() => null);
     return usage?.exceeded ?? false;
   }
 

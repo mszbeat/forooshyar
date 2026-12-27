@@ -24,7 +24,9 @@ import {
   type BotButton,
   type BrainShop,
 } from '../telegram/brain';
-import { addPersonality, resolveReply, type UnderstandResult } from '../ai/understand';
+import { shopReply, handoffConfirmation } from '../ai/shop-reply';
+import { readImage } from '../channels/channel-adapters';
+import { invoiceButtons, isTextReceipt, photoPrompt } from '../orders/checkout';
 import { detectIntents, type IntentId } from '../telegram/understanding';
 import {
   applyInput,
@@ -124,6 +126,7 @@ type Conversation = ChatTarget & {
   username: string;
   profileEnrichedAt: Date | null;
   humanTakeover: boolean;
+  receiptOrderId: string | null;
   draft: unknown;
   clarify: unknown;
 };
@@ -554,7 +557,7 @@ export class InstagramService {
         this.audit.record({ action: 'instagram.unrouted', entity: 'webhook', meta: { accountId: mask(accountId), eventType: 'meta' } });
         continue;
       }
-      if (!(await this.subscriptions.status(shopId)).active) continue;
+      if (!(await this.subscriptions.botAccess(shopId)).active) continue;
       const changes = Array.isArray(entry.changes) ? entry.changes : [];
       for (const changeRaw of changes) {
         const change = (changeRaw ?? {}) as { field?: string; value?: Record<string, unknown> };
@@ -689,7 +692,7 @@ export class InstagramService {
       this.audit.record({ action: 'instagram.unrouted', entity: 'webhook', meta: { accountId: mask(accountId), eventType: payload.event_type ?? null } });
       return { status: 'ignored', reason: 'unrouted_account' };
     }
-    if (!(await this.subscriptions.status(shopId)).active) {
+    if (!(await this.subscriptions.botAccess(shopId)).active) {
       this.audit.record({ action: 'instagram.subscription_expired', entity: 'webhook', shopId, meta: { eventType: payload.event_type ?? null } });
       return { status: 'ignored', reason: 'subscription_expired' };
     }
@@ -703,7 +706,8 @@ export class InstagramService {
     const direct = type === 'messaging' || type === 'messaging_postbacks'
       ? asArray<InstagramMessaging>(extract(payload.data, 'messaging'))
       : [];
-    const items = direct.length > 0 ? direct : collectMessages(payload);
+    // A public comment has a sender and text too. Never reinterpret it as a DM.
+    const items = type === 'comments' ? [] : direct.length > 0 ? direct : collectMessages(payload);
     if (items.length > 0) {
       let replies = 0;
       let handled = 0;
@@ -851,6 +855,22 @@ export class InstagramService {
 
     const text = (item.message?.text ?? item.postback?.title ?? '').trim();
 
+    if (conversation.receiptOrderId) {
+      if (/^(لغو|انصراف|بازگشت)$/.test(text)) {
+        await this.db.telegramConversation.update({where:{id:conversation.id}, data:{receiptOrderId:null}});
+        const sent = await this.send(conversation,'از مرحلهٔ ارسال رسید خارج شدید. سفارش شما تغییری نکرد.');
+        return { status:'handled', replies:sent ? 1 : 0, kind:'receipt_cancelled' };
+      }
+      const attachments = item.message?.attachments as {type?:string; payload?:{url?:string}}[] | undefined;
+      const url = attachments?.find(file=>file?.type==='image')?.payload?.url;
+      if (url && URL.canParse(url) && /(^|\.)(cdninstagram\.com|fbcdn\.net|fbsbx\.com)$/i.test(new URL(url).hostname)) {
+        const image = await readImage(url).catch(()=>null);
+        if (image) return this.telegram.processReceiptPhoto(conversation,image,(message,buttons)=>this.send(conversation,message,buttons));
+      }
+      const sent = await this.send(conversation,photoPrompt+' برای خروج «لغو» را بنویسید.');
+      return { status:'handled', replies:sent ? 1 : 0, kind:'receipt_photo_required' };
+    }
+
     // پست فورواردشده به دایرکت: مشتری پست را share کرده و لینکش در متن یا
     // داخل پیوست آمده. اگر آن پست به محصولی لینک شده باشد، اطلاعات همان
     // محصول (قیمت/موجودی واریانت‌ها) را می‌فرستیم؛ وگرنه به مغز بات می‌رود.
@@ -886,7 +906,7 @@ export class InstagramService {
         ...(displayName ? { firstName: displayName } : {}),
         ...(handle ? { username: handle } : {}),
       },
-      select: { id: true, shopId: true, chatId: true, firstName: true, username: true, profileEnrichedAt: true, humanTakeover: true, draft: true, clarify: true },
+      select: { id: true, shopId: true, chatId: true, firstName: true, username: true, profileEnrichedAt: true, humanTakeover: true, receiptOrderId:true, draft: true, clarify: true },
     });
     return row;
   }
@@ -1040,7 +1060,6 @@ export class InstagramService {
       if (index < 1) return null;
       const variantId = orderVariants[index - 1];
       if (variantId) {
-        await this.logInbound(conversation, rawText);
         return this.startOrder(conversation, variantId);
       }
       if (picks.length > 0) {
@@ -1131,6 +1150,10 @@ export class InstagramService {
    * مدل زبانی (با سقف زمانی) → دستیار فروشنده.
    */
   private async customerMessage(conversation: Conversation, rawText: string): Promise<InstagramHandleResult> {
+    if (isTextReceipt(rawText)) {
+      const sent = await this.send(conversation,photoPrompt);
+      return { status:'handled', replies:sent ? 1 : 0, kind:'receipt_photo_required' };
+    }
     const shop = await this.shop(conversation.shopId);
 
     const command = /^\/(start|help|products|orders|stop)\b/u.exec(rawText);
@@ -1158,7 +1181,7 @@ export class InstagramService {
     // ۱) وسط سفارش: ورودی فقط جواب همان مرحله است.
     const draft = TelegramService.readDraft(conversation.draft);
     if (draft) {
-      const escape = draft.step !== 'confirm' && /^(قیمت|موجودی|ارسال|ساعت)\b/u.test(rawText);
+      const escape = draft.step !== 'confirm' && /^(قیمت|موجودی|ارسال|ساعت)(?:\s|$)/u.test(rawText);
       if (escape) await this.clearDraft(conversation.id);
       else return this.continueOrder(conversation, draft, { text: rawText });
     }
@@ -1184,52 +1207,18 @@ export class InstagramService {
 
     const products = await this.catalog(conversation.shopId);
     const round = TelegramService.clarifyRound(conversation.clarify);
-    let reply: BotReply = composeReply(rawText, shop, products, { round });
-
-    // ۳) مدل زبانی فقط وقتی قاعده‌ها مطمئن نیستند؛ با بودجه‌ی زمانی تا پاسخ
-    //    مشتری پشت یک مدل کند گیر نکند (همان قاعده‌ی تلگرام).
-    let aiOverLimit = false;
-    if (this.ai.enabled && reply.kind !== 'order') {
-      aiOverLimit = await this.subscriptions.aiLimitExceeded(conversation.shopId).catch(() => false);
-      if (aiOverLimit) {
-        await this.telegram.notifyOwner(conversation.shopId, '⚠️ سقف پاسخ هوش مصنوعی پلن شما پر شد؛ تا پایان ماه پاسخ‌های قالبی ارسال می‌شود.').catch(() => false);
-      }
-    }
-    if (this.ai.enabled && reply.kind !== 'order' && !aiOverLimit) {
-      const budget = Number(process.env.AI_REPLY_BUDGET_MS ?? 4000);
-      const history = await this.recentMessages(conversation.shopId, conversation.chatId, 8);
-      const resolved = await withBudget(
-        resolveReply({ ai: this.ai, shop, products, text: rawText, rule: reply, history }),
-        budget,
-        { ...reply, source: 'rules' } as UnderstandResult,
-      );
-      const understood = resolved.kind === 'order' || resolved.kind === 'handoff'
-        ? resolved
-        : await withBudget(
-          addPersonality(this.ai, shop, resolved, rawText),
-          Math.max(1200, budget - 2500),
-          resolved,
-        );
-      if (understood.source !== 'rules') {
-        reply = {
-          kind: understood.kind,
-          reason: understood.reason,
-          text: understood.text,
-          buttons: understood.buttons,
-          parseMode: understood.parseMode ?? reply.parseMode,
-          // `listQuery` باید از پاسخ قاعده‌محور بماند: حالت «فهرست فرستاده‌شده» را
-          // نگه می‌دارد و انتخاب با شماره/صفحه‌ی بعدی به آن وابسته است. از دست
-          // رفتنش یعنی مشتری بعد از فهرست نمی‌تواند «۱» بفرستد.
-          listQuery: reply.listQuery,
-          pageInfo: reply.pageInfo,
-        };
-        this.audit.record({
-          action: understood.source === 'ai_match' ? 'instagram.ai_match'
-            : understood.source === 'ai_polished' ? 'instagram.ai_polished' : 'instagram.ai_answer',
-          entity: 'conversation', entityId: conversation.id, shopId: conversation.shopId,
-          meta: { model: this.ai.model, query: rawText.slice(0, 120) },
-        });
-      }
+    const rule = composeReply(rawText, shop, products, { round });
+    const reply = await shopReply({
+      db:this.db, ai:this.ai, shopId:conversation.shopId, chatId:conversation.chatId, shop, products, text:rawText, rule,
+      limitExceeded:async () => {
+        const over = await this.subscriptions.aiLimitExceeded(conversation.shopId);
+        if (over) await this.telegram.notifyOwner(conversation.shopId, 'سقف پاسخ هوش مصنوعی پلن شما پر شده است.').catch(()=>false);
+        return over;
+      },
+    });
+    if (reply.source !== 'rules') {
+      this.audit.record({ action:'instagram.ai_answer', entity:'conversation', entityId:conversation.id,
+        shopId:conversation.shopId, meta:{ model:this.ai.model } });
     }
 
     const unclear = reply.kind === 'clarify' && (reply.reason ?? '').startsWith('unclear');
@@ -1245,7 +1234,7 @@ export class InstagramService {
           : null;
     await this.db.telegramConversation.update({
       where: { id: conversation.id },
-      data: { clarify: clarifyState ?? Prisma.DbNull },
+      data: { clarify: clarifyState ?? Prisma.DbNull, lastReplySource:reply.kind==='handoff' ? 'handoff' : reply.source==='rules' ? 'fresh' : 'llm' },
     });
 
     // «سفارش» بدون نام محصول: کاتالوگ، بدون حدس.
@@ -1262,12 +1251,13 @@ export class InstagramService {
     // راهنمای مشتری: اول پیشنهاد اپ، بعد راه‌حل جایگزین. دکمه در نسخه‌ی وب
     // اینستاگرام رندر نمی‌شود، پس اگر مشتری وب‌کار است باید بداند بهترین تجربه
     // در اپ است — و اگر همین حالا نمی‌تواند اپ را باز کند، شماره/کد کار می‌کند.
-    const text = picks.length > 1
+    let text = picks.length > 1
       ? `${reply.text}\n\n📱 برای انتخاب با دکمه، این گفتگو را در اپ اینستاگرام باز کنید.`
         + '\nاگر با نسخه‌ی وب هستید، شماره (مثلاً ۱) یا کد محصول را بفرستید.'
       : reply.text;
 
-    await this.logInbound(conversation, rawText);
+    const recorded = await this.logInbound(conversation, rawText);
+    if (recorded && reply.kind === 'handoff') text = handoffConfirmation;
     const sent = await this.send(conversation, text, reply.buttons);
     // در تاریخچه همان چیزی ثبت می‌شود که مشتری **دید** — یعنی متن بدون تگ.
     // اگر HTML مغز بات را ذخیره کنیم، پنل تگ‌های <b>/<code> را عیناً نشان می‌داد.
@@ -1368,6 +1358,9 @@ export class InstagramService {
    */
   private async handlePayload(conversation: Conversation, rawPayload: string): Promise<InstagramHandleResult> {
     const payload = rawPayload.trim();
+    if (/^pay:(?:receipt|amount|card):[0-9a-f-]{36}(?::[0-9a-f-]{36}:\d+)?$/i.test(payload)) {
+      return this.telegram.paymentAction(conversation,payload,text=>this.send(conversation,text));
+    }
     if (payload.startsWith('url:')) {
       const sent = await this.send(conversation, `🔗 ${payload.slice(4)}`);
       return { status: 'handled', replies: sent ? 1 : 0, kind: 'url' };
@@ -1565,7 +1558,7 @@ export class InstagramService {
       await this.cart.clear(conversation.shopId, conversation.chatId);
       await this.clearDraft(conversation.id);
 
-      const methods = await this.paymentMethods.activeForCustomer(conversation.shopId);
+      const methods = await this.paymentMethods.activeForCustomer(conversation.shopId).catch(()=>[]);
       const cardLines = methods.length > 0
         ? methods.map(method => [
             `شماره کارت: ${method.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 ')}`,
@@ -1585,13 +1578,13 @@ export class InstagramService {
         `مبلغ قابل پرداخت: ${order.total.toLocaleString('fa-IR')} تومان`,
         fullAddress(draft),
         '',
-        'برای تکمیل، مبلغ را کارت‌به‌کارت واریز کنید:',
+        methods.length ? 'برای تکمیل، مبلغ را کارت‌به‌کارت واریز کنید:' : '',
         cardLines,
         '',
-        'بعد از واریز، عکس رسید را همین‌جا بفرستید تا سفارش‌تان تأیید شود.',
+        'بعد از واریز، «ارسال رسید» را بزنید و عکس رسید را بفرستید. برای کپی، گزینهٔ مربوط را بزنید و روی عددی که می‌فرستم نگه دارید.',
         'اگر پرداخت نکنید، تا ۲۴ ساعت دیگر لغو و موجودی آزاد می‌شود.',
       ].join('\n');
-      const sent = await this.send(conversation, text);
+      const sent = await this.send(conversation, text, invoiceButtons(conversation.chatId,order,methods));
       await this.telegram.notifyOwner(conversation.shopId, [
         `🧾 <b>سفارش تازه از اینستاگرام</b>`,
         `کد: ${order.code} · مبلغ: ${order.total.toLocaleString('fa-IR')} تومان`,
@@ -1606,11 +1599,9 @@ export class InstagramService {
         await this.send(conversation, error.message+'\nکد دیگری وارد کنید یا «حذف کد» را بفرستید.');
         return {status:'handled',replies:1,kind:'order_invalid_discount'};
       }
-      const message = error instanceof Error ? error.message : 'خطای نامشخص';
-      this.logger.error(`ثبت سفارش اینستاگرام ناموفق: ${message}`);
-      await this.clearDraft(conversation.id);
-      await this.send(conversation, 'ثبت سفارش انجام نشد. سفارش شما را به فروشنده اطلاع دادم.');
-      await this.telegram.notifyOwner(conversation.shopId, `⚠️ ثبت سفارش اینستاگرام ناموفق بود: ${escapeHtml(message)}`).catch(() => false);
+      this.logger.warn('Order processing failed: '+(error instanceof Error ? error.name : 'unknown'));
+      await this.send(conversation, 'نتوانستم ثبت سفارش را بررسی کنم. قبل از تلاش دوباره وضعیت سفارش را از فروشنده بپرسید.');
+      await this.telegram.notifyOwner(conversation.shopId, 'ثبت سفارش اینستاگرام نیاز به بررسی دارد.').catch(() => false);
       return { status: 'handled', replies: 1, kind: 'order_failed' };
     }
   }
@@ -1677,8 +1668,8 @@ export class InstagramService {
     // نه از روی متن کامنت؛ پس قیمت همان محصول را عمومی جواب می‌دهیم.
     const mediaId = (comment.media?.id ?? '').trim();
     if (mediaId && detectIntents(text).some(hit => hit.id === 'price' && hit.score >= 1)) {
-      const replied = await this.replyPriceForPost(shopId, commentId, mediaId);
-      if (replied) return;
+      await this.replyPriceForPost(shopId, commentId, mediaId);
+      return;
     }
 
     const shop = await this.shop(shopId);
@@ -1801,16 +1792,6 @@ export class InstagramService {
     return products.length > 500 ? products.slice(0, 500) : products;
   }
 
-  private async recentMessages(shopId: string, chatId: string, take: number) {
-    const rows = await this.db.chatMessage.findMany({
-      where: { shopId, chatId },
-      orderBy: { createdAt: 'desc' },
-      take,
-      select: { direction: true, text: true },
-    });
-    return rows.reverse().map(row => ({ direction: row.direction === 'in' ? 'in' as const : 'out' as const, text: row.text }));
-  }
-
   private async recentTranscript(conversation: ChatTarget, take: number): Promise<string[]> {
     try {
       const rows = await this.db.chatMessage.findMany({
@@ -1825,7 +1806,7 @@ export class InstagramService {
     }
   }
 
-  private async logInbound(conversation: ChatTarget, text: string): Promise<void> {
+  private async logInbound(conversation: ChatTarget, text: string): Promise<boolean> {
     try {
       await this.db.chatMessage.create({
         data: {
@@ -1837,8 +1818,10 @@ export class InstagramService {
         },
       });
       this.realtime.emitShop(conversation.shopId, 'chat', { chatId: conversation.chatId, author: 'customer', channel: 'instagram' });
+      return true;
     } catch (error) {
       this.logger.warn(`ثبت پیام ورودی اینستاگرام ناموفق: ${error instanceof Error ? error.message : 'unknown'}`);
+      return false;
     }
   }
 
@@ -2164,15 +2147,4 @@ function statusLabel(status: string): string {
     CANCELLED: 'لغوشده',
   };
   return labels[status] ?? status;
-}
-
-/** همان الگوی تلگرام: هرکاری از بودجه رد شد، پاسخ آماده برمی‌گردد. */
-async function withBudget<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const guard = new Promise<T>(resolve => { timer = setTimeout(() => resolve(fallback), ms); });
-  try {
-    return await Promise.race([work.catch(() => fallback), guard]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
 }

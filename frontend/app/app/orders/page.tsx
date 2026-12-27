@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   api,
   ApiError,
-  type ChatMessage,
   type Order,
   type OrderStatus,
   type OrdersSummary,
@@ -34,7 +33,6 @@ import {
   IconMoney,
   IconPackage,
   IconRefresh,
-  IconReply,
   IconSend,
   IconWallet,
   IconX,
@@ -102,18 +100,8 @@ export default function OrdersPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [open, setOpen] = useState<Order | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  // گفتگو با مشتری: تاریخچه + کادر پاسخ
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [reply, setReply] = useState('');
-  const [sending, setSending] = useState(false);
-  // ریپلای: پیامی که فروشنده روی آن «پاسخ» زده است.
-  const [quoting, setQuoting] = useState<ChatMessage | null>(null);
   const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
-  const [flash, setFlash] = useState<string | null>(null);
   const [rowFlash, setRowFlash] = useState<string | null>(null);
-  const chatRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
   const load = useCallback(async () => {
     try {
       const [list, stats, queue] = await Promise.all([
@@ -131,25 +119,11 @@ export default function OrdersPage() {
     }
   }, [toast]);
 
-  // رخداد زنده: هر تغییر سمت سرور (سفارش، پیام، موجودی) همین‌جا بدون رفرش
-  // بازخوانی می‌شود. اگر جزئیات سفارشی باز است، همان هم تازه می‌شود تا وضعیت
-  // «تحویل‌شده»ای که مشتری در تلگرام تأیید کرده، بی‌درنگ روی صفحه بیاید.
-  useRealtime(['order', 'chat', 'stock'], () => {
-    void load();
-    if (open?.id) {
-      api
-        .orderMessages(open.id)
-        .then(setMessages)
-        .catch(() => undefined);
-      api
-        .orders()
-        .then((list) => {
-          const fresh = list.find((item) => item.id === open.id);
-          if (fresh) setOpen(fresh);
-        })
-        .catch(() => undefined);
-    }
-  });
+  useRealtime(['order', 'stock'], () => { void load(); });
+
+  useEffect(() => {
+    setOpen(current => current ? orders.find(item => item.id === current.id) ?? current : null);
+  }, [orders]);
 
   useEffect(() => {
     void load();
@@ -185,39 +159,6 @@ export default function OrdersPage() {
       setOpenId(null);
     }
   }, [openId, orders]);
-
-  // با باز شدن جزئیات، گفتگو هم می‌آید؛ اگر سفارش چت ندارد لازم نیست.
-  useEffect(() => {
-    if (!open?.chatId) {
-      setMessages([]);
-      return;
-    }
-    let alive = true;
-    api
-      .orderMessages(open.id)
-      .then((list) => {
-        if (alive) setMessages(list);
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [open?.id, open?.chatId]);
-
-  async function sendReply() {
-    if (!open || !reply.trim()) return;
-    setSending(true);
-    try {
-      setMessages(await api.sendOrderMessage(open.id, reply.trim(), quoting?.id));
-      setReply('');
-      setQuoting(null);
-      toast.success('پیام برای مشتری رفت', 'در تلگرام مشتری نمایش داده شد.');
-    } catch (problem) {
-      toast.error('ارسال پیام انجام نشد', problem instanceof ApiError ? problem.message : undefined);
-    } finally {
-      setSending(false);
-    }
-  }
 
   const visible = useMemo(() => {
     const normalize = (text: string) =>
@@ -582,7 +523,7 @@ export default function OrdersPage() {
         )}
       </div>
 
-      <Modal open={Boolean(open)} onClose={() => setOpen(null)} title={open ? `سفارش ${open.code}` : ''}>
+      <Modal portal open={Boolean(open)} onClose={() => setOpen(null)} title={open ? `سفارش ${open.code}` : ''}>
         {open && (
           <div className="stack orders-modal-body" style={{ gap: 16 }}>
             <div className="row-between">
@@ -695,115 +636,9 @@ export default function OrdersPage() {
             </div>
 
             {open.chatId && (
-              <div>
-                <div className="row-between" style={{ marginBottom: 8 }}>
-                  <div className="kv-k">💬 گفتگو با مشتری در تلگرام</div>
-                  <span className="badge b-gray">@{open.chatId}</span>
-                </div>
-
-                <div className="chat" ref={chatRef} style={{ maxHeight: 300, overflowY: 'auto' }}>
-                  {messages.length === 0 && (
-                    <div className="small muted" style={{ padding: '6px 2px' }}>
-                      هنوز پیامی رد‌و‌بدل نشده. اولین پیام را بفرستید.
-                    </div>
-                  )}
-                  {messages.map((item) => (
-                    <div
-                      key={item.id}
-                      id={`msg-${item.id}`}
-                      className={`msg ${item.direction === 'in' ? 'in' : 'out'} ${flash === item.id ? 'flash' : ''}`}
-                    >
-                      <span className="msg-actions">
-                        <button
-                          type="button"
-                          className="msg-reply-btn"
-                          onClick={() => {
-                            setQuoting(item);
-                            inputRef.current?.focus();
-                          }}
-                          aria-label="پاسخ به این پیام"
-                        >
-                          <IconReply size={11} />
-                          پاسخ
-                        </button>
-                      </span>
-                      <div className={`bubble ${item.direction === 'in' ? 'bubble-in' : 'bubble-out'}`}>
-                        {/* برچسب نویسنده: پاسخ بات از پاسخ فروشنده جدا دیده شود. */}
-                        {item.direction !== 'in' && (
-                          <span className={`msg-author ${item.author === 'seller' ? 'is-seller' : 'is-bot'}`}>
-                            {item.author === 'seller' ? 'فروشنده' : 'پاسخ خودکار'}
-                          </span>
-                        )}
-                        {item.replyText ? (
-                          <button
-                            type="button"
-                            className={`quote from-${item.replyFrom === 'out' ? 'out' : 'in'}`}
-                            title="رفتن به پیام اصلی"
-                            onClick={() => {
-                              if (!item.replyToId) return;
-                              document
-                                .getElementById(`msg-${item.replyToId}`)
-                                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                              setFlash(item.replyToId);
-                              window.setTimeout(() => setFlash(null), 1200);
-                            }}
-                          >
-                            <span className="quote-body">
-                              <span className="quote-who">{item.replyFrom === 'out' ? 'شما' : 'مشتری'}</span>
-                              <span className="quote-text">{item.replyText}</span>
-                            </span>
-                          </button>
-                        ) : null}
-                        <div>{item.text}</div>
-                        <div className="bubble-meta">
-                          {item.direction === 'in' ? 'مشتری' : item.author === 'seller' ? 'شما' : 'بات'} ·{' '}
-                          {relativeTime(item.createdAt)}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {quoting && (
-                  <div className="composer-reply">
-                    <span className="body">
-                      <span className="who">پاسخ به {quoting.direction === 'in' ? 'مشتری' : 'خودتان'}</span>
-                      <span className="snippet">{quoting.text.slice(0, 90)}</span>
-                    </span>
-                    <button type="button" onClick={() => setQuoting(null)} aria-label="لغو پاسخ">
-                      <IconX size={14} />
-                    </button>
-                  </div>
-                )}
-                <div className="row mt-2" style={{ gap: 8, alignItems: 'stretch' }}>
-                  <input
-                    ref={inputRef}
-                    className="input"
-                    placeholder={quoting ? 'پاسخ شما به این پیام…' : 'پاسخ به مشتری…'}
-                    value={reply}
-                    maxLength={2000}
-                    onChange={(event) => setReply(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter' && !event.shiftKey) {
-                        event.preventDefault();
-                        void sendReply();
-                      }
-                    }}
-                  />
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => void sendReply()}
-                    disabled={sending || !reply.trim()}
-                  >
-                    {sending ? <Spinner size={14} /> : <IconSend size={14} />}
-                    ارسال
-                  </button>
-                </div>
-                <p className="small muted mt-2" style={{ margin: 0 }}>
-                  همین پیام در تلگرام مشتری به‌عنوان «پاسخ فروشنده» می‌آید. در خود بات هم می‌توانید روی اعلان
-                  «پاسخ» بزنید.
-                </p>
-              </div>
+              <Link className="btn btn-outline" href={'/app/conversations?chat=' + encodeURIComponent(open.chatId)}>
+                نمایش صفحه چت کاربر <IconArrowLeft size={16} />
+              </Link>
             )}
 
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>

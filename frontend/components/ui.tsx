@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 import { IconX } from './icons';
 
@@ -9,10 +10,10 @@ export { ToastProvider, useToast } from './craft-toasts';
 /* ------------------------------------------------------------------- Modal */
 
 export function Modal({
-  open, onClose, title, description, children, footer, size = 'md', closeOnBackdrop = true,
+  open, onClose, title, description, children, footer, size = 'md', closeOnBackdrop = true, portal = false,
 }: {
   open: boolean; onClose: () => void; title: string; description?: string;
-  children: ReactNode; footer?: ReactNode; size?: 'md' | 'lg' | 'wide'; closeOnBackdrop?: boolean;
+  children: ReactNode; footer?: ReactNode; size?: 'md' | 'lg' | 'wide'; closeOnBackdrop?: boolean; portal?: boolean;
 }) {
   const dialog = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -48,8 +49,8 @@ export function Modal({
     };
   }, [open]);
 
-  if (!open) return null;
-  return (
+  if (!open || (portal && typeof document === 'undefined')) return null;
+  const overlay = (
     <div className="overlay" onMouseDown={event => { if (closeOnBackdrop && event.target === event.currentTarget) onClose(); }}>
       <div ref={dialog} tabIndex={-1} className={`modal ${size === 'lg' ? 'modal-lg' : size === 'wide' ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
@@ -66,6 +67,7 @@ export function Modal({
       </div>
     </div>
   );
+  return portal ? createPortal(overlay, document.body) : overlay;
 }
 
 /* ------------------------------------------------------------------- Field */

@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomBytes } from 'node:crypto';
 import { DiscountError } from '../discounts/discounts';
-import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
@@ -12,7 +12,7 @@ import { AiService } from '../ai/ai.service';
 import { OrdersService } from '../orders/orders.service';
 import { ShopPaymentMethodsService } from '../payments/shop-payment-methods.service';
 import { type BotButton, answerIntent, clarifyProducts, composeReply, describeProduct, type BrainShop, productButtons } from './brain';
-import { addPersonality, resolveReply, type UnderstandResult } from '../ai/understand';
+import { shopReply, handoffConfirmation } from '../ai/shop-reply';
 import { MAX_CLARIFY_ROUNDS, type IntentId } from './understanding';
 import { applyInput, draftTitle, escapeHtml, fullAddress, promptFor, startDraft, type OrderDraft } from './order-flow';
 import { readTelegramConfig, splitMessage, TelegramClient, type ReplyMarkup } from './telegram.client';
@@ -23,7 +23,9 @@ import { CartService } from '../orders/cart.service';
 import { ReceiptsService } from '../orders/receipts.service';
 import { pickDefaultMethod, shippingCostFor } from '../orders/shipping';
 import { InstagramService } from '../instagram/instagram.service';
-import { BaleAdapter, RubikaAdapter } from '../channels/channel-adapters';
+import { routedConversation } from '../channels/webhook-timing';
+import { invoiceButtons, isTextReceipt, photoPrompt } from '../orders/checkout';
+import { BaleAdapter, RubikaAdapter, inlineButton, largestPhotoId } from '../channels/channel-adapters';
 
 type TelegramChat = { id: number | string; type?: string; username?: string; first_name?: string };
 /** پیامی که این پیام پاسخش است؛ برای «پاسخ فروشنده به مشتری» لازم است. */
@@ -63,7 +65,7 @@ export type IncomingCallback = {
 };
 
 type MenuState = { messageId: string; nonce: string; actions: string[]; busyUntil?: number };
-type MenuScope = { chatId: string; conversationId: string; anchor: string };
+type MenuScope = { chatId: string; conversationId: string; anchor: string; committed?: boolean };
 const homeButtons: BotButton[][] = [
   [{text:'🛍 محصولات',data:'menu:catalog'},{text:'🛒 سبد خرید',data:'cart:view'}],
   [{text:'🚚 ارسال',data:'cl:shipping'},{text:'💳 پرداخت',data:'cl:payment'}],
@@ -160,48 +162,91 @@ export class TelegramService {
     return this.start(chatId, message, code);
   }
 
+  private async conversationFor(chatId: string) {
+    // Stay bound to the connected tenant selected before processing the webhook.
+    const routed = routedConversation.getStore();
+    if (routed?.chatId === chatId) return routed;
+    return this.db.telegramConversation.findFirst({
+      where: { chatId, shop: { is: { active: true } } }, orderBy: { lastSeenAt: 'desc' },
+    });
+  }
+
+  private async removeOrderInput(chatId: string, id: string) {
+    if (chatId.startsWith('rubika:')) {
+      return new RubikaAdapter(process.env.RUBIKA_BOT_TOKEN ?? '').remove(chatId.slice(7),id);
+    }
+    if (!/^[1-9]\d*$/.test(id)) return;
+    if (chatId.startsWith('bale:')) {
+      return new BaleAdapter(process.env.BALE_BOT_TOKEN ?? '').remove(chatId.slice(5),id);
+    }
+    return this.client.deleteMessage(chatId,Number(id));
+  }
+
   /** پیام متنی از بله/روبیکا را به همان موتور سفارش و پاسخ تلگرام می‌سپارد. */
-  async handleMessengerText(chatId: string, text: string): Promise<HandleResult> {
+  async handleMessengerText(chatId: string, text: string, messageId?: string): Promise<HandleResult> {
+    if (routedConversation.getStore()?.receiptOrderId) return this.customerMessage(chatId, text, undefined, messageId);
     const action = actionOf(text);
     if (/^\/?products$/i.test(text.trim()) || action === 'catalog' || action === 'order') return this.catalogMessage(chatId);
     if (/^\/?help$/i.test(text.trim()) || action === 'help') return this.help(chatId);
     if (/^\/?orders$/i.test(text.trim())) return this.myOrders(chatId);
-    return this.customerMessage(chatId, text);
+    return this.customerMessage(chatId, text, undefined, messageId);
   }
 
   async handleMessengerPhotoError(chatId: string): Promise<void> {
     await this.send(chatId, 'نتوانستم فایل تصویر را از پیام‌رسان دریافت کنم. لطفاً رسید را دوباره به‌صورت عکس واضح (JPEG/PNG/WebP و حداکثر ۵ مگابایت) بفرستید.');
   }
 
-  /** Analyze a messenger receipt against the latest pending order and notify both parties. */
+  /** A selected order takes priority. Never guess between two unpaid invoices. */
   async handleMessengerPhoto(chatId: string, image: { buffer: Buffer; mimeType: string }): Promise<HandleResult> {
-    const conversation = await this.db.telegramConversation.findFirst({
-      where: { chatId, shop: { is: { active: true } } },
-      orderBy: { lastSeenAt: 'desc' },
-      select: { shopId: true },
-    });
+    const conversation = await this.conversationFor(chatId);
     if (!conversation) {
       await this.send(chatId, 'برای ثبت رسید، ابتدا از لینک فروشگاه وارد شوید و سفارش‌تان را ثبت کنید.');
       return { status: 'handled', replies: 1, kind: 'receipt_no_conversation' };
     }
 
-    const order = await this.db.order.findFirst({
-      where: { shopId: conversation.shopId, chatId, status: OrderStatus.AWAITING_PAYMENT },
-      orderBy: { createdAt: 'desc' },
+    return this.processReceiptPhoto(conversation, image, (text, buttons) =>
+      buttons ? this.sendWithButtons(chatId,text,buttons) : this.send(chatId,text));
+  }
+
+  async processReceiptPhoto(
+    conversation: { id:string; shopId:string; chatId:string; receiptOrderId:string|null },
+    image: { buffer:Buffer; mimeType:string },
+    reply: (text:string, buttons?:BotButton[][]) => Promise<boolean>,
+  ): Promise<HandleResult> {
+    const { chatId } = conversation;
+    const selected = conversation.receiptOrderId;
+    const pending = await this.db.order.findMany({
+      where: { shopId: conversation.shopId, chatId, status: OrderStatus.AWAITING_PAYMENT,
+        ...(selected ? { id: selected } : {}) },
+      orderBy: { createdAt: 'desc' }, take: 6,
       select: { id: true, code: true, total: true },
     });
+    if (pending.length > 1) {
+      await reply('رسید مربوط به کدام سفارش است؟ سفارش را انتخاب کنید و عکس را دوباره بفرستید.',
+        pending.map(row => [{text:row.code + ' · ' + row.total.toLocaleString('fa-IR') + ' تومان',data:'pay:receipt:' + row.id}]));
+      return { status:'handled', replies:1, kind:'receipt_choose_order' };
+    }
+    const clearSelection = async () => {
+      if (selected) await this.db.telegramConversation.updateMany({
+        where:{id:conversation.id,receiptOrderId:selected},data:{receiptOrderId:null},
+      });
+    };
+    const order = pending[0];
     if (!order) {
-      await this.send(chatId, 'سفارشِ در انتظار پرداختی برای این گفتگو پیدا نشد. اگر سفارش تازه ثبت کرده‌اید، کد سفارش را برای فروشنده بفرستید.');
+      await clearSelection();
+      await reply('سفارشِ در انتظار پرداختی برای این گفتگو پیدا نشد. اگر سفارش تازه ثبت کرده‌اید، کد سفارش را برای فروشنده بفرستید.');
       return { status: 'handled', replies: 1, kind: 'receipt_no_pending_order' };
     }
 
     try {
       // Acknowledge immediately so the customer knows the image arrived while
       // OCR/vision and deterministic bank/order checks run.
-      await this.send(chatId, `🧾 تصویر رسید سفارش ${order.code} دریافت شد؛ در حال تطبیق مبلغ، کارت مقصد و اطلاعات پیش‌فاکتور هستم.`);
+      await reply(`🧾 تصویر رسید سفارش ${order.code} دریافت شد؛ در حال تطبیق مبلغ، کارت مقصد و اطلاعات پیش‌فاکتور هستم.`);
       const receipts = this.moduleRef.get(ReceiptsService, { strict: false });
       const result = await receipts.submitReceipt(conversation.shopId, order.id, image);
-      const channel = await this.db.channel.findFirst({ where: { shopId: conversation.shopId, active: true }, select: { ownerChat: true } });
+      if (result.verdict !== 'REJECTED') await clearSelection().catch(() => this.logger.warn('Receipt state cleanup failed'));
+      this.realtime.emitShop(conversation.shopId, 'order', { id:order.id, reason:'receipt' });
+      const channel = await this.db.channel.findFirst({ where: { shopId: conversation.shopId, active: true }, select: { ownerChat: true } }).catch(() => null);
       if (channel?.ownerChat?.trim()) {
         const label = result.verdict === 'CONFIRMED' ? 'پرداخت با پیش‌فاکتور تطبیق و تأیید شد' : result.verdict === 'REJECTED' ? 'رسید با سفارش تطبیق نداشت' : 'رسید نیازمند بررسی دستی است';
         await this.send(channel.ownerChat.trim(), [
@@ -210,18 +255,18 @@ export class TelegramService {
           `نتیجه بررسی تصویر با هوش مصنوعی و کنترل‌های بانکی: <b>${label}</b>.`,
           `جزئیات: ${escapeHtml(result.reason)}`,
           result.verdict === 'CONFIRMED' ? 'پرداخت ثبت شده است؛ لطفاً برای آماده‌سازی و پیگیری سفارش اقدام کنید.' : 'لطفاً رسید را در پنل بررسی و وضعیت سفارش را پیگیری کنید.',
-        ].join('\\n'));
+        ].join('\n'));
       }
       const customerText = result.verdict === 'CONFIRMED'
-        ? `✅ رسید سفارش ${order.code} با مبلغ پیش‌فاکتور تطبیق و پرداخت تأیید شد. فروشنده برای آماده‌سازی سفارش مطلع شد.`
+        ? `✅ رسید سفارش ${order.code} با مبلغ پیش‌فاکتور تطبیق و پرداخت تأیید شد. وضعیت سفارش را از «سفارش‌های من» ببینید.`
         : result.verdict === 'REJECTED'
           ? `⚠️ رسید سفارش ${order.code} با اطلاعات سفارش تطبیق نداشت. لطفاً مبلغ/کارت مقصد را بررسی و رسید صحیح را ارسال کنید.`
-          : `🕒 رسید سفارش ${order.code} دریافت شد، اما برای تأیید قطعی نیاز به بررسی فروشنده دارد. نتیجه به فروشنده اطلاع داده شد.`;
-      await this.send(chatId, customerText);
+          : `🕒 رسید سفارش ${order.code} دریافت شد، اما برای تأیید قطعی نیاز به بررسی فروشنده دارد. رسید در صف بررسی فروشگاه است.`;
+      await reply(customerText);
       return { status: 'handled', replies: 1, kind: `receipt_${result.verdict.toLowerCase()}` };
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'رسید بررسی نشد.';
-      await this.send(chatId, `نتوانستم رسید را بررسی کنم: ${message} لطفاً تصویر واضح‌تری بفرستید یا با فروشنده تماس بگیرید.`);
+      this.logger.warn('Receipt processing failed: ' + (error instanceof Error ? error.name : 'unknown'));
+      await reply('بررسی رسید انجام نشد. اگر قبلاً رسید را فرستاده‌اید، وضعیت را در «سفارش‌های من» ببینید یا با فروشنده تماس بگیرید.');
       return { status: 'handled', replies: 1, kind: 'receipt_error' };
     }
   }
@@ -272,6 +317,15 @@ export class TelegramService {
     const ownerOf = await this.ownerChannel(chatId);
     if (ownerOf) return this.sellerMessage(ownerOf, chatId, text, message);
 
+    const document = message.document as { mime_type?: string; file_id?: string } | undefined;
+    const photoId = largestPhotoId(message.photo)
+      ?? (document?.mime_type?.startsWith('image/') ? document.file_id : undefined);
+    if (photoId && (!forwarded || (await this.conversationFor(chatId))?.receiptOrderId) && (!message.chat.type || message.chat.type === 'private')) {
+      const image = await this.client.downloadPhoto(photoId).catch(() => null);
+      if (image) return this.handleMessengerPhoto(chatId, image);
+      await this.handleMessengerPhotoError(chatId);
+      return { status:'handled', replies:1, kind:'receipt_download_error' };
+    }
     if (command?.[1] === 'help') return this.help(chatId);
     if (command?.[1] === 'orders') return this.myOrders(chatId);
     if (command?.[1] === 'products') return this.catalogMessage(chatId);
@@ -280,6 +334,7 @@ export class TelegramService {
     // دکمه‌های کیبورد پایین چت: تلگرام فقط متن می‌فرستد، پس اینجا به عملیات
     // واقعی تبدیل می‌شوند (فهرست محصولات، راهنما، وصل‌شدن به فروشنده).
     const action = actionOf(text);
+    if (action && (await this.conversationFor(chatId))?.receiptOrderId) return this.customerMessage(chatId,text,message);
     if (action === 'catalog') return this.catalogMessage(chatId);
     if (action === 'help') return this.help(chatId);
 
@@ -332,7 +387,7 @@ export class TelegramService {
 
     await this.db.telegramConversation.upsert({
       where: { shopId_chatId: { shopId: channel.shopId, chatId } },
-      update: { lastSeenAt: new Date(), username: message.chat.username ?? '', firstName: message.chat.first_name ?? '' },
+      update: { lastSeenAt: new Date(), receiptOrderId:null, username: message.chat.username ?? '', firstName: message.chat.first_name ?? '' },
       create: { shopId: channel.shopId, chatId, username: message.chat.username ?? '', firstName: message.chat.first_name ?? '' },
     });
 
@@ -384,7 +439,7 @@ export class TelegramService {
   }
 
   private async help(chatId: string): Promise<HandleResult> {
-    const conversation = await this.db.telegramConversation.findFirst({ where: { chatId, shop: { is: { active: true } } }, orderBy: { lastSeenAt: 'desc' } });
+    const conversation = await this.conversationFor(chatId);
     const shop = conversation
       ? await this.db.shop.findUnique({
         where: { id: conversation.shopId },
@@ -403,7 +458,7 @@ export class TelegramService {
    * `/products` و دکمه‌ی «محصولات و قیمت‌ها» به همین‌جا می‌رسند.
    */
   private async catalogMessage(chatId: string): Promise<HandleResult> {
-    const conversation = await this.db.telegramConversation.findFirst({ where: { chatId, shop: { is: { active: true } } }, orderBy: { lastSeenAt: 'desc' } });
+    const conversation = await this.conversationFor(chatId);
     if (!conversation) {
       await this.send(chatId, 'برای دیدن محصولات، اول لینک اختصاصی فروشگاه را باز کنید.');
       return { status: 'handled', replies: 1, kind: 'no_conversation' };
@@ -443,20 +498,21 @@ export class TelegramService {
   }
 
   // ---------------------------------------------------------------- مشتری
-  private async customerMessage(chatId: string, text: string, message?: IncomingMessage): Promise<HandleResult> {
-    const conversation = await this.db.telegramConversation.findFirst({ where: { chatId, shop: { is: { active: true } } }, orderBy: { lastSeenAt: 'desc' } });
+  private async customerMessage(chatId: string, text: string, message?: IncomingMessage, sourceId?: string): Promise<HandleResult> {
+    const conversation = await this.conversationFor(chatId);
     if (!conversation) {
       await this.send(chatId, 'برای شروع، لینک اختصاصی فروشگاه را باز کنید.');
       return { status: 'handled', replies: 1, kind: 'no_conversation' };
     }
-    if (!(await this.subscriptions.status(conversation.shopId)).active) {
+    const access = await this.subscriptions.botAccess(conversation.shopId);
+    if (!access.active) {
       await this.send(chatId, 'دورهٔ آزمایشی این فروشگاه به پایان رسیده و پاسخ‌گویی موقتاً متوقف است. اطلاعات شما حفظ شده است.');
       return { status: 'handled', replies: 1, kind: 'subscription_expired' };
     }
 
     // take-over: فروشنده گفتگو را در دست گرفته؛ بات خودکار جواب نمی‌دهد و
     // پیام فقط ثبت می‌شود تا فروشنده از پنل ببیند.
-    if (conversation.humanTakeover) {
+    if (conversation.humanTakeover && !conversation.receiptOrderId && !isTextReceipt(text)) {
       await this.db.chatMessage.create({
         data: { shopId: conversation.shopId, chatId, direction: 'in', author: 'customer', text },
       }).catch(() => undefined);
@@ -464,30 +520,40 @@ export class TelegramService {
       return { status: 'handled', replies: 0, kind: 'human_takeover' };
     }
 
-    const shop = await this.db.shop.findUniqueOrThrow({
-      where: { id: conversation.shopId },
-      select: { id: true, shipping: true, payment: true, workingHours: true, returns: true, handoffMessage: true, name: true, tone: true },
-    });
+    if (conversation.receiptOrderId || isTextReceipt(text)) {
+      if (conversation.receiptOrderId && /^(لغو|انصراف|بازگشت)$/.test(text.trim())) {
+        await this.db.telegramConversation.update({where:{id:conversation.id}, data:{receiptOrderId:null}});
+        await this.send(chatId, 'از مرحلهٔ ارسال رسید خارج شدید. سفارش شما تغییری نکرد.');
+        return { status:'handled', replies:1, kind:'receipt_cancelled' };
+      }
+      await this.send(chatId, photoPrompt + (conversation.receiptOrderId ? ' برای خروج «لغو» را بنویسید.' : ''));
+      return { status:'handled', replies:1, kind:'receipt_photo_required' };
+    }
 
-    await this.db.telegramConversation.update({
-      where: { id: conversation.id },
-      data: { messageCount: { increment: 1 }, lastSeenAt: new Date() },
-    });
-
-    // ۱) اگر وسط سفارش است، ورودی صرفاً جواب همان مرحله است.
     const draft = TelegramService.readDraft(conversation.draft);
     if (draft) {
-      // اگر مشتری صریحاً موضوع را عوض کرد، از سفارش بیرون می‌آییم (به‌جز مرحله‌ی تأیید).
-      const escape = draft.step !== 'confirm' && /^(قیمت|موجودی|ارسال|ساعت)\b/u.test(text);
+      const escape = draft.step !== 'confirm' && /^(قیمت|موجودی|ارسال|ساعت)(?:\s|$)/u.test(text);
       if (escape) {
         await this.db.telegramConversation.update({ where: { id: conversation.id }, data: { draft: Prisma.DbNull } });
       } else {
-        await this.logInbound(conversation.shopId, chatId, text);
-        return this.withMenu(conversation, chatId, () => this.continueOrder(conversation, draft, { text }));
+        const id = sourceId ?? (message && (!message.chat.type || message.chat.type === 'private') ? String(message.message_id) : '');
+        return this.withMenu(conversation, chatId, async () => {
+          const result = await this.continueOrder(conversation, draft, { text });
+          if (id && this.menuScope.getStore()?.committed) {
+            await this.removeOrderInput(chatId,id).catch(() => undefined);
+          }
+          return result;
+        });
       }
     }
 
-    const products = await this.catalog(conversation.shopId);
+    const [shop, products] = await Promise.all([
+      this.db.shop.findUniqueOrThrow({
+        where: { id: conversation.shopId },
+        select: { id: true, shipping: true, payment: true, workingHours: true, returns: true, handoffMessage: true, name: true, tone: true },
+      }),
+      this.catalog(conversation.shopId),
+    ]);
     const forwardSource = message ? TelegramService.forwardSource(message) : '';
 
     // نقل‌قول: مشتری روی یک پیام (معمولاً پیام بات/فروشنده) ریپلای زده است.
@@ -507,83 +573,21 @@ export class TelegramService {
     }
     // چند پیام نامفهوم پشت‌سرهم؟ تا ۳ بار سؤال می‌پرسیم، بعد از آن ارجاع.
     const round = TelegramService.clarifyRound(conversation.clarify);
-    let reply = composeReply(text, shop as BrainShop, products, { round });
-
-    // اگر موتور قاعده‌محور پیام را نفهمید، مدل زبانی (اگر وصل باشد) یک بار
-    // شانس دارد. سفارش و پرداخت هرگز به مدل سپرده نمی‌شوند؛ فقط پاسخ‌دادن.
-    // مدل زبانی وقتی کمک می‌کند که قاعده‌ها «نفهمیدم» یا «داده‌اش را ندارم» بدهند.
-    // پاسخ روشنِ قاعده‌محور و مسیر سفارش هرگز با مدل جایگزین نمی‌شود.
-    // فقط وقتی قاعده‌محور مطمئن نیست. `resolveReply` خودش تشخیص می‌دهد
-    // «پیدا نشد» یعنی محصول نبوده یا مشتری با واژه‌ی دیگری گفته است.
-    // بودجه‌ی زمانی مدل: پاسخ باید سریع برسد (درخواست کاربر).
-    // بدون این سقف، یک مدل کند تا AI_TIMEOUT_MS (۱۲ ثانیه) مشتری را منتظر
-    // نگه می‌داشت. با سقف ۴ ثانیه، بدترین حالت هم پاسخ قاعده‌محورِ آماده است.
-    // سقف پاسخ هوش مصنوعی پلن (تسک ۹): پر باشد، پاسخ قالبی (قاعده‌محور) می‌ماند
-    // و فروشنده یک‌بار مطلع می‌شود.
-    let aiOverLimit = false;
-    if (this.ai.enabled && reply.kind !== 'order') {
-      aiOverLimit = await this.subscriptions.aiLimitExceeded(conversation.shopId).catch(() => false);
-      if (aiOverLimit) {
-        await this.notifyOwner(conversation.shopId, '⚠️ سقف پاسخ هوش مصنوعی پلن شما پر شد؛ تا پایان ماه پاسخ‌های قالبی ارسال می‌شود. برای افزایش سقف، پلن را ارتقا دهید.').catch(() => false);
-      }
-    }
-    if (this.ai.enabled && reply.kind !== 'order' && !aiOverLimit) {
-      // Rubika replies prioritize latency: keep the AI clarification budget short
-      // and avoid a second sequential personality-polish call on that platform.
-      const budget = Number(chatId.startsWith('rubika:')
-        ? process.env.RUBIKA_AI_REPLY_BUDGET_MS ?? 3500
-        : process.env.AI_REPLY_BUDGET_MS ?? 4000);
-      const history = await this.recentMessages(conversation.shopId, chatId, 8);
-      const aiStarted = Date.now();
-      const resolved = await this.withBudget(
-        resolveReply({ ai: this.ai, shop: shop as BrainShop, products, text, rule: reply, history }),
-        budget,
-        {...reply,source:'rules' as const},
-      ) as UnderstandResult;
-      // لایه‌ی دوم: همان پاسخ (قاعده‌محور، تطبیق محصول، یا پاسخ مدل) با لحن
-      // فروشگاه بازنویسی می‌شود؛ داده و ساختار با نگهبان قفل است. مسیر سفارش و
-      // ارجاع از این لایه بیرون‌اند.
-      // بازنویسی لحن (همان قابلیتِ «پاسخ با لحن فروشگاه») ولی با سقف زمانی:
-      // اگر مدل دیر کند، متن آماده **همین حالا** می‌رود. مسیر سفارش و ارجاع
-      // از این لایه بیرون‌اند تا داده و مرحله دست‌نخورده بماند.
-      const understood = resolved.kind === 'order' || resolved.kind === 'handoff' || budget - (Date.now() - aiStarted) < 500
-        ? resolved
-        : await this.withBudget(
-          addPersonality(this.ai, shop as BrainShop, resolved, text),
-          Math.max(500, budget - (Date.now() - aiStarted)),
-          resolved,
-        ) as UnderstandResult;
-
-      if (understood.source !== 'rules') {
-        // `parseMode` باید همراه پاسخ بماند؛ اگر جا بیفتد، تگ‌های <b>/<i>/<code>
-        // عیناً در تلگرام نمایش داده می‌شوند (باگ گزارش‌شده).
-        reply = {
-          kind: understood.kind,
-          reason: understood.reason,
-          text: understood.text,
-          buttons: understood.buttons,
-          parseMode: understood.parseMode ?? reply.parseMode,
-          listQuery: understood.listQuery ?? reply.listQuery,
-          pageInfo: understood.pageInfo ?? reply.pageInfo,
-        };
-        this.audit.record({
-          action: understood.source === 'ai_match'
-            ? 'telegram.ai_match'
-            : understood.source === 'ai_polished'
-              ? 'telegram.ai_polished'
-              : 'telegram.ai_answer',
-          entity: 'conversation', entityId: conversation.id, shopId: conversation.shopId,
-          meta: { model: this.ai.model, match: understood.ai?.match, keywords: understood.ai?.keywords, query: text.slice(0, 120) },
-        });
-      } else if (understood.ai?.skip) {
-        this.audit.record({
-          action: 'telegram.ai_skipped', entity: 'conversation', entityId: conversation.id,
-          shopId: conversation.shopId, meta: { reason: understood.ai.skip },
-        });
-      }
+    const rule = composeReply(text, shop as BrainShop, products, { round });
+    const reply = await shopReply({
+      db:this.db, ai:this.ai, shopId:conversation.shopId, chatId, shop, products, text, rule,
+      limitExceeded:async () => {
+        const over = await this.subscriptions.aiLimitExceeded(conversation.shopId,access.plan);
+        if (over) await this.notifyOwner(conversation.shopId, 'سقف پاسخ هوش مصنوعی پلن شما پر شده است.').catch(()=>false);
+        return over;
+      },
+    });
+    if (reply.source !== 'rules') {
+      this.audit.record({ action:'telegram.ai_answer', entity:'conversation', entityId:conversation.id,
+        shopId:conversation.shopId, meta:{ model:this.ai.model } });
     }
 
-    if (process.env.DEBUG_CLARIFY) this.logger.debug(`clarify round=${round} text=${text} kind=${reply.kind} reason=${reply.reason}`);
+    if (process.env.DEBUG_CLARIFY) this.logger.debug(`clarify round=${round} kind=${reply.kind} reason=${reply.reason}`);
 
     // پاسخ روشن → شمارنده‌ی «نفهمیدم» صفر می‌شود؛ سؤال روشن‌کننده → یکی جلو.
     const unclear = reply.kind === 'clarify' && (reply.reason ?? '').startsWith('unclear');
@@ -596,7 +600,7 @@ export class TelegramService {
         : null;
     await this.db.telegramConversation.update({
       where: { id: conversation.id },
-      data: { clarify: clarifyState ?? Prisma.DbNull },
+      data: { lastReplySource:reply.kind==='handoff' ? 'handoff' : reply.source==='rules' ? 'fresh' : 'llm', clarify: clarifyState ?? Prisma.DbNull, messageCount: { increment: 1 }, lastSeenAt: new Date() },
     });
 
     let replies = 0;
@@ -607,14 +611,18 @@ export class TelegramService {
     }
 
     // پیام مشتری برای تاریخچه‌ی گفتگو (پنل و /chat) ثبت می‌شود.
-    await this.logInbound(conversation.shopId, chatId, text, quoted);
-
-    const lines = [reply.text];
-    if (forwardSource && reply.kind === 'handoff') {
+    const recorded = await this.logInbound(conversation.shopId, chatId, text, quoted);
+    const lines = [recorded && reply.kind === 'handoff' ? handoffConfirmation : reply.text];
+    if (!recorded && forwardSource && reply.kind === 'handoff') {
       lines.unshift(`این پست از «${forwardSource}» است، ولی محصولش را در کاتالوگ فروشگاه پیدا نکردم.`);
     }
     const outbound = lines.join('\n');
-    if (await this.sendWithButtons(chatId, outbound, reply.buttons?.length ? [...reply.buttons, homeBack] : undefined, reply.parseMode)) {
+    const choices = reply.buttons?.length ? [...reply.buttons, homeBack]
+      : reply.kind === 'handoff' ? undefined
+      : reply.kind === 'clarify' ? [homeButtons[0],homeButtons[3]]
+      : /ارسال|پرداخت|سفارش/.test(text) ? [homeButtons[3],homeBack]
+      : [[{text:'محصولات فروشگاه',data:'menu:catalog'}, {text:'منوی اصلی',data:'menu:home'}]];
+    if (await this.sendWithButtons(chatId, outbound, choices, reply.parseMode)) {
       replies += 1;
       // پاسخ بات هم در تاریخچه می‌نشیند؛ وگرنه پنل فقط نیمی از گفتگو را نشان
       // می‌داد و فروشنده نمی‌دانست بات چه گفته است (درخواست کاربر).
@@ -681,7 +689,7 @@ export class TelegramService {
    * پیام هم کپی می‌شود تا در پنل، نقل‌قول بالای پیام دیده شود — همان کاری که
    * خود تلگرام انجام می‌دهد.
    */
-  private async logInbound(shopId: string, chatId: string, text: string, reply?: { text: string; from: string } | null): Promise<void> {
+  private async logInbound(shopId: string, chatId: string, text: string, reply?: { text: string; from: string } | null): Promise<boolean> {
     try {
       const saved = await this.db.chatMessage.create({
         data: {
@@ -693,27 +701,10 @@ export class TelegramService {
       });
       this.realtime.emitShop(shopId, 'chat', { chatId, messageId: saved.id, author: 'customer' });
       this.realtime.emitAdmin('chat', { shopId, chatId });
+      return true;
     } catch (error) {
-      this.logger.warn(`ثبت پیام مشتری ناموفق: ${error instanceof Error ? error.message : 'unknown'}`);
-    }
-  }
-
-  /**
-   * اجرای یک کار اختیاری با بودجه‌ی زمانی.
-   *
-   * اگر مدل دیر کند، به‌جای انتظار، `fallback` برمی‌گردد — که همیشه یک پاسخ
-   * آماده و درست است. عمداً promise را cancel نمی‌کنیم (fetch داخلی خودش
-   * AbortSignal دارد)؛ فقط دیگر منتظرش نمی‌مانیم.
-   */
-  private async withBudget<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
-    let timer: NodeJS.Timeout | undefined;
-    const guard = new Promise<T>(resolve => {
-      timer = setTimeout(() => resolve(fallback), ms);
-    });
-    try {
-      return await Promise.race([work.catch(() => fallback), guard]);
-    } finally {
-      if (timer) clearTimeout(timer);
+      this.logger.warn('ثبت پیام مشتری ناموفق بود');
+      return false;
     }
   }
 
@@ -799,18 +790,6 @@ export class TelegramService {
     return products.length > 500 ? products.slice(0, 500) : products;
   }
 
-  /** چند پیام آخر گفتگو، برای زمینه‌ی مدل زبانی. */
-  private async recentMessages(shopId: string, chatId: string, take: number) {
-    const rows = await this.db.chatMessage.findMany({
-      where: { shopId, chatId },
-      orderBy: { createdAt: 'desc' },
-      take,
-      select: { direction: true, text: true },
-    });
-    return rows.reverse().map(row => ({ direction: row.direction === 'in' ? 'in' as const : 'out' as const, text: row.text }));
-  }
-
-  // ------------------------------------------------------------- دکمه‌های inline
   private async handleCallback(callback: IncomingCallback): Promise<HandleResult> {
     const chatId = String(callback.message?.chat.id ?? callback.from.id);
     let data = callback.data ?? '';
@@ -819,12 +798,12 @@ export class TelegramService {
       await this.client.answerCallbackQuery(callback.id).catch(() => undefined);
     }
 
-    const conversation = await this.db.telegramConversation.findFirst({ where: { chatId, shop: { is: { active: true } } }, orderBy: { lastSeenAt: 'desc' } });
+    const conversation = await this.conversationFor(chatId);
     if (!conversation) {
       await this.send(chatId, 'برای شروع، لینک اختصاصی فروشگاه را باز کنید.');
       return { status: 'handled', replies: 1, kind: 'no_conversation' };
     }
-    if (conversation.humanTakeover || !(await this.subscriptions.status(conversation.shopId)).active) return {status:'ignored',reason:'automation_unavailable'};
+    if (conversation.humanTakeover || !(await this.subscriptions.botAccess(conversation.shopId)).active) return {status:'ignored',reason:'automation_unavailable'};
     const state = menuState(conversation.interactiveState);
     const encoded = /^i:([a-f0-9]{12}):(\d+)$/.exec(data);
     if (encoded) {
@@ -834,6 +813,7 @@ export class TelegramService {
       // Legacy menus cannot change a newly versioned order. Restock notices are independent.
       return {status:'ignored',reason:'stale_menu'};
     }
+    if (!encoded && data.startsWith('pay:')) return {status:'ignored', reason:'stale_menu'};
     const sourceId = String(callback.message?.message_id ?? '');
     if (encoded && state?.messageId && sourceId && !chatId.startsWith('rubika:') && sourceId !== state.messageId) return {status:'ignored',reason:'wrong_menu'};
     // Legacy standalone restock notices must not replace another menu.
@@ -848,14 +828,48 @@ export class TelegramService {
     const locked:MenuState = {...(state ?? {messageId:'',nonce:'',actions:[]}),busyUntil:Date.now()+60000};
     const lock = await this.db.telegramConversation.updateMany({where:{id:conversation.id,interactiveState:{equals:raw === null ? Prisma.DbNull : raw as Prisma.InputJsonValue}},data:{interactiveState:locked,lastSeenAt:new Date()}});
     if (!lock.count) return {status:'ignored',reason:'menu_changed'};
-    try { return await this.menuScope.run({chatId,conversationId:conversation.id,anchor:anchor ?? state?.messageId ?? ''},run); }
-    finally { await this.db.telegramConversation.updateMany({where:{id:conversation.id,interactiveState:{equals:locked}},data:{interactiveState:state ? {...state,busyUntil:0} : Prisma.DbNull}}); }
+    const scope: MenuScope = {chatId,conversationId:conversation.id,anchor:anchor ?? state?.messageId ?? ''};
+    try { return await this.menuScope.run(scope,run); }
+    finally { if (!scope.committed) await this.db.telegramConversation.updateMany({where:{id:conversation.id,interactiveState:{equals:locked}},data:{interactiveState:state ? {...state,busyUntil:0} : Prisma.DbNull}}); }
+  }
+
+  async paymentAction(
+    conversation: { id:string; shopId:string; chatId:string },
+    data: string,
+    reply: (value:string) => Promise<boolean>,
+  ): Promise<HandleResult> {
+    const { chatId } = conversation;
+    const [, action, orderId, methodId, version] = data.split(':');
+    const order = await this.db.order.findFirst({
+      where: { id: orderId, shopId: conversation.shopId, chatId, status:'AWAITING_PAYMENT' },
+      select: { id:true, code:true, total:true },
+    });
+    if (!order) {
+      await reply('این سفارش در انتظار پرداخت نیست. وضعیت سفارش‌ها را بررسی کنید.');
+      return { status:'handled', replies:1, kind:'receipt_unavailable' };
+    }
+    // A separate message keeps the original invoice and its buttons usable.
+    let value = '';
+    if (action === 'receipt') {
+      await this.db.telegramConversation.update({where:{id:conversation.id},data:{receiptOrderId:order.id}});
+      value = 'سفارش ' + order.code + ' · ' + photoPrompt + ' برای خروج «لغو» را بنویسید.';
+    } else if (action === 'amount') {
+      value = String(order.total);
+    } else if (action === 'card') {
+      const cards = await this.paymentMethods.activeForCustomer(conversation.shopId);
+      value = cards.find(card => card.id === methodId && card.version === Number(version))?.cardNumber ?? 'اطلاعات این کارت تغییر کرده است. از فروشنده راهنمایی بگیرید.';
+    }
+    const sent = value && await reply(value);
+    return { status:'handled', replies:sent ? 1 : 0, kind:'pay_' + action };
   }
 
   private async dispatchCallback(conversation: import('@prisma/client').TelegramConversation, chatId:string, data:string):Promise<HandleResult> {
+    if (data.startsWith('pay:')) {
+      return this.paymentAction(conversation, data, text => this.sendPart(chatId,text));
+    }
     if(data==='menu:home'){
       const shop=await this.db.shop.findUniqueOrThrow({where:{id:conversation.shopId},select:{name:true}});
-      await this.db.telegramConversation.update({where:{id:conversation.id},data:{draft:Prisma.DbNull}});
+      await this.db.telegramConversation.update({where:{id:conversation.id},data:{draft:Prisma.DbNull,receiptOrderId:null}});
       const ok=await this.sendWithButtons(chatId,welcomeText({name:shop.name,capabilities:[]}),homeButtons,'HTML');
       return {status:'handled',replies:ok?1:0,kind:'menu'};
     }
@@ -863,8 +877,10 @@ export class TelegramService {
     if(data==='menu:help')return this.help(chatId);
     if(data==='menu:orders')return this.myOrders(chatId);
     if(data==='menu:human'){
-      await this.db.telegramConversation.update({where:{id:conversation.id},data:{draft:Prisma.DbNull}});
-      return this.customerMessage(chatId,'صحبت با فروشنده');
+      const cleared = await this.db.telegramConversation.update({
+        where:{id:conversation.id},data:{draft:Prisma.DbNull,receiptOrderId:null},
+      });
+      return routedConversation.run(cleared,()=>this.customerMessage(chatId,'صحبت با فروشنده'));
     }
     if(data==='cart:view'||data.startsWith('cart:more:')||data.startsWith('cart:less:')){
       if(data!=='cart:view'){
@@ -931,11 +947,13 @@ export class TelegramService {
     // دکمه‌های «منظورتان کدام است؟»
     if (data.startsWith('cl:')) {
       const intent = data.slice(3) as IntentId;
-      const shop = await this.db.shop.findUniqueOrThrow({
-        where: { id: conversation.shopId },
-        select: { id: true, shipping: true, payment: true, workingHours: true, returns: true, handoffMessage: true, name: true, tone: true },
-      });
-      const products = await this.catalog(conversation.shopId);
+      const [shop,products] = await Promise.all([
+        this.db.shop.findUniqueOrThrow({
+          where: { id: conversation.shopId },
+          select: { id: true, shipping: true, payment: true, workingHours: true, returns: true, handoffMessage: true, name: true, tone: true },
+        }),
+        this.catalog(conversation.shopId),
+      ]);
       const answer = answerIntent(intent, shop as BrainShop, products);
       await this.db.telegramConversation.update({ where: { id: conversation.id }, data: { clarify: Prisma.DbNull } });
       if (!answer) {
@@ -1180,9 +1198,7 @@ export class TelegramService {
     return { status: 'handled', replies: sent ? 1 : 0, kind: outcome.kind === 'invalid' ? 'order_invalid' : 'order_step' };
   }
 
-  /** ساخت سفارش + راهنمای کارت‌به‌کارت. موجودی همین‌جا رزرو می‌شود.
-   * پرداخت مشتری نهایی همیشه کارت‌به‌کارت است؛ درگاه آنلاین فقط برای
-   * فروش پلن/اعتبار به فروشنده است. فلو کامل رسید در فاز V2-3 می‌آید. */
+  /** ساخت سفارش و نمایش کارت‌ها پس از رزرو موجودی. */
   private async finishOrder(
     conversation: { id: string; shopId: string; chatId: string },
     draft: OrderDraft,
@@ -1210,9 +1226,12 @@ export class TelegramService {
         expectedCouponDiscount: draft.couponDiscount,
       });
       await this.cart.clear(conversation.shopId, conversation.chatId);
-      await this.db.telegramConversation.update({ where: { id: conversation.id }, data: { draft: Prisma.DbNull } });
+      await this.db.telegramConversation.update({ where: { id: conversation.id }, data: { draft: Prisma.DbNull, receiptOrderId: null } });
 
-      const methods = await this.paymentMethods.activeForCustomer(conversation.shopId);
+      const methods = await this.paymentMethods.activeForCustomer(conversation.shopId).catch(() => {
+        this.logger.warn('Payment methods unavailable after order creation');
+        return [];
+      });
       const cardLines = methods.length > 0
         ? methods.map(method => [
             `💳 شماره کارت: <code>${escapeHtml(method.cardNumber.replace(/(\d{4})(?=\d)/g, '$1 '))}</code>`,
@@ -1222,7 +1241,7 @@ export class TelegramService {
           ].filter(Boolean).join('\n')).join('\n\n')
         : 'شماره کارت فروشگاه هنوز ثبت نشده است؛ فروشنده به‌زودی اطلاعات پرداخت را می‌فرستد.';
 
-      const sent = await this.send(
+      const sent = await this.sendWithButtons(
         conversation.chatId,
         [
           '🧾 <b>سفارش شما ساخته شد</b>',
@@ -1234,12 +1253,15 @@ export class TelegramService {
           `💰 مبلغ قابل پرداخت: <b>${order.total.toLocaleString('fa-IR')} تومان</b>`,
           `📍 ${escapeHtml(fullAddress(draft))}`,
           '',
-          'برای تکمیل، مبلغ را کارت‌به‌کارت واریز کنید:',
+          methods.length ? 'برای تکمیل، مبلغ را کارت‌به‌کارت واریز کنید:' : '',
           cardLines,
           '',
-          'بعد از واریز، عکس رسید را همین‌جا بفرستید تا سفارش‌تان تأیید شود.',
+          'بعد از واریز، «ارسال رسید» را بزنید و عکس رسید را برای بررسی بفرستید.',
+          ...(conversation.chatId.startsWith('rubika:') ? ['برای کپی، دکمهٔ مربوط را بزنید و روی عددی که می‌فرستم نگه دارید.'] : []),
           '<i>اگر پرداخت نکنید، تا ۲۴ ساعت دیگر لغو و موجودی آزاد می‌شود.</i>',
         ].join('\n'),
+        invoiceButtons(conversation.chatId, order, methods),
+        'HTML',
       );
 
       this.audit.record({
@@ -1256,16 +1278,16 @@ export class TelegramService {
         return {status:'handled',replies:1,kind:'order_invalid_discount'};
       }
       await this.db.telegramConversation.update({ where: { id: conversation.id }, data: { draft: Prisma.DbNull } });
-      const message = error instanceof Error ? error.message : 'سفارش ثبت نشد.';
+      const message = error instanceof ConflictException || error instanceof BadRequestException ? error.message : 'وضعیت را در «سفارش‌های من» بررسی کنید و در صورت نیاز با فروشنده تماس بگیرید.';
       this.logger.warn(`ثبت سفارش ناموفق (${conversation.shopId}): ${message}`);
-      await this.send(conversation.chatId, `سفارش ثبت نشد: ${message}\nاگر موجودی تمام شده، فروشنده به‌زودی به‌روزش می‌کند.`);
+      await this.send(conversation.chatId, message);
       return { status: 'handled', replies: 1, kind: 'order_failed' };
     }
   }
 
   /** /orders — سفارش‌های همین چت. */
   private async myOrders(chatId: string): Promise<HandleResult> {
-    const conversation = await this.db.telegramConversation.findFirst({ where: { chatId, shop: { is: { active: true } } }, orderBy: { lastSeenAt: 'desc' } });
+    const conversation = await this.conversationFor(chatId);
     if (!conversation) {
       await this.send(chatId, 'برای شروع، لینک اختصاصی فروشگاه را باز کنید.');
       return { status: 'handled', replies: 1, kind: 'no_conversation' };
@@ -1290,7 +1312,10 @@ export class TelegramService {
       `${order.code} · ${labels[order.status]} · ${order.total.toLocaleString('fa-IR')} تومان`,
       order.items.map(item => `   • ${item.title}${item.spec ? ` (${item.spec})` : ''} × ${item.quantity.toLocaleString('fa-IR')}`).join('\n'),
     ].join('\n'));
-    await this.sendWithButtons(chatId, ['🧾 سفارش‌های شما:', '', lines.join('\n\n')].join('\n'),[homeBack]);
+    const unpaid = orders.filter(order => order.status === 'AWAITING_PAYMENT');
+    await this.sendWithButtons(chatId, ['🧾 سفارش‌های شما:', '', lines.join('\n\n')].join('\n'),[
+      ...unpaid.map(order => [{ text:'ارسال رسید ' + order.code, data:'pay:receipt:' + order.id }]), homeBack,
+    ]);
     return { status: 'handled', replies: 1, kind: 'orders' };
   }
 
@@ -1623,16 +1648,16 @@ export class TelegramService {
     if (!buttons?.length && scope?.chatId !== chatId) return this.send(chatId,text,undefined,parseMode);
     const conversation = scope?.chatId === chatId
       ? {id:scope.conversationId}
-      : await this.db.telegramConversation.findFirst({where:{chatId,shop:{is:{active:true}}},orderBy:{lastSeenAt:'desc'},select:{id:true}});
+      : await this.conversationFor(chatId);
     // A fresh user question begins a fresh menu; only a button/checkout step edits the previous one.
-    if (!conversation) return this.send(chatId,text,buttons?.length?{inline_keyboard:buttons.map(row=>row.map(b=>b.url?{text:b.text,url:b.url}:{text:b.text,callback_data:b.data??''}))}:undefined,parseMode);
+    if (!conversation) return this.send(chatId,text,buttons?.length?{inline_keyboard:buttons.map(row=>row.map(inlineButton))}:undefined,parseMode);
     const nonce=randomBytes(6).toString('hex');
     const actions:string[]=[];
-    const encoded=(buttons??[]).map(row=>row.map(b=>b.url?b:{...b,data:`i:${nonce}:${actions.push(b.data??'')-1}`}));
+    const encoded=(buttons??[]).map(row=>row.map(b=>b.url||b.copyText?b:{...b,data:`i:${nonce}:${actions.push(b.data??'')-1}`}));
     const anchor=scope?.chatId===chatId?scope.anchor:'';
     const external=chatId.startsWith('bale:')?new BaleAdapter((process.env.BALE_BOT_TOKEN??'').trim()):chatId.startsWith('rubika:')?new RubikaAdapter((process.env.RUBIKA_BOT_TOKEN??'').trim()):null;
     const target=external?chatId.slice(chatId.indexOf(':')+1):chatId;
-    const markup:ReplyMarkup={inline_keyboard:encoded.map(row=>row.map(b=>b.url?{text:b.text,url:b.url}:{text:b.text,callback_data:b.data??''}))};
+    const markup:ReplyMarkup={inline_keyboard:encoded.map(row=>row.map(inlineButton))};
     const parts=splitMessage(text);
     let id='';
     if(anchor&&parts.length===1){
@@ -1663,7 +1688,7 @@ export class TelegramService {
     }
     // Store server-side actions, not user-supplied payloads; every revision invalidates the last one.
     await this.db.telegramConversation.update({where:{id:conversation.id},data:{interactiveState:encoded.length?{messageId:id,nonce,actions}:Prisma.DbNull}});
-    if(scope?.chatId===chatId)scope.anchor=id;
+    if(scope?.chatId===chatId){ scope.anchor=id; scope.committed=true; }
     return true;
   }
 
@@ -1726,7 +1751,7 @@ export class TelegramService {
       const keyboard = replyMarkup && 'keyboard' in replyMarkup
         ? replyMarkup.keyboard.map(row => row.map(button => ({ text: button.text, data: button.text })))
         : replyMarkup && 'inline_keyboard' in replyMarkup
-          ? replyMarkup.inline_keyboard.map(row => row.map(button => ({ text: button.text, data: button.callback_data, url: button.url })))
+          ? replyMarkup.inline_keyboard.map(row => row.map(button => ({ text: button.text, data: button.callback_data, url: button.url, copyText: button.copy_text?.text })))
           : undefined;
       const result = await adapter.send({ chatId: chatId.slice(chatId.indexOf(':') + 1), text, parseMode: mode, buttons: keyboard });
       if (!result.ok) this.logger.warn(`ارسال پیام به ${chatId.startsWith('bale:') ? 'بله' : 'روبیکا'} ناموفق بود: ${result.error}`);

@@ -7,7 +7,7 @@ import {
 } from './understanding';
 
 /** دکمه‌ی inline تلگرام؛ یا callback (data) یا لینک (url) — نه هر دو. */
-export type BotButton = { text: string; data?: string; url?: string };
+export type BotButton = { text: string; data?: string; url?: string; copyText?: string };
 
 export type BotReply = {
   text: string;
