@@ -50,10 +50,21 @@ export class CartService {
 
   /** اعتبارسنجی موجودی همه‌ی اقلام (قبل از ثبت سفارش). */
   async validate(shopId: string, items: CartItem[]): Promise<void> {
+    const quantities = new Map<string, number>();
     for (const item of items) {
-      const variant = await this.db.variant.findFirst({ where: { shopId, id: item.variantId }, select: { stock: true, active: true } });
+      if (!Number.isInteger(item.quantity) || item.quantity < 1) throw new BadRequestException('تعداد نامعتبر است');
+      quantities.set(item.variantId, (quantities.get(item.variantId) ?? 0) + item.quantity);
+    }
+    if (!quantities.size) return;
+    const variants = await this.db.variant.findMany({
+      where: { shopId, id: { in: [...quantities.keys()] }, product: { active: true } },
+      select: { id: true, stock: true, active: true },
+    });
+    const byId = new Map(variants.map(row => [row.id, row]));
+    for (const [id, quantity] of quantities) {
+      const variant = byId.get(id);
       if (!variant || !variant.active) throw new BadRequestException('یکی از اقلام سبد دیگر موجود نیست');
-      if (variant.stock < item.quantity) throw new BadRequestException('موجودی یکی از اقلام کافی نیست');
+      if (variant.stock < quantity) throw new BadRequestException('موجودی یکی از اقلام کافی نیست');
     }
   }
 

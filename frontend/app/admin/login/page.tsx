@@ -33,8 +33,7 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     if (adminToken.get()) adminApi.me().then(identity => identity.mustChangePassword ? setMustChange(true) : router.replace('/admin')).catch(() => adminToken.clear());
-    const timer=window.setTimeout(() => emailRef.current?.focus({preventScroll:true}), 300);
-    return ()=>window.clearTimeout(timer);
+    if (document.activeElement === document.body && !matchMedia('(pointer:coarse)').matches) emailRef.current?.focus({preventScroll:true});
   }, [router]);
 
   const [mustChange, setMustChange] = useState(false);
@@ -154,7 +153,7 @@ export default function AdminLoginPage() {
               />
             </Field>
 
-            <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy}>
+            <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy} aria-busy={busy}>
               {busy ? <Spinner size={16} /> : <IconArrowLeft size={16} />}
               ذخیره و ورود به اتاق کنترل
             </button>
@@ -209,7 +208,7 @@ export default function AdminLoginPage() {
             </div>
           </Field>
 
-          <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy}>
+          <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy} aria-busy={busy}>
             {busy ? <Spinner size={16} /> : <IconArrowLeft size={16} />}
             ورود به اتاق کنترل
           </button>

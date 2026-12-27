@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import Link from '@/components/navigation-link';
 import { useParams, useRouter } from 'next/navigation';
 import { checkoutDestination, MONTH_CHIPS, durationDiscountPercent, plansApi, type Plan, type Quote } from '@/lib/plans';
 import { toman } from '@/lib/format';
+import { readDraft, saveDraft } from '@/lib/drafts';
 import { useAuth } from '@/lib/auth';
 import {
   IconArrowLeft,
@@ -27,6 +28,8 @@ export default function PlanDetailPage() {
   const router = useRouter();
   const { token, ready } = useAuth();
 
+  const draftKey = 'seller.plan.' + params.slug;
+  const [restored, setRestored] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [months, setMonths] = useState(1);
@@ -34,6 +37,7 @@ export default function PlanDetailPage() {
   const [orderSms, setOrderSms] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
+  const [opening, navigate] = useTransition();
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState('');
 
@@ -45,7 +49,10 @@ export default function PlanDetailPage() {
       .bySlug(params.slug)
       .then((row) => {
         if (!mounted) return;
-        const selection = new URLSearchParams(location.search);
+        const fromUrl = new URLSearchParams(location.search);
+        const saved = fromUrl.has('duration') ? '' : readDraft(draftKey);
+        const selection = saved ? new URLSearchParams(saved) : fromUrl;
+        setRestored(Boolean(saved));
         const n = Number(selection.get('duration'));
         const pages = Number(selection.get('pages'));
         const limit = row.instagramLimit === 0 ? 50 : Math.min(50, row.instagramLimit - 1);
@@ -60,18 +67,30 @@ export default function PlanDetailPage() {
     return () => {
       mounted = false;
     };
-  }, [params.slug]);
+  }, [params.slug, draftKey]);
 
+  const sliding = useRef(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     if (!plan || plan.monthlyPrice === 0 || plan.slug === 'custom') return;
+    if (plan.slug !== params.slug) return;
+    const choices = new URLSearchParams({ duration:String(months), pages:String(extraInstagram), sms:orderSms?'1':'0' });
+    saveDraft(draftKey, months===1 && !extraInstagram && !orderSms ? '' : choices.toString());
+    const url = new URL(location.href);
+    if (url.searchParams.has('duration')) {
+      choices.forEach((value, key) => url.searchParams.set(key, value));
+      if (url.href !== location.href) history.replaceState(history.state, '', url.href);
+    }
     let active = true;
+    const controller = new AbortController();
+    const delay = sliding.current ? 85 : 0;
+    sliding.current = false;
     setQuote(null);
     setError('');
     setQuoteLoading(true);
     const timer = setTimeout(() => {
       plansApi
-        .quote({ planId: plan.id, months, extraInstagram, orderSms })
+        .quote({ planId: plan.id, months, extraInstagram, orderSms }, controller.signal)
         .then((result) => {
           if (active) setQuote(result);
         })
@@ -81,12 +100,13 @@ export default function PlanDetailPage() {
         .finally(() => {
           if (active) setQuoteLoading(false);
         });
-    }, 250);
+    }, delay);
     return () => {
       active = false;
       clearTimeout(timer);
+      controller.abort();
     };
-  }, [plan, months, extraInstagram, orderSms, attempt]);
+  }, [plan, months, extraInstagram, orderSms, attempt, draftKey, params.slug]);
 
   const clientDiscount = useMemo(() => durationDiscountPercent(months), [months]);
   const maxExtra =
@@ -106,11 +126,11 @@ export default function PlanDetailPage() {
   async function checkout() {
     if (!plan) return;
     if (isCustom) {
-      router.push('/support');
+      navigate(() => router.push('/support'));
       return;
     }
     if (isFree) {
-      router.push(token ? '/app' : '/login?mode=register');
+      navigate(() => router.push(token ? '/app' : '/login?mode=register'));
       return;
     }
     setError('');
@@ -120,16 +140,18 @@ export default function PlanDetailPage() {
         pages: String(extraInstagram),
         sms: orderSms ? '1' : '0',
       });
-      router.push(
+      navigate(() => router.push(
         '/login?mode=register&next=' +
           encodeURIComponent('/plans/' + encodeURIComponent(plan.slug) + '?' + selection),
-      );
+      ));
       return;
     }
     setPaying(true);
     try {
       const { url } = await plansApi.checkout({ planId: plan.id, months, extraInstagram, orderSms });
-      window.location.href = checkoutDestination(url);
+      const destination = checkoutDestination(url);
+      saveDraft(draftKey, '');
+      window.location.href = destination;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'خطا در پرداخت');
       setPaying(false);
@@ -173,8 +195,8 @@ export default function PlanDetailPage() {
               <li key={f}>{f}</li>
             ))}
           </ul>
-          <button type="button" className="btn btn-primary" onClick={checkout}>
-            {isCustom ? 'درخواست مشاوره' : token ? 'رفتن به فروشگاه' : 'ساخت فروشگاه رایگان'}
+          <button type="button" className="btn btn-primary" disabled={opening || !ready} aria-busy={opening} onClick={checkout}>
+            {opening ? "در حال انتقال…" : isCustom ? 'درخواست مشاوره' : token ? 'رفتن به فروشگاه' : 'ساخت فروشگاه رایگان'}
           </button>
         </article>
       </div>
@@ -188,6 +210,14 @@ export default function PlanDetailPage() {
           همه پلن‌ها
         </Link>
 
+        <ol className="ux-steps" aria-label="مراحل خرید اشتراک">
+          <li data-done="true"><IconCheckCircle size={17}/> انتخاب طرح</li>
+          <li aria-current={paying?undefined:'step'} data-done={paying}>۲ · تنظیم اشتراک</li>
+          <li aria-current={paying?'step':undefined}>۳ · پرداخت</li>
+        </ol>
+        {restored && <div className="row-between plan-restored" role="status">انتخاب قبلی شما بازیابی شد.
+          <button type="button" className="btn btn-ghost" onClick={()=>{setRestored(false);setMonths(1);setExtraInstagram(0);setOrderSms(false)}}>انتخاب از ابتدا</button>
+        </div>}
         <div className="plan-detail-grid">
           <div className="plan-detail-main">
             <div className="plan-detail-head">
@@ -270,7 +300,7 @@ export default function PlanDetailPage() {
                   max={18}
                   step={1}
                   value={months}
-                  onChange={(e) => setMonths(Number(e.target.value))}
+                  onChange={(e) => { sliding.current = true; setMonths(Number(e.target.value)); }}
                   className="plan-month-range"
                   aria-label="مدت اشتراک به ماه"
                 />
@@ -338,10 +368,14 @@ export default function PlanDetailPage() {
                 )}
               </div>
             </div>
+            <a className="jump-to-summary" href="#plan-summary">
+              <strong>{quoteLoading ? 'در حال محاسبه…' : quote ? toman(quote.total) : 'بررسی مبلغ'}</strong>
+              <span>خلاصه خرید <IconArrowLeft size={16}/></span>
+            </a>
           </div>
 
           <aside className="plan-detail-side">
-            <div className="plan-summary">
+            <div className="plan-summary" id="plan-summary" tabIndex={-1}>
               <div className="plan-summary-head">خلاصه خرید</div>
               <dl className="plan-summary-rows">
                 <div>
@@ -376,7 +410,7 @@ export default function PlanDetailPage() {
                     <dd className="plan-summary-save">−{toman(quote.codeDiscountAmount)}</dd>
                   </div>
                 )}
-                <div className="plan-summary-total">
+                <div className="plan-summary-total" aria-live="polite" aria-busy={quoteLoading}>
                   <dt>مبلغ قابل پرداخت</dt>
                   <dd aria-live="polite">
                     {quoteLoading ? 'در حال محاسبه' : quote ? toman(quote.total) : '—'}
@@ -401,10 +435,11 @@ export default function PlanDetailPage() {
               <button
                 type="button"
                 className="btn btn-primary btn-block"
-                disabled={!ready || paying || quoteLoading || !quote}
+                aria-busy={paying || opening}
+                disabled={!ready || opening || paying || quoteLoading || !quote}
                 onClick={checkout}
               >
-                {paying ? 'در حال انتقال به درگاه…' : token ? 'پرداخت و فعال‌سازی' : 'ثبت‌نام و پرداخت'}
+                {opening ? 'در حال انتقال به ثبت‌نام…' : paying ? 'در حال انتقال به درگاه…' : token ? 'پرداخت و فعال‌سازی' : 'ثبت‌نام و پرداخت'}
               </button>
               <p className="plan-summary-note">
                 <IconLock size={13} /> پرداخت امن با درگاه بانکی؛ پس از پرداخت، اشتراک بلافاصله فعال می‌شود.

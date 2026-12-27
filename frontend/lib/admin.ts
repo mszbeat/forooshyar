@@ -1,5 +1,6 @@
 'use client';
 
+import { clearDrafts } from './drafts';
 import { API_BASE } from './api';
 
 /**
@@ -17,7 +18,7 @@ export const adminToken = {
     return window.localStorage.getItem(ADMIN_TOKEN_KEY);
   },
   set(token: string) { window.localStorage.setItem(ADMIN_TOKEN_KEY, token); },
-  clear() { window.localStorage.removeItem(ADMIN_TOKEN_KEY); },
+  clear() { clearDrafts('admin'); window.localStorage.removeItem(ADMIN_TOKEN_KEY); },
 };
 
 export class AdminError extends Error {

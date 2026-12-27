@@ -957,6 +957,9 @@ model SupportTicket {
   updatedAt DateTime @updatedAt
   messages SupportMessage[]
   @@index([ownerId, updatedAt])
+  @@index([updatedAt])
+  @@index([adminUnread, updatedAt])
+  @@index([ownerId, userUnread, updatedAt])
   @@index([status, updatedAt])
 }
 model SupportMessage {

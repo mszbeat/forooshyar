@@ -1,6 +1,7 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { useState } from 'react';
+import { TopicPicker } from '@/components/topic-picker';
 import {
   IconChat,
   IconCheck,
@@ -96,8 +97,11 @@ export default function Home() {
               <span className="fy-sphere a" />
               <span className="fy-sphere b" />
               <span className="fy-sphere c" />
-              <div className="fy-shadow" />
+              <svg className="order-path" aria-hidden="true" viewBox="0 0 460 400" fill="none">
+                <path pathLength="1" d="M 363 95 C 331 11, 140 -22, 68 103 C 31 166, 42 233, 81 286"/>
+              </svg>
               <img
+                decoding="async"
                 fetchPriority="high"
                 src="/brand/yar.webp"
                 width="510"
@@ -156,26 +160,14 @@ export default function Home() {
               سلورا چه می‌گوید؟
             </h2>
             <p>یک موضوع را انتخاب کنید تا پاسخ دستیار یک فروشگاه نمونه را ببینید.</p>
-            <div className="fy-options">
-              {examples.map(([name], i) => (
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  key={name}
-                  aria-pressed={i === topic}
-                  onClick={() => setTopic(i)}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
+            <TopicPicker labels={examples.map(row=>row[0])} selected={topic} onSelect={setTopic}/>
           </div>
-          <div className="fy-chat">
+          <div className="fy-chat" id="demo-conversation" aria-live="polite" aria-atomic="true">
             <header>
               <BrandLogo /> <b>بوتیک باران</b>
               <small>گفت‌وگوی نمونه</small>
             </header>
-            <div key={label} aria-live="polite">
+            <div key={label}>
               <p>{question}</p>
               <p>{answer}</p>
               <small>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import {
   api,
   ApiError,
@@ -96,6 +96,7 @@ export default function OrdersPage() {
   const [search, setSearch] = useState('');
   const [statsOpen, setStatsOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
+  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [open, setOpen] = useState<Order | null>(null);
@@ -140,7 +141,7 @@ export default function OrdersPage() {
     setRowFlash(id);
     setOpenId(id);
     window.setTimeout(() => {
-      document.getElementById(`order-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      document.getElementById(`order-${id}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     }, 150);
   }, []);
 
@@ -241,8 +242,11 @@ export default function OrdersPage() {
         title="سفارش‌ها"
         description="پرداخت، آماده‌سازی و تحویل هر سفارش را پیگیری کنید."
         actions={
-          <button className="btn btn-ghost btn-sm" onClick={() => void load()} disabled={loading}>
-            <IconRefresh size={14} />
+          <button className="btn btn-ghost btn-sm" onClick={() => {
+            setRefreshing(true);
+            void load().finally(() => setRefreshing(false));
+          }} disabled={loading || refreshing} aria-busy={refreshing}>
+            {refreshing ? <Spinner size={14} /> : <IconRefresh size={14} />}
             به‌روزرسانی
           </button>
         }

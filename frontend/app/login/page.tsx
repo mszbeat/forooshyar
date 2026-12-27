@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { useRouter } from 'next/navigation';
-import { z } from 'zod';
+import { readDraft, saveDraft } from '@/lib/drafts';
+import { asciiDigits, mobile, otpDigits } from '@/lib/input';
 
 import { useAuth } from '@/lib/auth';
 import { ApiError } from '@/lib/api';
@@ -17,27 +18,12 @@ import {
   IconShield,
 } from '@/components/icons';
 
-/** اعتبارسنجی سمت کلاینت؛ پیام‌ها فارسی و برای کاربر نهایی نوشته شده‌اند. */
-const loginSchema = z.object({
-  email: z.string().trim().email('ایمیل معتبر وارد کنید.'),
-  password: z.string().min(10, 'رمز عبور باید دست‌کم ۱۰ کاراکتر باشد.').max(128),
-});
-const registerSchema = z.object({
-  shopName: z.string().trim().min(2, 'نام فروشگاه را وارد کنید.').max(200),
-  email: z.string().trim().email('ایمیل معتبر وارد کنید.'),
-  password: z.string().min(10, 'رمز عبور باید دست‌کم ۱۰ کاراکتر باشد.').max(128),
-  terms: z.literal(true, { error: 'برای ساخت فروشگاه باید شرایط استفاده را بپذیرید.' }),
-});
-
+const credentials = () => import('@/lib/credentials');
 /** مقصد بعد از ورود؛ فقط مسیرهای داخلی مجاز است (جلوگیری از open-redirect). */
 function safeNext(): string {
   if (typeof window === 'undefined') return '/app';
   const next = new URLSearchParams(window.location.search).get('next');
   return next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/app';
-}
-
-function asciiDigits(text: string) {
-  return text.replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) % 16));
 }
 
 export default function LoginPage() {
@@ -83,6 +69,8 @@ export default function LoginPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('mode') === 'register') setMode('register');
+    const draftName = readDraft('signup.name');
+    if (draftName) setValues(v => ({...v, shopName: draftName.slice(0,200)}));
     const saved = window.localStorage.getItem('forooshyar.rememberedEmail');
     if (saved) {
       setValues((previous) => ({ ...previous, email: saved }));
@@ -103,6 +91,7 @@ export default function LoginPage() {
   }, [ready, token, router]);
 
   const set = (key: keyof typeof values) => (event: { target: { value: string } }) => {
+    if (key === 'shopName') saveDraft('signup.name', event.target.value);
     setValues((previous) => ({ ...previous, [key]: event.target.value }));
     setFieldErrors((previous) => ({ ...previous, [key]: '' }));
   };
@@ -115,7 +104,7 @@ export default function LoginPage() {
     setNotice('');
     setFieldErrors({});
     setTerms(false);
-    setValues((previous) => ({ ...previous, shopName: '', password: '' }));
+    setValues((previous) => ({ ...previous, password: '' }));
     // حالت در URL هم ثبت می‌شود تا رفرش/اشتراک‌گذاری همان حالت را بدهد.
     const params = new URLSearchParams(window.location.search);
     if (next === 'register') params.set('mode', 'register');
@@ -125,7 +114,7 @@ export default function LoginPage() {
   }
 
   async function sendLoginCode() {
-    if (!/^\d{10,11}$/.test(otpPhone.trim())) {
+    if (!mobile(otpPhone)) {
       setError('شماره موبایل معتبر وارد کنید.');
       return;
     }
@@ -135,7 +124,7 @@ export default function LoginPage() {
     try {
       await request('/auth/otp/request', {
         method: 'POST',
-        body: { phone: otpPhone },
+        body: { phone: mobile(otpPhone) },
         auth: false,
       });
       setOtpSent(true);
@@ -151,11 +140,12 @@ export default function LoginPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setError('');
     // اعتبارسنجی قبل از ارسال؛ خطاها زیر هر فیلد نمایش داده می‌شوند.
     if (mode === 'login' && loginMethod === 'otp') {
       if (!otpSent) return sendLoginCode();
-      if (!/^\d{10,11}$/.test(otpPhone.trim())) {
+      if (!mobile(otpPhone)) {
         setError('شماره موبایل معتبر وارد کنید.');
         return;
       }
@@ -163,42 +153,30 @@ export default function LoginPage() {
         setError('کد ۶ رقمی را کامل وارد کنید.');
         return;
       }
-    } else if (mode === 'register') {
-      const parsed = registerSchema.safeParse({ ...values, terms });
-      if (!parsed.success) {
-        const errors: Record<string, string> = {};
-        for (const issue of parsed.error.issues) {
-          const key = String(issue.path[0] ?? 'form');
-          if (!errors[key]) errors[key] = issue.message;
-        }
-        showFieldErrors(errors);
-        return;
-      }
-      // اگر شماره وارد شده، کد باید تأیید شده باشد.
-      if (regPhone.trim() && !regOtpVerified) {
-        setError('شماره موبایل را با کد یک‌بارمصرف تأیید کنید یا شماره را خالی بگذارید.');
-        return;
-      }
-    } else {
-      const parsed = loginSchema.safeParse(values);
-      if (!parsed.success) {
-        const errors: Record<string, string> = {};
-        for (const issue of parsed.error.issues) {
-          const key = String(issue.path[0] ?? 'form');
-          if (!errors[key]) errors[key] = issue.message;
-        }
-        showFieldErrors(errors);
-        return;
-      }
     }
     setBusy(true);
     try {
       if (mode === 'login' && loginMethod === 'otp') {
-        await loginOtp(otpPhone, otpCode);
+        await loginOtp(mobile(otpPhone), otpCode);
         router.replace(safeNext());
         return;
       }
+      const { loginSchema, registerSchema } = await credentials();
+      const parsed = mode === 'register' ? registerSchema.safeParse({ ...values, terms }) : loginSchema.safeParse(values);
+      if (!parsed.success) {
+        const errors: Record<string, string> = {};
+        for (const issue of parsed.error.issues) {
+          const key = String(issue.path[0] ?? 'form');
+          if (!errors[key]) errors[key] = issue.message;
+        }
+        showFieldErrors(errors);
+        return;
+      }
       if (mode === 'register') {
+        if (regPhone.trim() && !regOtpVerified) {
+          setError('شماره موبایل را با کد یک‌بارمصرف تأیید کنید یا شماره را خالی بگذارید.');
+          return;
+        }
         await register(
           values.email.trim(),
           values.password,
@@ -206,6 +184,7 @@ export default function LoginPage() {
           regPhone.trim() || undefined,
           regPhone.trim() ? regCode.trim() : undefined,
         );
+        saveDraft('signup.name', '');
         toast.success('فروشگاه شما ساخته شد', 'حالا کاتالوگ را کامل کنید تا پاسخ خودکار آماده شود.');
       } else {
         await login(values.email.trim(), values.password);
@@ -231,6 +210,7 @@ export default function LoginPage() {
 
   const isRegister = mode === 'register';
   const isOtp = !isRegister && loginMethod === 'otp';
+  const completed = [values.shopName.trim().length >= 2, /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(values.email.trim()), values.password.length >= 10, terms, ...(regPhone.trim() ? [regOtpVerified] : [])];
   const submitLabel = isRegister ? 'ساخت فروشگاه' : isOtp ? (otpSent ? 'ورود با کد' : 'ارسال کد') : 'ورود به پنل';
 
   return (
@@ -243,13 +223,20 @@ export default function LoginPage() {
 
       <div className="authx-form-side">
         <div className="authx-form-card">
-          <div className="authx-tabs" role="tablist" aria-label="ورود یا ثبت‌نام">
-            <button type="button" role="tab" aria-selected={!isRegister} onClick={() => switchMode('login')}>
+          <div className="authx-tabs" role="tablist" aria-label="ورود یا ثبت‌نام" onKeyDown={event=>{
+            if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
+              event.preventDefault();
+              const index=event.key==='Home'?0:event.key==='End'?1:isRegister?0:1;
+              const target = event.currentTarget.querySelectorAll('button')[index];
+              target.focus();target.click();
+            }
+          }}>
+            <button type="button" role="tab" tabIndex={isRegister?-1:0} disabled={busy} aria-selected={!isRegister} onClick={() => switchMode('login')}>
               ورود
             </button>
             <button
               type="button"
-              role="tab"
+              role="tab" tabIndex={isRegister?0:-1} disabled={busy}
               aria-selected={isRegister}
               onClick={() => switchMode('register')}
             >
@@ -260,10 +247,11 @@ export default function LoginPage() {
           <div className="authx-pane" key={mode}>
             <div className="authx-head">
               <h1>{isRegister ? 'ساخت حساب فروشنده' : 'ورود به پنل فروشنده'}</h1>
+              {isRegister && <progress className="ux-progress" value={completed.filter(Boolean).length} max={completed.length} aria-label="تکمیل اطلاعات ثبت‌نام"/>}
               {!isRegister && <p>به سفارش‌ها، موجودی و پیام‌های فروشگاه دسترسی داشته باشید.</p>}
             </div>
 
-            <form className="authx-form" onSubmit={submit}>
+            <form className="authx-form" onSubmit={submit} onFocus={() => { if (!isOtp) void credentials().catch(() => undefined); }}>
               {!isRegister && (
                 <div className="authx-methods">
                   <button
@@ -366,9 +354,9 @@ export default function LoginPage() {
                           className="input input-ltr"
                           dir="ltr"
                           inputMode="numeric"
-                          maxLength={6}
+                          maxLength={24}
                           value={otpCode}
-                          onChange={(e) => setOtpCode(asciiDigits(e.target.value))}
+                          onChange={(e) => setOtpCode(otpDigits(e.target.value))}
                         />
                       </Field>
                     )}
@@ -442,7 +430,7 @@ export default function LoginPage() {
                       hint="برای دریافت پیامک سفارش، شماره‌تان را با کد تأیید کنید."
                     >
                       <input
-                        id="regPhone"
+                        id="regPhone" autoComplete="tel"
                         className="input input-ltr"
                         dir="ltr"
                         inputMode="tel"
@@ -450,6 +438,7 @@ export default function LoginPage() {
                         value={regPhone}
                         onChange={(e) => {
                           setRegPhone(asciiDigits(e.target.value));
+                          setRegCode('');
                           setRegOtpVerified(false);
                           setRegOtpSent(false);
                         }}
@@ -460,14 +449,14 @@ export default function LoginPage() {
                         {regOtpSent && (
                           <Field label="کد یک‌بارمصرف" htmlFor="regCode">
                             <input
-                              id="regCode"
+                              id="regCode" autoComplete="one-time-code"
                               className="input input-ltr"
                               dir="ltr"
                               inputMode="numeric"
-                              maxLength={6}
+                              maxLength={24}
                               value={regCode}
                               onChange={(e) => {
-                                setRegCode(asciiDigits(e.target.value));
+                                setRegCode(otpDigits(e.target.value));
                                 setRegOtpVerified(false);
                               }}
                             />
@@ -604,7 +593,7 @@ export default function LoginPage() {
                   </div>
                 ) : null}
                 <button
-                  className="btn btn-primary btn-lg btn-block authx-submit"
+                  className="btn btn-primary btn-lg btn-block authx-submit" aria-busy={busy}
                   disabled={busy || (isOtp && (otpSent ? otpCode.length !== 6 : !otpPhone))}
                   type="submit"
                 >

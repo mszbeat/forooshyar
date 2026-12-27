@@ -1,10 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useOverview, OverviewContext } from './overview-context';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { usePathname, useRouter } from 'next/navigation';
-import { adminApi, adminToken, AdminError, type AdminIdentity, type Overview } from '@/lib/admin';
+import { adminApi, adminToken, AdminError, type AdminIdentity } from '@/lib/admin';
 import { Spinner } from '@/components/ui';
 import { WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
@@ -34,7 +35,7 @@ const NAV = [
 ];
 
 const NAV_GROUPS = [
-  {label:'مدیریت و ارتباط', notes:['overview','shops','support','appearance']},
+  {label:'مدیریت و ارتباط', notes:['overview','shops','appearance','support']},
   {label:'اشتراک و پرداخت', notes:['plans','payments']},
   {label:'کانال‌ها و هوش مصنوعی', notes:['ai','telegram','messengers','integrations','otp']},
   {label:'زیرساخت و امنیت', notes:['database','system','account']},
@@ -56,16 +57,6 @@ const TITLES: Record<string, { title: string; crumb: string }> = {
   '/admin/account': { title: 'حساب ادمین', crumb: 'ACCOUNT · SECURITY' },
 };
 
-/** وضعیت‌های بالای صفحه؛ سبک و مستقل از صفحه‌ی جاری. */
-export function usePlatformStatus() {
-  const [overview, setOverview] = useState<Overview | null>(null);
-  const reload = useCallback(() => {
-    adminApi.overview().then(setOverview).catch(() => setOverview(null));
-  }, []);
-  useEffect(() => { reload(); }, [reload]);
-  return { overview, reload };
-}
-
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -76,13 +67,23 @@ export function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     try { setCollapsed(window.localStorage.getItem('forooshyar.adminSidebarCollapsed') === '1'); } catch { /* ignore */ }
   }, []);
+  useEffect(() => {
+    if (!navOpen) return;
+    function close(e:KeyboardEvent) { if(e.key==='Escape') setNavOpen(false); }
+    document.addEventListener('keydown',close);
+    return () => document.removeEventListener('keydown',close);
+  },[navOpen]);
   const toggleCollapsed = () => setCollapsed(current => {
     const next = !current;
     try { window.localStorage.setItem('forooshyar.adminSidebarCollapsed', next ? '1' : '0'); } catch { /* ignore */ }
     return next;
   });
   const [state, setState] = useState<'loading' | 'ready' | 'out'>('loading');
-  const { overview } = usePlatformStatus();
+  const status = useOverview();
+  const overview = status.data;
+  useEffect(() => {
+    if (pathname === '/admin') status.load();
+  }, [pathname, status.load]);
 
   useEffect(() => {
     if (!adminToken.get()) { setState('out'); router.replace('/admin/login'); return; }
@@ -111,7 +112,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const db = overview?.services.database;
 
   return (
-    <SupportLiveProvider role="admin"><div className={`adm-shell${navOpen ? ' nav-open' : ''}${collapsed ? ' collapsed' : ''}`}>
+    <SupportLiveProvider role="admin" accountId={admin?.id}><div className={`adm-shell${navOpen ? ' nav-open' : ''}${collapsed ? ' collapsed' : ''}`}>
       {/* در موبایل، لایه‌ی تاریک پشت منو؛ با لمس بیرون بسته می‌شود. */}
       <button
         type="button" className="adm-scrim" aria-label="بستن منو"
@@ -133,7 +134,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="adm-nav">
+        <nav className="adm-nav" aria-label="مدیریت سامانه">
           {NAV_GROUPS.map(group=><div key={group.label}>
           <div className="adm-nav-lab">{group.label}</div>
           {group.items.map(item => {
@@ -231,7 +232,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
-        <div className="adm-body">{children}</div>
+        <div className="adm-body"><OverviewContext.Provider value={status}>{children}</OverviewContext.Provider></div>
       </main>
     </div></SupportLiveProvider>
   );

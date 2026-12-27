@@ -1,3 +1,4 @@
+import { latinDigits } from '../common/local-input';
 import { SETTING_BY_KEY } from './settings.catalog';
 
 /**
@@ -28,10 +29,11 @@ export function applyOverrides(rows: SettingRow[], env: NodeJS.ProcessEnv = proc
   return { applied, ignored };
 }
 
-/** true/false را به شکل استاندارد درمی‌آورد؛ بقیه‌ی مقادیر دست‌نخورده می‌مانند. */
+/** ارقام محلی و مقادیر منطقی را فقط در فیلد مربوط به خودشان تبدیل می‌کند. */
 export function normalizeValue(key: string, raw: string): string {
   const value = raw.trim();
   const def = SETTING_BY_KEY.get(key);
+  if (def?.kind === 'number') return latinDigits(value).replace(/٫/g, '.').replace(/\s/g, '');
   if (def?.kind === 'bool') return /^(1|true|yes|on)$/i.test(value) ? 'true' : 'false';
   return value;
 }

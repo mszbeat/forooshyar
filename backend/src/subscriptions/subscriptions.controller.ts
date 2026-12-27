@@ -1,3 +1,4 @@
+import { localizedInt } from '../common/validation';
 import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { z } from 'zod';
@@ -8,19 +9,13 @@ import { SubscriptionsService } from './subscriptions.service';
 
 const checkoutSchema = z.object({
   planId: z.string().uuid(),
-  months: z.number().int().min(1).max(18),
-  extraInstagram: z.number().int().min(0).max(50).default(0),
-  discountCode: z.string().max(40).default(''),
+  months: localizedInt(1, 18),
+  extraInstagram: localizedInt(0, 50).default(0),
+  discountCode: z.string().trim().max(40).default(''),
   orderSms: z.boolean().default(false),
 });
 
-const quoteSchema = z.object({
-  planId: z.string().uuid(),
-  months: z.number().int().min(1).max(18),
-  extraInstagram: z.number().int().min(0).max(50).default(0),
-  discountCode: z.string().max(40).default(''),
-  orderSms: z.boolean().default(false),
-});
+const quoteSchema = checkoutSchema;
 
 @Controller('subscriptions')
 export class SubscriptionsController {
@@ -98,17 +93,17 @@ export class AdminPlansController {
       tagline: z.string().max(160).default(''),
       description: z.string().max(1000).default(''),
       features: z.array(z.string().max(200)).max(20).default([]),
-      monthlyPrice: z.number().int().min(0).max(2147483647),
-      listMonthlyPrice: z.number().int().min(0).max(2147483647).default(0),
-      instagramLimit: z.number().int().min(0).max(1000),
-      telegramLimit: z.number().int().min(0).max(1000),
-      monthlyMessageLimit: z.number().int().min(0).max(100000000).default(0),
-      productLimit: z.number().int().min(0).max(100000000).default(0),
+      monthlyPrice: localizedInt(0, 2147483647),
+      listMonthlyPrice: localizedInt(0, 2147483647).default(0),
+      instagramLimit: localizedInt(0, 1000),
+      telegramLimit: localizedInt(0, 1000),
+      monthlyMessageLimit: localizedInt(0, 100000000).default(0),
+      productLimit: localizedInt(0, 100000000).default(0),
       orderSmsIncluded: z.boolean().default(false),
-      orderSmsMonthlyPrice: z.number().int().min(0).max(2147483647).default(0),
+      orderSmsMonthlyPrice: localizedInt(0, 2147483647).default(0),
       isPopular: z.boolean().default(false),
       active: z.boolean(),
-      sortOrder: z.number().int().min(0).max(10000),
+      sortOrder: localizedInt(0, 10000),
     }).safeParse(body);
     if (!p.success || !req.admin) throw new BadRequestException(p.success ? 'شناسه مدیر پیدا نشد.' : p.error.issues[0]?.message);
     return this.service.savePlan(p.data, req.admin.id);

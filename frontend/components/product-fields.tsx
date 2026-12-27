@@ -2,6 +2,7 @@
 
 import { useId, useState, useMemo } from 'react';
 import { CalendarDays, Check, Layers, Package, Search, X } from 'lucide-react';
+import { asciiDigits } from '@/lib/input';
 import { Field } from '@/components/ui';
 import type { Product } from '@/lib/api';
 
@@ -213,10 +214,20 @@ function CategoryPicker({
   );
 }
 
-type Props = { products: Product[]; item?: Product; kind: ItemKind; changeKind?: (kind: ItemKind) => void };
-export function ProductFields({ products, item, kind, changeKind }: Props) {
+export function numericInput(event: React.FormEvent<HTMLInputElement>) {
+  const target = event.currentTarget;
+  const raw = asciiDigits(target.value).replace(/\s+/g,'');
+  const clean = /^\d{1,3}([,٬]\d{3})+$/.test(raw) ? raw.replace(/[,٬]/g,'') : raw;
+  target.value = clean;
+  const valid = !clean || (/^\d+$/.test(clean) && Number(clean) >= Number(target.min) && Number(clean) <= Number(target.max));
+  target.setCustomValidity(valid ? '' : 'یک عدد صحیح در محدوده مجاز وارد کنید.');
+}
+
+type Props = { products: Product[]; item?: Product; draft?: ReturnType<typeof readProduct>; kind: ItemKind; changeKind?: (kind: ItemKind) => void };
+export function ProductFields({ products, item, draft, kind, changeKind }: Props) {
+  const values = item ?? draft;
   const service = kind === 'SERVICE';
-  const [booking, setBooking] = useState(!!item?.serviceRequiresBooking);
+  const [booking, setBooking] = useState(!!values?.serviceRequiresBooking);
   const id = useId();
   return (
     <>
@@ -249,7 +260,7 @@ export function ProductFields({ products, item, kind, changeKind }: Props) {
             required
             maxLength={200}
             autoFocus={!item}
-            defaultValue={item?.title}
+            defaultValue={values?.title}
             placeholder={service ? 'مشاورهٔ آنلاین' : 'مانتو کتان تابستانه'}
           />
         </Field>
@@ -259,22 +270,22 @@ export function ProductFields({ products, item, kind, changeKind }: Props) {
             name="code"
             className="input input-ltr"
             maxLength={100}
-            defaultValue={item?.code ?? ''}
+            defaultValue={values?.code ?? ''}
             placeholder={service ? 'SRV-01' : 'SKU-01'}
           />
         </Field>
       </div>
-      <CategoryPicker key={kind} kind={kind} products={products} initial={item?.category} />
+      <CategoryPicker key={kind} kind={kind} products={products} initial={values?.type && values.type !== kind ? undefined : values?.category} />
       <div className="item-prices">
         <Field label={service ? 'هزینهٔ خدمت (تومان)' : 'قیمت پایه (تومان)'} htmlFor={id + 'price'}>
           <input
             id={id + 'price'}
             name="defaultPrice"
-            type="number"
+            type="text" inputMode="numeric" onInput={numericInput} maxLength={24}
             min={0}
             max={2147483647}
             className="input input-ltr"
-            defaultValue={item?.defaultPrice ?? ''}
+            defaultValue={values?.defaultPrice ?? ''}
             placeholder="890000"
           />
         </Field>
@@ -282,11 +293,11 @@ export function ProductFields({ products, item, kind, changeKind }: Props) {
           <input
             id={id + 'compare'}
             name="compareAtPrice"
-            type="number"
+            type="text" inputMode="numeric" onInput={numericInput} maxLength={24}
             min={0}
             max={2147483647}
             className="input input-ltr"
-            defaultValue={item?.compareAtPrice ?? ''}
+            defaultValue={values?.compareAtPrice ?? ''}
             placeholder="اختیاری"
           />
         </Field>
@@ -295,11 +306,11 @@ export function ProductFields({ products, item, kind, changeKind }: Props) {
             <input
               id={id + 'duration'}
               name="serviceDurationMinutes"
-              type="number"
+              type="text" inputMode="numeric" onInput={numericInput} maxLength={24}
               min={1}
               max={100000}
               className="input input-ltr"
-              defaultValue={item?.serviceDurationMinutes ?? ''}
+              defaultValue={values?.serviceDurationMinutes ?? ''}
               placeholder="60"
             />
           </Field>
@@ -308,11 +319,11 @@ export function ProductFields({ products, item, kind, changeKind }: Props) {
             <input
               id={id + 'stock'}
               name="defaultStock"
-              type="number"
+              type="text" inputMode="numeric" onInput={numericInput} maxLength={24}
               min={0}
               max={2147483647}
               className="input input-ltr"
-              defaultValue={item?.defaultStock ?? ''}
+              defaultValue={values?.defaultStock ?? ''}
               placeholder="10"
             />
           </Field>
@@ -334,11 +345,11 @@ export function ProductFields({ products, item, kind, changeKind }: Props) {
               <input
                 id={id + 'capacity'}
                 name="serviceCapacity"
-                type="number"
+                type="text" inputMode="numeric" onInput={numericInput} maxLength={24}
                 min={1}
                 max={100000}
                 className="input input-ltr"
-                defaultValue={item?.serviceCapacity ?? ''}
+                defaultValue={values?.serviceCapacity ?? ''}
                 placeholder="5"
               />
             </Field>
@@ -347,7 +358,7 @@ export function ProductFields({ products, item, kind, changeKind }: Props) {
       ) : (
         <div className="item-fulfillment" key="delivery">
           <label>
-            <input type="checkbox" name="isShippable" defaultChecked={item?.isShippable ?? true} />
+            <input type="checkbox" name="isShippable" defaultChecked={values?.isShippable ?? true} />
             قابل ارسال است
           </label>
           {!item && (
@@ -364,7 +375,7 @@ export function ProductFields({ products, item, kind, changeKind }: Props) {
           name="description"
           className="textarea"
           maxLength={2000}
-          defaultValue={item?.description}
+          defaultValue={values?.description}
           placeholder={service ? 'مراحل ارائه و شرایط لغو…' : 'جنس، ابعاد و نکات نگهداری…'}
         />
       </Field>

@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useState, useRef } from 'react';
+import Link from '@/components/navigation-link';
 import { connectedChannels } from '@/lib/connected-channels';
-import { api, ApiError, type Shop } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
+import { readDraft, saveDraft } from '@/lib/drafts';
 import { Field, PageHeader, SkeletonBlock, Spinner, useToast } from '@/components/ui';
 import { IconAlertCircle, IconCheckCircle } from '@/components/icons';
 
@@ -36,6 +37,11 @@ export default function WizardPage() {
     returns: '',
     handoffMessage: '',
   });
+  const [complete, setComplete] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const initial = useRef(form);
+  const key = 'seller.' + shopId + '.wizard';
   const [sample, setSample] = useState('');
   const [knowledgeCount, setKnowledgeCount] = useState(0);
   const [channels, setChannels] = useState<Awaited<ReturnType<typeof connectedChannels>> | null>(null);
@@ -45,7 +51,7 @@ export default function WizardPage() {
       .shop()
       .then((data) => {
         setShopId(data.id);
-        setForm({
+        const original = {
           name: data.name,
           tone: data.tone,
           shipping: data.shipping,
@@ -53,7 +59,20 @@ export default function WizardPage() {
           workingHours: data.workingHours,
           returns: data.returns ?? '',
           handoffMessage: data.handoffMessage,
-        });
+        };
+        initial.current = original;
+        const restoredForm = {...original};
+        try {
+          const saved = JSON.parse(readDraft('seller.' + data.id + '.wizard') || '{}');
+          if ([1,2,3].includes(saved.step)) setStep(saved.step);
+          for (const k of Object.keys(original) as (keyof typeof original)[]) {
+            if (k !== 'payment' && typeof saved.changes?.[k] === 'string') {
+              restoredForm[k] = saved.changes[k];
+              setRestored(true);
+            }
+          }
+        } catch { /* Invalid drafts should not prevent editing. */ }
+        setForm(restoredForm);
       })
       .catch(() => undefined)
       .finally(() => setLoading(false));
@@ -64,15 +83,33 @@ export default function WizardPage() {
     connectedChannels().then(setChannels);
   }, []);
 
+  useEffect(() => {
+    if (!shopId || complete || loading) return;
+    const changes = Object.fromEntries(Object.entries(form).filter(([field, value]) =>
+      field !== 'payment' && initial.current[field as keyof typeof form] !== value));
+    saveDraft(key, JSON.stringify({step, changes}));
+  }, [shopId, key, step, form, complete, loading]);
+
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
     setForm((previous) => ({ ...previous, [key]: event.target.value }));
 
   async function saveStep() {
+    if (busy) return;
+    if (!form.name.trim()) { setStep(1); toast.error('نام فروشگاه را وارد کنید'); return; }
     setBusy(true);
     try {
-      await api.updateShop(form);
-      toast.success('ذخیره شد.');
-      if (step < 3) setStep((step + 1) as Step);
+      const changes = Object.fromEntries(Object.entries(form).filter(([field,value]) =>
+        initial.current[field as keyof typeof form] !== value));
+      if (Object.keys(changes).length) await api.updateShop(changes);
+      initial.current = form;
+      setRestored(false);
+      if (step < 3) {
+        setStep((step + 1) as Step);
+        toast.success('اطلاعات فروشگاه ذخیره شد');
+      } else {
+        saveDraft(key, '');
+        setComplete(true);
+      }
     } catch (problem) {
       toast.error('ذخیره انجام نشد', problem instanceof ApiError ? problem.message : undefined);
     } finally {
@@ -81,7 +118,8 @@ export default function WizardPage() {
   }
 
   async function testSample() {
-    if (!sample.trim()) return;
+    if (!sample.trim() || testing) return;
+    setTesting(true);
     try {
       const reply = await api.botPreview(sample.trim());
       toast.success('پاسخ آزمایشی آماده است', reply.text.slice(0, 120));
@@ -92,7 +130,7 @@ export default function WizardPage() {
       }
     } catch (problem) {
       toast.error('دریافت پاسخ انجام نشد', problem instanceof ApiError ? problem.message : undefined);
-    }
+    } finally { setTesting(false); }
   }
 
   if (loading) {
@@ -104,6 +142,14 @@ export default function WizardPage() {
     );
   }
 
+  if (!shopId) return <div role="alert" className="card card-pad">دریافت اطلاعات فروشگاه انجام نشد. <button className="btn btn-outline" onClick={()=>location.reload()}>تلاش مجدد</button></div>;
+  if (complete) return <section className="card ux-finish">
+    <IconCheckCircle size={36}/>
+    <h1 role="status">تنظیمات دستیار آماده است</h1>
+    <p>{channels?.active.length ? 'یک سؤال واقعی را در بخش آزمایش دستیار امتحان کنید.' : 'برای دریافت پیام مشتریان، وضعیت اتصال کانال‌های فروش را بررسی کنید.'}</p>
+    <div className="row"><Link className="btn btn-primary" href={channels?.active.length?'/app/assistant':'/app/accounts'}>{channels?.active.length?'آزمایش دستیار':'کانال‌های فروش'}</Link>
+    <Link className="btn btn-outline" href="/app">داشبورد</Link></div>
+  </section>;
   return (
     <div className="stack">
       <PageHeader
@@ -112,10 +158,13 @@ export default function WizardPage() {
         description="در سه قدم، دستیار را برای فروشگاه‌تان آماده کنید."
       />
 
+      <progress className="ux-progress" aria-label="پیشرفت راه‌اندازی دستیار" max={3} value={step}/>
+      {restored && <div className="row-between" role="status">پیش‌نویس این فروشگاه بازیابی شد.
+        <button className="btn btn-ghost" onClick={()=>{setForm(initial.current);setRestored(false);setStep(1)}}>بازگشت به مقادیر ذخیره‌شده</button></div>}
       <div className="chip-tabs" role="group" aria-label="مراحل راه‌اندازی" style={{ marginBottom: 4 }}>
         {STEPS.map((item) => (
           <button
-            key={item.n}
+            key={item.n} disabled={busy} aria-current={step === item.n ? "step" : undefined}
             type="button"
             className={`chip-btn ${step === item.n ? 'on' : ''}`}
             onClick={() => setStep(item.n)}
@@ -126,7 +175,7 @@ export default function WizardPage() {
       </div>
 
       {step === 1 && (
-        <section className="card">
+        <section className="card" inert={busy} aria-busy={busy}>
           <div className="card-head">
             <div className="card-title">مرحله‌ی ۱ — اطلاعات کسب‌وکار و لحن</div>
           </div>
@@ -168,8 +217,8 @@ export default function WizardPage() {
                   onChange={(event) => setSample(event.target.value)}
                   placeholder="قیمت مانتو کتان چنده؟"
                 />
-                <button type="button" className="btn btn-outline" onClick={() => void testSample()}>
-                  آزمایش
+                <button type="button" className="btn btn-outline" disabled={!sample.trim() || testing} aria-busy={testing} onClick={() => void testSample()}>
+                  {testing ? <Spinner/> : null} آزمایش
                 </button>
               </div>
             </Field>
@@ -208,7 +257,7 @@ export default function WizardPage() {
       )}
 
       {step === 2 && (
-        <section className="card">
+        <section className="card" inert={busy} aria-busy={busy}>
           <div className="card-head">
             <div className="card-title">مرحله‌ی ۲ — منابع دانش</div>
           </div>
@@ -225,7 +274,7 @@ export default function WizardPage() {
               زمان تحویل و…
             </p>
             <div className="row">
-              <Link href="/app/assistant?tab=knowledge" className="btn btn-primary">
+              <Link href="/app/assistant?tab=knowledge" className="btn btn-outline">
                 افزودن پرسش‌وپاسخ
               </Link>
               <Link href="/app/products" className="btn btn-outline">
@@ -245,7 +294,7 @@ export default function WizardPage() {
       )}
 
       {step === 3 && (
-        <section className="card">
+        <section className="card" inert={busy} aria-busy={busy}>
           <div className="card-head">
             <div className="card-title">مرحله‌ی ۳ — رفتار و اتصال</div>
           </div>

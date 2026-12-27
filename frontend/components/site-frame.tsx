@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef, type ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { brand } from '@/lib/brand';
@@ -146,7 +146,7 @@ export function SiteFooter() {
       <div className="footer-content fy-wrap">
         <div className="footer-grid">
           <div className="footer-brand">
-            <Link href="/" className="fy-word" aria-label="سلورا، خانه"><img src={brand.logo.dark} width="52" height="52" alt=""/><span className="sellora-name">{brand.name}<small dir="ltr">{brand.latin}</small></span></Link>
+            <Link href="/" className="fy-word" aria-label="سلورا، خانه"><img loading="lazy" decoding="async" src={brand.logo.dark} width="52" height="52" alt=""/><span className="sellora-name">{brand.name}<small dir="ltr">{brand.latin}</small></span></Link>
             <h2>فروش بیشتر، با هر گفت‌وگو</h2>
             <p>با دستیار هوشمند سلورا، پیام‌ها، سفارش‌ها و موجودی فروشگاه خود را در یک جا مدیریت کنید.</p>
             <Link className="footer-contact" href="/support?contact=1"><LifeBuoy size={20}/><span><strong>با ما در ارتباط باشید</strong><small>پشتیبانی و ثبت درخواست</small></span><ArrowUpLeft size={17}/></Link>
@@ -162,9 +162,15 @@ export function SiteFooter() {
 export function SiteFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   useEffect(()=>{
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    const nodes=document.querySelectorAll<HTMLElement>('.fy .fy-wrap:not(.fy-nav), .fy .plan-card, .shell .fy-metric, .adm-shell .adm-kpi');
-    const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('lively-reveal');observer.unobserve(e.target)}}),{threshold:.12});nodes.forEach(node=>observer.observe(node));
+    if(path!=='/' || !('IntersectionObserver' in window)) return;
+    const nodes=document.querySelectorAll<HTMLElement>('.fy-art, .home-footer, .fy-how, .fy-demo, #plans');
+    const observer=new IntersectionObserver(entries=>{
+      for (const {target,isIntersecting} of entries) {
+        target.toggleAttribute('data-in-view', isIntersecting);
+        if (isIntersecting) target.setAttribute('data-seen','');
+      }
+    },{threshold:0});
+    nodes.forEach(node=>observer.observe(node));
     return()=>observer.disconnect();
   },[path]);
   const authPage = path === '/login' || path === '/admin/login';

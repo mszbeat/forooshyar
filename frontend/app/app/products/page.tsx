@@ -4,15 +4,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, ApiError, type Product, type Variant } from '@/lib/api';
 import { faDateTime, faNum, relativeTime, statusOfStock, toman, variantLabel } from '@/lib/format';
+import { useAuth } from '@/lib/auth';
+import { readDraft, saveDraft } from '@/lib/drafts';
 import { useRealtime } from '@/lib/realtime';
 import { EmptyState, Field, Modal, PageHeader, Segmented, SkeletonBlock, Spinner, Switch, useToast } from '@/components/ui';
 import {
   IconAlertCircle, IconBox, IconChevronDown, IconClock, IconEdit, IconMinus,
   IconPackage, IconPlus, IconRefresh, IconSearch, IconTag, IconTrash, IconUpload,
 } from '@/components/icons';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { Layers, CalendarDays } from 'lucide-react';
-import { ProductFields, readProduct, normalizeLabel, type ItemKind } from '@/components/product-fields';
+import { ProductFields, numericInput, readProduct, normalizeLabel, type ItemKind } from '@/components/product-fields';
 
 type Filter = 'all' | 'attention' | 'inactive' | 'services';
 
@@ -21,6 +23,7 @@ const REASONS: Record<string, string> = { sale: 'فروش', restock: 'شارژ �
 export default function ProductsPage() {
   const toast = useToast();
   const [products, setProducts] = useState<Product[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -28,11 +31,38 @@ export default function ProductsPage() {
   const [flash, setFlash] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  const { shop } = useAuth();
+  const draftKey = shop ? 'seller.' + shop.id + '.new-product' : '';
   const [newOpen, setDialogOpen] = useState(false);
+  const [initialProduct, setInitialProduct] = useState<ReturnType<typeof readProduct>>();
   const [kind, setKind] = useState<ItemKind>('PRODUCT');
-  function setNewOpen(open:boolean) {
-    if (open) setKind('PRODUCT');
+  function setNewOpen(open: boolean) {
+    if (open) {
+      let initial;
+      try {
+        const saved = draftKey && readDraft(draftKey);
+        if (saved) {
+          const values = new FormData();
+          new URLSearchParams(saved).forEach((value,key) => values.set(key,value));
+          initial = readProduct(values);
+        }
+      } catch { /* A damaged draft must not block a new product. */ }
+      setInitialProduct(initial);
+      setKind(initial?.type ?? 'PRODUCT');
+    }
     setDialogOpen(open);
+  }
+  function saveProductDraft(form: HTMLFormElement) {
+    if (!draftKey || busyId === 'new') return;
+    // Buttons update the controlled category/type in this turn. Read after React commits.
+    queueMicrotask(() => {
+      if (!form.isConnected) return;
+      const fields = new URLSearchParams();
+      new FormData(form).forEach((value, key) => {
+        if (typeof value === 'string') fields.set(key, value);
+      });
+      saveDraft(draftKey, fields.toString());
+    });
   }
   const [attributesFor, setAttributesFor] = useState<Product | null>(null);
   const [bulkFor, setBulkFor] = useState<Product | null>(null);
@@ -68,7 +98,7 @@ export default function ProductsPage() {
       setExpanded(product);
       setFlash(product);
       window.setTimeout(() => {
-        document.getElementById(`product-${product}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        document.getElementById(`product-${product}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       }, 120);
     }
   }, []);
@@ -137,6 +167,7 @@ export default function ProductsPage() {
     if (!body.title) { toast.error('نام کالا یا خدمت را وارد کنید.'); return; }
     await run('new', async () => {
       const product = await api.createProduct(body);
+      if (draftKey) saveDraft(draftKey, "");
       setNewOpen(false);
       setQuery('');
       setFilter('all');
@@ -216,8 +247,8 @@ export default function ProductsPage() {
             { value: 'inactive', label: 'غیرفعال' },
           ]}
         />
-        <button className="btn btn-ghost btn-sm" onClick={() => void load()} disabled={loading}>
-          <IconClock size={14} />
+        <button className="btn btn-ghost btn-sm" onClick={() => {setRefreshing(true); void load().finally(() => setRefreshing(false));}} disabled={loading || refreshing} aria-busy={refreshing}>
+          {refreshing ? <Spinner size={14} /> : <IconClock size={14} />}
           به‌روزرسانی
         </button>
       </div>
@@ -232,9 +263,7 @@ export default function ProductsPage() {
             description={products.length === 0
               ? 'اولین محصول را دستی اضافه کنید یا کل کاتالوگ را از فایل اکسل بارگذاری کنید.'
               : 'عبارت جستجو یا فیلتر را تغییر دهید.'}
-            action={products.length === 0
-              ? <div className="row" style={{ justifyContent: 'center' }}><button className="btn btn-primary" onClick={() => setNewOpen(true)}><IconPlus size={16} />محصول جدید</button><Link href="/app/import" className="btn btn-outline"><IconUpload size={16} />ورود از فایل</Link></div>
-              : undefined}
+            action={products.length ? <button className="btn btn-outline" onClick={()=>{setFilter("all");setQuery("")}}>پاک کردن فیلترها</button> : undefined}
           />
         </div>
       ) : (
@@ -432,10 +461,10 @@ export default function ProductsPage() {
 
       {/* ------------------------------------------------------------- modals */}
 
-      <Modal open={newOpen} onClose={() => setNewOpen(false)} size="lg"
+      <Modal open={newOpen} onClose={() => busyId !== "new" && setNewOpen(false)} size="lg"
         title={kind === 'SERVICE' ? 'خدمت جدید' : 'محصول جدید'}
         footer={<div className="product-actions">
-          <button type="button" className="btn btn-ghost" onClick={()=>setNewOpen(false)}>انصراف</button>
+          <button type="button" className="btn btn-ghost" disabled={busyId==='new'} onClick={()=>setNewOpen(false)}>بستن</button>
           <button className={kind==='PRODUCT'?'btn btn-outline':'btn btn-primary'} form="new-product" value="save" disabled={busyId==='new'}>
             {busyId==='new' && <Spinner size={14}/>}{kind==='SERVICE'?'ثبت خدمت':'ثبت محصول'}
           </button>
@@ -444,8 +473,18 @@ export default function ProductsPage() {
           </button>}
         </div>}
       >
-        <form id="new-product" onSubmit={submitProduct} className="product-fields">
-          <ProductFields products={products} kind={kind} changeKind={setKind}/>
+        {initialProduct && <div className="row-between plan-restored" role="status">
+          پیش‌نویس بازیابی شد
+          <button type="button" className="btn btn-ghost" disabled={busyId==='new'} onClick={()=>{
+            if(draftKey) saveDraft(draftKey, '');
+            setInitialProduct(undefined);
+            setKind('PRODUCT');
+          }}>شروع از ابتدا</button>
+        </div>}
+        <form id="new-product" onSubmit={submitProduct} className="product-fields" inert={busyId==='new'}
+          onChange={event => saveProductDraft(event.currentTarget)}
+          onClick={event => { if ((event.target as Element).closest('button')) saveProductDraft(event.currentTarget); }}>
+          <ProductFields key={initialProduct?'restored':'empty'} draft={initialProduct} products={products} kind={kind} changeKind={setKind}/>
         </form>
       </Modal>
 
@@ -462,9 +501,23 @@ export default function ProductsPage() {
             <div className="row-between" style={{ borderTop: '1px solid var(--line)', paddingTop: 14 }}>
               <Switch
                 label={editProduct.type==='SERVICE'?'خدمت فعال باشد':'محصول فعال باشد'} checked={editProduct.active}
+                disabled={busyId === editProduct.id}
                 onChange={async next => {
-                  await run(editProduct.id, () => api.updateProduct(editProduct.id, { active: next }), next ? 'محصول فعال شد.' : 'محصول غیرفعال شد.');
-                  setEditProduct(current => (current ? { ...current, active: next } : current));
+                  const { id, active } = editProduct;
+                  if (busyId) return;
+                  // Only the switch is speculative. Keep server totals until confirmed.
+                  setBusyId(id);
+                  setEditProduct({ ...editProduct, active: next });
+                  try {
+                    await api.updateProduct(id, { active: next });
+                    setProducts(rows => rows.map(row => row.id === id ? { ...row, active: next } : row));
+                    toast.success(next ? 'محصول فعال شد.' : 'محصول غیرفعال شد.');
+                  } catch (problem) {
+                    setEditProduct(current => current?.id === id ? { ...current, active } : current);
+                    toast.error('تغییر وضعیت ذخیره نشد', problem instanceof ApiError ? problem.message : undefined);
+                  } finally {
+                    setBusyId(null);
+                  }
                 }}
               />
             </div>
@@ -480,7 +533,7 @@ export default function ProductsPage() {
         {editVariant && (
           <form id="edit-variant" onSubmit={submitVariantEdit} style={{ display: 'grid', gap: 14 }}>
             <Field label="قیمت (تومان)" required htmlFor="ev-price">
-              <input id="ev-price" name="price" type="number" min={0} max={2147483647} className="input input-ltr" required defaultValue={editVariant.variant.price} />
+              <input id="ev-price" name="price" type="text" inputMode="numeric" onInput={numericInput} maxLength={24} min={0} max={2147483647} className="input input-ltr" required defaultValue={editVariant.variant.price} />
             </Field>
             <div className="grid g-2">
               <Field label="سایز" htmlFor="ev-size"><input id="ev-size" name="size" className="input" maxLength={200} defaultValue={editVariant.variant.size} /></Field>
@@ -505,7 +558,7 @@ export default function ProductsPage() {
             </select>
           </Field>
           <Field label="تعداد" required htmlFor="amount" hint="هر تغییر همراه با دلیل در دفتر گردش ثبت می‌شود.">
-            <input id="amount" name="amount" type="number" min={1} max={2147483647} className="input input-ltr" required defaultValue={1} />
+            <input id="amount" name="amount" type="text" inputMode="numeric" onInput={numericInput} maxLength={24} min={1} max={2147483647} className="input input-ltr" required defaultValue={1} />
           </Field>
           {stockFor && stockFor.product.variants.filter(v=>v.active).length > 1 && <label className="row"><input type="checkbox" name="allVariants"/> اعمال همین تغییر به همه واریانت‌های فعال محصول</label>}
         </form>
@@ -760,7 +813,7 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
                   <label className="small muted" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     قیمت
                     <input
-                      className="input input-ltr" type="number" min={0} max={2147483647} step={1} style={{ width: 110 }}
+                      className="input input-ltr" type="text" inputMode="numeric" onInput={numericInput} maxLength={24} min={0} max={2147483647} step={1} style={{ width: 110 }}
                       value={row.price}
                       onChange={event => updateRow(row.key, { price: Number(event.target.value) })}
                       aria-label={`قیمت تنوع ${Object.values(row.options).join(' ')}`}
@@ -769,7 +822,7 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
                   <label className="small muted" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     موجودی
                     <input
-                      className="input input-ltr" type="number" min={0} max={2147483647} step={1} style={{ width: 80 }}
+                      className="input input-ltr" type="text" inputMode="numeric" onInput={numericInput} maxLength={24} min={0} max={2147483647} step={1} style={{ width: 80 }}
                       value={row.stock}
                       onChange={event => updateRow(row.key, { stock: Number(event.target.value) })}
                       aria-label={`موجودی تنوع ${Object.values(row.options).join(' ')}`}

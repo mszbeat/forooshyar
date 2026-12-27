@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { plansApi, type Plan } from '@/lib/plans';
 import { toman, faNum } from '@/lib/format';
 import {
@@ -86,15 +86,21 @@ function PlanCard({ plan }: { plan: Plan }) {
 
 export function LandingPlans() {
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
 
   useEffect(() => {
+    let active=true;
+    setLoading(true);setFailed(false);
     plansApi
       .list()
-      .then((rows) => setPlans(rows.filter((p) => p.slug !== 'custom' && p.slug !== 'free')))
-      .catch(() => setFailed(true));
-  }, []);
+      .then((rows) => {if(active)setPlans(rows.filter((p) => p.slug !== 'custom' && p.slug !== 'free'))})
+      .catch(() => { if(active)setFailed(true) })
+      .finally(()=>{if(active)setLoading(false)});
+    return ()=>{active=false};
+  }, [attempt]);
 
   const popular = plans.find((plan) => plan.isPopular) ?? plans[1] ?? plans[0];
 
@@ -114,12 +120,12 @@ export function LandingPlans() {
         {failed && (
           <p role="alert">
             دریافت طرح‌های ماهانه ممکن نشد.{' '}
-            <button className="btn btn-outline" onClick={() => window.location.reload()}>
+            <button className="btn btn-outline" onClick={() => setAttempt(n=>n+1)}>
               تلاش دوباره
             </button>
           </p>
         )}
-        <div className="plan-grid">
+        <div className="plan-grid" aria-busy={loading}>
           {/* شروع رایگان */}
           <Link
             href="/login?mode=register"
@@ -147,6 +153,7 @@ export function LandingPlans() {
             <span className="btn btn-outline btn-block plan-card-cta">ساخت فروشگاه رایگان</span>
           </Link>
 
+          {loading && <div role="status" aria-label="دریافت تعرفه‌ها" className="plan-card skeleton"/>}
           {plans.map((plan) => (
             <PlanCard key={plan.id} plan={plan} />
           ))}

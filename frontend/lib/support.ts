@@ -29,11 +29,13 @@ export async function claimLegacyTickets(){
  const storageKey='sellora.support.keys';
  let keys:unknown;try{keys=JSON.parse(localStorage.getItem(storageKey)||'[]')}catch{return}
  if(!Array.isArray(keys))return;
+ let claimed=false;
  const keep=[];
  for(const row of keys){
   if(!row||typeof row.id!=='string'||typeof row.key!=='string')continue;
-  try{await supportRequest('seller','/claim',{method:'POST',body:{id:row.id,key:row.key}})}catch{keep.push(row)}
+  try{await supportRequest('seller','/claim',{method:'POST',body:{id:row.id,key:row.key}});claimed=true}catch{keep.push(row)}
  }
  // Failed or unverifiable proofs are not removed. Admin retains all old tickets.
  try{if(keep.length)localStorage.setItem(storageKey,JSON.stringify(keep));else localStorage.removeItem(storageKey)}catch{}
+ return claimed;
 }

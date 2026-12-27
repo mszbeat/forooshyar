@@ -108,8 +108,8 @@ export const plansApi = {
     const raw = await request<Partial<Plan> & { id: string; name: string }>(`/subscriptions/plans/${encodeURIComponent(slug)}`, { auth: false });
     return normalizePlan(raw);
   },
-  quote: (body: { planId: string; months: number; extraInstagram: number; discountCode?: string; orderSms?: boolean }) =>
-    request<Quote>('/subscriptions/quote', { method: 'POST', body, auth: false }),
+  quote: (body: { planId: string; months: number; extraInstagram: number; discountCode?: string; orderSms?: boolean }, signal?: AbortSignal) =>
+    request<Quote>('/subscriptions/quote', { method: 'POST', body, auth: false, signal }),
   checkout: (body: { planId: string; months: number; extraInstagram: number; discountCode?: string; orderSms?: boolean }) =>
     request<{ url: string; provider: string }>('/subscriptions/checkout', { method: 'POST', body }),
   status: () => request<SubscriptionStatus>('/subscriptions/status'),

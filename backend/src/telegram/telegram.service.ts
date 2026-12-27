@@ -1099,12 +1099,14 @@ export class TelegramService {
     const lines=[notice,'🛒 <b>سبد خرید شما</b>'].filter(Boolean);
     const buttons:BotButton[][]=[];
     let total=0;
-    for(const [idx,item] of items.entries()){
-      const v=variants.find(x=>x.id===item.variantId);
+    const byId = new Map(variants.map(row => [row.id, row]));
+    for(const item of items){
+      const v=byId.get(item.variantId);
+      const number=(buttons.length+1).toLocaleString("fa-IR");
       if(!v||!v.active||!v.product.active){await this.cart.remove(conversation.shopId,conversation.chatId,item.variantId);continue;}
       total+=v.price*item.quantity;
-      lines.push(`${idx+1}. ${escapeHtml(v.product.title)} ${escapeHtml([v.color,v.size].filter(Boolean).join('، '))} × ${item.quantity.toLocaleString('fa-IR')} — ${(v.price*item.quantity).toLocaleString('fa-IR')} تومان`);
-      buttons.push([{text:`➖ ${idx+1}`,data:'cart:less:'+v.id},...(item.quantity<Math.min(v.stock,99)?[{text:`➕ ${idx+1}`,data:'cart:more:'+v.id}]:[])]);
+      lines.push(`${number}. ${escapeHtml(v.product.title)} ${escapeHtml([v.color,v.size].filter(Boolean).join('، '))} × ${item.quantity.toLocaleString('fa-IR')} — ${(v.price*item.quantity).toLocaleString('fa-IR')} تومان`);
+      buttons.push([{text:item.quantity===1?`حذف مورد ${number}`:`➖ مورد ${number}`,data:'cart:less:'+v.id},...(item.quantity<Math.min(v.stock,99)?[{text:`➕ مورد ${number}`,data:'cart:more:'+v.id}]:[])]);
     }
     if(buttons.length){lines.push(`جمع کالاها: <b>${total.toLocaleString('fa-IR')} تومان</b>`);buttons.push([{text:'✅ نهایی‌کردن سفارش',data:'cart:checkout'}]);}
     else lines.push('سبد شما فعلاً خالی است.');
@@ -1244,7 +1246,8 @@ export class TelegramService {
       const sent = await this.sendWithButtons(
         conversation.chatId,
         [
-          '🧾 <b>سفارش شما ساخته شد</b>',
+          '✅ <b>سفارش شما ساخته شد</b>',
+          'وضعیت: در انتظار پرداخت',
           '',
           `🆔 کد سفارش: <code>${order.code}</code>`,
           ...order.items.map(item => `🛍 ${escapeHtml(item.title)}${item.spec ? ` (${escapeHtml(item.spec)})` : ''} × ${item.quantity.toLocaleString('fa-IR')} · ${item.price.toLocaleString('fa-IR')} تومان`),
@@ -1256,7 +1259,7 @@ export class TelegramService {
           methods.length ? 'برای تکمیل، مبلغ را کارت‌به‌کارت واریز کنید:' : '',
           cardLines,
           '',
-          'بعد از واریز، «ارسال رسید» را بزنید و عکس رسید را برای بررسی بفرستید.',
+          methods.length ? 'بعد از واریز، «ارسال رسید» را بزنید و عکس رسید را برای بررسی بفرستید.' : 'کد سفارش را برای پیگیری نگه دارید.',
           ...(conversation.chatId.startsWith('rubika:') ? ['برای کپی، دکمهٔ مربوط را بزنید و روی عددی که می‌فرستم نگه دارید.'] : []),
           '<i>اگر پرداخت نکنید، تا ۲۴ ساعت دیگر لغو و موجودی آزاد می‌شود.</i>',
         ].join('\n'),
