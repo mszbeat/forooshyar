@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { connectedChannels } from '@/lib/connected-channels';
 import { useAuth } from '@/lib/auth';
 import { api, ApiError, request, type AttentionItem, type Summary } from '@/lib/api';
@@ -193,17 +193,17 @@ export default function DashboardPage() {
         </span>
       </div>
       <div className="card-body">
-        <div className="progress">
+        <div className="progress" role="progressbar" aria-label="پیشرفت فروشگاه" aria-valuenow={setup.length-pending.length} aria-valuemax={setup.length}>
           <span style={{ width: ((setup.length - pending.length) * 100) / setup.length + '%' }} />
         </div>
         {setup.map(({ label, href, icon: Icon, done }) => (
-          <Link href={href} key={href}>
+          <Link href={href} key={href} aria-current={pending[0]?.href===href?"step":undefined}>
             {done ? <IconCheckCircle size={20} style={{ color: 'var(--ok)' }} /> : <Icon size={20} />}
             <span>
               {label}
               {done === null ? ' (نامشخص)' : ''}
             </span>
-            {done ? <small>انجام شد</small> : <IconChevronLeft size={16} />}
+            {done ? <small>انجام شد</small> : pending[0]?.href === href && done !== null ? <small>گام بعد</small> : <IconChevronLeft size={16} />}
           </Link>
         ))}
       </div>
@@ -500,7 +500,7 @@ export default function DashboardPage() {
 
           <div className={pending.length ? 'split-even' : 'stack'}>
             {subscription}
-            {!!pending.length && setupCard}
+            {pending.length ? setupCard : <div className="ux-complete" role="status"><IconCheckCircle size={21}/>هر چهار مرحلهٔ راه‌اندازی فروشگاه کامل شد.<Link href="/app/conversations">مشاهدهٔ گفتگوها</Link></div>}
           </div>
         </>
       )}

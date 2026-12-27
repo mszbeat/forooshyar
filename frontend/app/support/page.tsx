@@ -1,6 +1,6 @@
 'use client';
 import { useEffect } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { SupportContactLinks, useSupportContacts } from '@/components/support-contacts';

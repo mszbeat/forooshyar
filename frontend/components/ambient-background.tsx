@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { silkColor, silkFragment, silkSize, silkVertex, type SilkPalette } from '@/lib/silk-wave';
+import { silkFragment, silkSize, silkVertex, type SilkPalette } from '@/lib/silk-wave';
 
 function createRenderer(canvas:HTMLCanvasElement) {
   const gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
@@ -58,17 +58,32 @@ export function AmbientBackground() {
       };
       return {base:rgb('--site-bg',[0,0,0]),surface:rgb('--site-surface',[10,10,10]),accent:rgb('--site-accent',[6,178,103]),text:rgb('--site-text',[255,255,255])};
     };
-    function still(target:HTMLCanvasElement,t:number,p:SilkPalette){
-      const size=silkSize(root!.clientWidth,root!.clientHeight,1,weak(),true);
-      target.width=size.width;target.height=size.height;
-      const ctx=target.getContext('2d',{alpha:false});
-      if(!ctx)return;
-      const pixels=ctx.createImageData(size.width,size.height),data=pixels.data;
-      for(let y=0;y<size.height;y++)for(let x=0;x<size.width;x++){
-        const color=silkColor(x/size.width,y/size.height,t,p),i=(y*size.width+x)*4;
-        data[i]=color[0];data[i+1]=color[1];data[i+2]=color[2];data[i+3]=255;
+    let worker: Worker | null = null;
+    let lastRender = '';
+    function renderFallback(palette: SilkPalette) {
+      const { width, height } = silkSize(root!.clientWidth, root!.clientHeight, 1, weak(), true);
+      // A new palette or viewport supersedes both previous frames.
+      worker?.terminate();
+      try {
+        const job = new Worker(new URL('../lib/silk.worker.ts', import.meta.url));
+        worker = job;
+        job.onerror = () => { job.terminate(); root!.dataset.renderer = 'static'; };
+        const lastLayer = reduce.matches ? 0 : 1;
+        job.onmessage = ({ data: { pixels, layer } }) => {
+          if (worker !== job) return;
+          const target = layer ? second! : first!;
+          target.width = width;
+          target.height = height;
+          target.getContext('2d', { alpha: false })?.putImageData(new ImageData(pixels, width, height), 0, 0);
+          if (layer === lastLayer) { job.terminate(); worker = null; }
+        };
+        for (let layer = 0; layer <= lastLayer; layer++) {
+          job.postMessage({ width, height, palette, phase: phase + layer * 1.6, layer });
+        }
+      } catch {
+        // A restrictive worker policy must not prevent use of the forms.
+        root!.dataset.renderer = 'static';
       }
-      ctx.putImageData(pixels,0,0);
     }
     function tick(now:number){
       if(!renderer||document.hidden||reduce.matches)return;
@@ -83,17 +98,20 @@ export function AmbientBackground() {
       if(renderer&&!document.hidden&&!reduce.matches){last=performance.now();frame=requestAnimationFrame(tick);}
     }
     function refresh(){
-      cancelAnimationFrame(frame);
       const p=palette();
+      const key = JSON.stringify([p, root!.clientWidth, root!.clientHeight, window.devicePixelRatio, weak(), !!renderer, reduce.matches]);
+      if (key === lastRender) return;
+      lastRender = key;
+      cancelAnimationFrame(frame);
       if(renderer){
+        worker?.terminate(); worker = null;
         root!.dataset.renderer='gpu';
         const size=silkSize(root!.clientWidth,root!.clientHeight,window.devicePixelRatio||1,weak());
         canvas!.width=size.width;canvas!.height=size.height;
         renderer.palette(p);renderer.draw(phase);
       }else{
         root!.dataset.renderer='fallback';
-        still(first!,phase,p);
-        if(!reduce.matches)still(second!,phase+1.6,p);
+        renderFallback(p);
       }
       pause();
     }
@@ -107,7 +125,7 @@ export function AmbientBackground() {
     window.addEventListener('resize',schedule);document.addEventListener('visibilitychange',pause);
     refresh();
     return()=>{
-      cancelAnimationFrame(frame);cancelAnimationFrame(resizeFrame);renderer?.dispose();observer.disconnect();
+      cancelAnimationFrame(frame);cancelAnimationFrame(resizeFrame);renderer?.dispose();worker?.terminate();observer.disconnect();
       mobile.removeEventListener('change',schedule);reduce.removeEventListener('change',schedule);
       window.removeEventListener('resize',schedule);document.removeEventListener('visibilitychange',pause);
       canvas.removeEventListener('webglcontextlost',lost);canvas.removeEventListener('webglcontextrestored',restored);

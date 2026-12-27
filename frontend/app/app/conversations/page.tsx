@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
+import { useAuth } from '@/lib/auth';
+import { useDraft } from '@/lib/use-draft';
 import {
   api, ApiError, type ConversationSummary, type ConversationThread, type ThreadMessage,
 } from '@/lib/api';
@@ -46,7 +48,11 @@ export default function ConversationsPage() {
   const [targetMsg, setTargetMsg] = useState<string | null>(null);
   const [thread, setThread] = useState<ConversationThread | null>(null);
   const [threadLoading, setThreadLoading] = useState(false);
-  const [draft, setDraft] = useState('');
+  const { shop } = useAuth();
+  const [draft, setDraft] = useDraft(shop ? 'seller.' + shop.id : null, 'customer.' + active);
+  const selection = useRef<string | null>(null);
+  const version = useRef(0);
+  const [failed, setFailed] = useState(false);
   const [sending, setSending] = useState(false);
   const [takeoverBusy, setTakeoverBusy] = useState(false);
   const bottom = useRef<HTMLDivElement | null>(null);
@@ -72,16 +78,22 @@ export default function ConversationsPage() {
 
   /** انتخاب گفتگو + باز کردن از روی اعلان (پیوند عمیق). */
   const open = useCallback(async (chatId: string, messageId?: string | null) => {
+    const request = ++version.current;
+    selection.current = chatId;
     setActive(chatId);
+    setFailed(false);
     setTargetMsg(messageId ?? null);
     setThreadLoading(true);
     setThread(null);
     try {
-      setThread(await api.conversation(chatId));
+      const data = await api.conversation(chatId);
+      if (version.current === request) setThread(data);
     } catch (problem) {
+      if (version.current !== request) return;
+      setFailed(true);
       toast.error('گفتگو باز نشد', problem instanceof ApiError ? problem.message : undefined);
     } finally {
-      setThreadLoading(false);
+      if (version.current === request) setThreadLoading(false);
     }
   }, [toast]);
 
@@ -99,8 +111,11 @@ export default function ConversationsPage() {
   useRealtime(['chat'], event => {
     void load();
     const chatId = typeof event.data?.chatId === 'string' ? event.data.chatId : null;
-    if (chatId && chatId === active) {
-      void api.conversation(chatId).then(setThread).catch(() => undefined);
+    if (chatId && chatId === selection.current && !threadLoading && !failed) {
+      const request = ++version.current;
+      void api.conversation(chatId).then(data => {
+        if (version.current === request) setThread(data);
+      }).catch(() => undefined);
     }
   });
 
@@ -113,7 +128,8 @@ export default function ConversationsPage() {
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!active || !draft.trim() || sending) return;
+    if (!active || !thread || !draft.trim() || sending) return;
+    const sentAt = version.current;
     setSending(true);
     try {
       const result = await api.replyConversation(active, draft.trim());
@@ -122,7 +138,10 @@ export default function ConversationsPage() {
         return;
       }
       setDraft('');
-      setThread(current => current && result.message
+      if (selection.current !== active) { void load(); return; }
+      if (sentAt !== version.current) { void open(active); void load(); return; }
+      ++version.current;
+      setThread(current => current?.conversation.chatId === active && result.message && !current.messages.some(m => m.id === result.message?.id)
         ? { ...current, messages: [...current.messages, result.message as ThreadMessage] }
         : current);
       void load();
@@ -136,10 +155,13 @@ export default function ConversationsPage() {
   async function toggleTakeover() {
     if (!active || !thread) return;
     const next = !thread.conversation.humanTakeover;
+    const changedAt = version.current;
     setTakeoverBusy(true);
     try {
       await api.setTakeover(active, next);
-      setThread(current => current
+      if (selection.current === active && changedAt !== version.current) { void open(active); void load(); return; }
+      if (selection.current === active) ++version.current;
+      setThread(current => current?.conversation.chatId === active
         ? { ...current, conversation: { ...current.conversation, humanTakeover: next } }
         : current);
       toast.success(next ? 'گفتگو را در دست گرفتید؛ بات دیگر خودکار جواب نمی‌دهد.' : 'گفتگو به بات برگشت.');
@@ -251,7 +273,7 @@ export default function ConversationsPage() {
                     key={item.chatId}
                     type="button"
                     className={`conv-row ${active === item.chatId ? 'active' : ''} ${item.pending ? 'pending' : ''}`}
-                    onClick={() => void open(item.chatId)}
+                    aria-pressed={active === item.chatId} onClick={() => void open(item.chatId)}
                   >
                     <span className="avatar avatar-brand conv-av">{initials(item.name)}</span>
                     <span className="conv-row-main">
@@ -286,7 +308,7 @@ export default function ConversationsPage() {
           {active && (
             <>
               <div className="conv-thread-head">
-                <button type="button" className="btn btn-ghost btn-icon btn-sm conv-back" onClick={() => setActive(null)} aria-label="بازگشت به فهرست">
+                <button type="button" className="btn btn-ghost btn-icon btn-sm conv-back" onClick={() => { ++version.current; selection.current = null; setActive(null); }} aria-label="بازگشت به فهرست">
                   <IconArrowRight size={17} />
                 </button>
                 <div className="conv-thread-id">
@@ -300,7 +322,7 @@ export default function ConversationsPage() {
                 {thread && (
                   <button
                     type="button"
-                    className={`btn btn-sm ${thread.conversation.humanTakeover ? 'btn-primary' : 'btn-outline'}`}
+                    className="btn btn-sm btn-outline"
                     disabled={takeoverBusy}
                     onClick={() => void toggleTakeover()}
                   >
@@ -319,7 +341,8 @@ export default function ConversationsPage() {
                 )}
               </div>
 
-              <div className="conv-msgs">
+              <div className="conv-msgs" role="log" aria-label="پیام‌های گفتگو">
+                {failed && <button className="btn btn-outline" onClick={()=>void open(active)}>دریافت دوباره گفتگو</button>}
                 {threadLoading && (
                   <div className="conv-loading"><Spinner size={18} /><span className="small muted">بارگذاری پیام‌ها…</span></div>
                 )}
@@ -355,20 +378,20 @@ export default function ConversationsPage() {
 
               <form className="conv-compose" onSubmit={send}>
                 <textarea
-                  className="textarea conv-input"
+                  className="textarea conv-input" aria-label="پاسخ به مشتری" disabled={!thread || sending}
                   rows={2}
                   placeholder="پاسخ خود را بنویسید… (با همان بات برای مشتری می‌رود)"
                   value={draft}
                   maxLength={2000}
                   onChange={event => setDraft(event.target.value)}
                   onKeyDown={event => {
-                    if (event.key === 'Enter' && !event.shiftKey) {
+                    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                       event.preventDefault();
                       event.currentTarget.form?.requestSubmit();
                     }
                   }}
                 />
-                <button className="btn btn-primary" disabled={sending || !draft.trim()}>
+                <button className="btn btn-primary" aria-busy={sending} disabled={!thread || sending || !draft.trim()}>
                   {sending ? <Spinner size={14} /> : <IconSend size={15} />}
                   ارسال
                 </button>

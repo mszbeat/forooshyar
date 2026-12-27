@@ -1,4 +1,5 @@
 'use client';
+import { otpDigits } from '@/lib/input';
 
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -37,6 +38,7 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [smsEnabled, setSmsEnabled] = useState(true);
+  const [smsBusy, setSmsBusy] = useState<'request' | 'verify' | null>(null);
   const [smsPhone, setSmsPhone] = useState('');
   const [savedPhone, setSavedPhone] = useState('');
   const [hasCard, setHasCard] = useState<boolean | null>(null);
@@ -287,20 +289,20 @@ export default function SettingsPage() {
         <div className="card-body" style={{ display: 'grid', gap: 14 }}>
           <p className="muted">برای دریافت پیامک فروشنده، شماره موبایل را با کد یک‌بارمصرف تأیید کنید. پیامک مشتری پس از پرداخت جداگانه ارسال می‌شود.</p>
           <Field label="شماره موبایل فروشنده" htmlFor="sellerSms">
-            <input id="sellerSms" className="input input-ltr" dir="ltr" placeholder="09123456789" value={smsPhone} onChange={event => { setSmsPhone(event.target.value); setSmsOtpSent(false); setSmsCode(''); }} />
+            <input id="sellerSms" autoComplete="tel" inputMode="tel" disabled={!!smsBusy} className="input input-ltr" dir="ltr" placeholder="09123456789" value={smsPhone} onChange={event => { setSmsPhone(event.target.value); setSmsOtpSent(false); setSmsCode(''); }} />
           </Field>
           {smsOtpSent && (
             <Field label="کد تأیید" htmlFor="sellerSmsCode">
-              <input id="sellerSmsCode" className="input input-ltr" dir="ltr" inputMode="numeric" maxLength={6} value={smsCode} onChange={event => setSmsCode(event.target.value)} />
+              <input id="sellerSmsCode" className="input input-ltr" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={24} disabled={!!smsBusy} value={smsCode} onChange={event => setSmsCode(otpDigits(event.target.value))} />
             </Field>
           )}
           <div className="row">
-            <button type="button" className="btn btn-outline" onClick={async () => { try { await request('/auth/phone/otp/request', { method: 'POST', body: { phone: smsPhone } }); setSmsOtpSent(true); toast.success('کد ارسال شد'); } catch (problem) { toast.error('ارسال نشد', problem instanceof Error ? problem.message : 'خطا'); } }}>
-              {smsOtpSent ? 'ارسال دوباره کد' : 'تأیید شماره'}
+            <button type="button" className="btn btn-outline" disabled={!!smsBusy} aria-busy={smsBusy === 'request'} onClick={async () => { setSmsBusy('request'); try { await request('/auth/phone/otp/request', { method: 'POST', body: { phone: smsPhone } }); setSmsOtpSent(true); toast.success('کد ارسال شد'); } catch (problem) { toast.error('ارسال نشد', problem instanceof Error ? problem.message : 'خطا'); } finally { setSmsBusy(null) } }}>
+              {smsBusy === 'request' && <Spinner size={15}/>} {smsOtpSent ? 'ارسال دوباره کد' : 'تأیید شماره'}
             </button>
             {smsOtpSent && (
-              <button type="button" className="btn btn-primary" onClick={async () => { try { await request('/auth/phone/otp/verify', { method: 'POST', body: { phone: smsPhone, code: smsCode } }); setSavedPhone(smsPhone); setSmsOtpSent(false); setSmsCode(''); toast.success('شماره تأیید شد', 'شماره برای پیامک فروشنده ثبت شد.'); } catch (problem) { toast.error('تأیید نشد', problem instanceof Error ? problem.message : 'کد نامعتبر'); } }}>
-                ثبت کد
+              <button type="button" className="btn btn-primary" disabled={!!smsBusy} aria-busy={smsBusy === 'verify'} onClick={async () => { setSmsBusy('verify'); try { await request('/auth/phone/otp/verify', { method: 'POST', body: { phone: smsPhone, code: smsCode } }); setSavedPhone(smsPhone); setSmsOtpSent(false); setSmsCode(''); toast.success('شماره تأیید شد', 'شماره برای پیامک فروشنده ثبت شد.'); } catch (problem) { toast.error('تأیید نشد', problem instanceof Error ? problem.message : 'کد نامعتبر'); } finally { setSmsBusy(null) } }}>
+              {smsBusy === 'verify' && <Spinner size={15}/>} ثبت کد
               </button>
             )}
           </div>

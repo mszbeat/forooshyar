@@ -1,3 +1,4 @@
+import { clearDrafts } from './drafts';
 /**
  * Typed API client. The browser always talks to one origin and Next proxies `/api/*`.
  *
@@ -250,7 +251,7 @@ export const tokenStore = {
     return window.localStorage.getItem(TOKEN_KEY);
   },
   set(token: string) { window.localStorage.setItem(TOKEN_KEY, token); },
-  clear() { window.localStorage.removeItem(TOKEN_KEY); },
+  clear() { clearDrafts('seller'); window.localStorage.removeItem(TOKEN_KEY); },
 };
 
 const messages: Record<number, string> = {

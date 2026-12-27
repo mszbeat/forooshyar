@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthGuard, Principal } from '../auth/auth.guard';
-import { integer, optionalText, parse, text } from '../common/validation';
+import { localizedInt, integer, optionalText, parse, text } from '../common/validation';
 import { CatalogService } from './catalog.service';
 type Request = { principal: Principal };
 const product = z.object({
@@ -21,8 +21,8 @@ const product = z.object({
 const productUpdate = product.partial().extend({ active: z.boolean().optional() }).strict().refine(v => Object.keys(v).length > 0);
 const variant = z.object({ sku: text.optional(), size: optionalText.optional(), color: optionalText.optional(), price: integer, stock: integer.default(0) }).strict();
 const variantUpdate = z.object({ sku: text.nullable().optional(), size: optionalText.optional(), color: optionalText.optional(), price: integer.optional(), active: z.boolean().optional() }).strict().refine(v => Object.keys(v).length > 0);
-const sale = z.object({ quantity: z.number().int().min(1).max(2147483647).default(1) }).strict();
-const adjustment = z.object({ delta: z.number().int().min(-2147483647).max(2147483647).refine(v => v !== 0), reason: z.enum(['restock', 'manual']), allVariants: z.boolean().optional() }).strict();
+const sale = z.object({ quantity: localizedInt(1, 2147483647).default(1) }).strict();
+const adjustment = z.object({ delta: localizedInt(-2147483647, 2147483647).refine(v => v !== 0), reason: z.enum(['restock', 'manual']), allVariants: z.boolean().optional() }).strict();
 const attributes = z.object({
   attributes: z.array(z.object({ name: text, values: z.array(text).min(1).max(50) }).strict()).max(10),
 }).strict();
@@ -38,9 +38,9 @@ const batch = z.object({
 const bulk = z.object({
   variantIds: z.array(z.string().uuid()).optional(),
   priceMode: z.enum(['set', 'percent']).optional(),
-  priceValue: z.number().int().min(-100).max(10000).optional(),
+  priceValue: localizedInt(-100, 10000).optional(),
   stockMode: z.enum(['set', 'add']).optional(),
-  stockValue: z.number().int().min(-2147483647).max(2147483647).optional(),
+  stockValue: localizedInt(-2147483647, 2147483647).optional(),
 }).strict().refine(v => v.priceMode !== undefined || v.stockMode !== undefined, { message: 'حداقل یکی از قیمت یا موجودی لازم است' });
 @Controller()
 @UseGuards(AuthGuard)

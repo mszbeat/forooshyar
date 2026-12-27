@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
 import { usePathname, useRouter } from 'next/navigation';
@@ -143,6 +143,9 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
             {group.items.map((item) => (
               <Link
                 key={item.href}
+                prefetch={mobileLinks.includes(item) ? null : false}
+                onFocus={()=>router.prefetch(item.href)}
+                onMouseEnter={()=>router.prefetch(item.href)}
                 href={item.href}
                 className={`nav-item ${isActive(item.href, item.exact) ? 'active' : ''}`}
                 aria-current={isActive(item.href, item.exact) ? 'page' : undefined}
@@ -159,7 +162,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
       </nav>
 
       <div className="sidebar-foot">
-        <Link className="nav-item" href="/app/ticket" title="تیکت‌ها">
+        <Link className="nav-item" href="/app/ticket" aria-current={pathname === "/app/ticket"?"page":undefined} title="تیکت‌ها">
           <Headset className="nav-icon" size={18} aria-hidden="true" />
           <span>تیکت‌ها</span><SupportUnread role="seller"/>
         </Link>
@@ -184,7 +187,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <SupportLiveProvider role="seller"><div className={`shell${collapsed ? ' collapsed' : ''}`}>
+    <SupportLiveProvider role="seller" accountId={shop?.id}><div className={`shell${collapsed ? ' collapsed' : ''}`}>
       <div
         className={`scrim app-scrim${drawer ? ' visible' : ''}`}
         onClick={() => setDrawer(false)}

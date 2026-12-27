@@ -187,18 +187,20 @@ export function Segmented<T extends string>({ value, options, onChange, ariaLabe
  * تنظیمات ادمین): برچسب برای صفحه‌خوان می‌ماند ولی دیده نمی‌شود، تا عرضِ متنِ
  * «روشن/خاموش» جایی در چیدمان را جابه‌جا نکند.
  */
-export function Switch({ checked, onChange, label, id, hideLabel }: {
+export function Switch({ checked, onChange, label, id, hideLabel, disabled }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
   id?: string;
   hideLabel?: boolean;
+  disabled?: boolean;
 }) {
   const auto = useId();
   const inputId = id ?? auto;
   return (
     <label
       htmlFor={inputId}
+      className="switch-target"
       aria-label={label}
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 9, cursor: 'pointer',
@@ -209,6 +211,7 @@ export function Switch({ checked, onChange, label, id, hideLabel }: {
         id={inputId}
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={event => onChange(event.target.checked)}
         style={{ appearance: 'none', width: 38, height: 22, borderRadius: 999, background: checked ? 'var(--brand)' : 'var(--line-strong)', position: 'relative', cursor: 'pointer', transition: 'background .18s', margin: 0 }}
         className="switch-input"

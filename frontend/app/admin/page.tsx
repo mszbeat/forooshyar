@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { adminApi, type Overview } from '@/lib/admin';
+import {useState} from 'react';
+import { usePlatformStatus } from '@/components/admin/overview-context';
+import Link from '@/components/navigation-link';
+import { adminApi } from '@/lib/admin';
 import { SkeletonRows, Spinner, useToast } from '@/components/ui';
 import { ServiceCard } from '@/components/admin/probe';
 import { faNum } from '@/lib/format';
@@ -13,6 +14,10 @@ import {
 
 const STATUS_FA: Record<string, string> = {
   AWAITING_PAYMENT: 'در انتظار پرداخت',
+  RECEIPT_RECEIVED: 'رسید دریافت شد',
+  NEEDS_REVIEW: 'نیاز به بررسی',
+  PREPARING: 'در حال آماده‌سازی',
+  EXPIRED: 'منقضی',
   PAID: 'پرداخت‌شده',
   SHIPPED: 'ارسال‌شده',
   COMPLETED: 'تکمیل‌شده',
@@ -32,32 +37,23 @@ function ago(iso: string | null): string {
 
 export default function AdminOverviewPage() {
   const toast = useToast();
-  const [data, setData] = useState<Overview | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  function load() {
-    setBusy(true);
-    adminApi.overview()
-      .then(overview => { setData(overview); setError(''); })
-      .catch(problem => setError(problem instanceof Error ? problem.message : 'دریافت وضعیت انجام نشد.'))
-      .finally(() => setBusy(false));
-  }
-
-  useEffect(load, []);
+  const { data, busy, error, load } = usePlatformStatus();
 
   // اتاق کنترل زنده: سفارش/پیام تازه یا تغییر تنظیمات، شمارنده‌ها را بی‌درنگ
   // تازه می‌کند — بدون رفرش و بدون polling سنگین.
   useAdminRealtime(['order', 'chat', 'settings', 'product', 'stock'], () => { void load(); });
 
+  const [restarting, setRestarting] = useState(false);
   async function restart() {
+    if (restarting) return;
     if (!window.confirm('سرویس ری‌استارت می‌شود و چند ثانیه قطع خواهد بود. ادامه می‌دهید؟')) return;
+    setRestarting(true);
     try {
       await adminApi.restart();
       toast.success('ری‌استارت شد', 'سرویس در حال بالا آمدن است؛ چند ثانیه بعد دوباره تلاش کنید.');
     } catch (problem) {
       toast.error('انجام نشد', problem instanceof Error ? problem.message : 'خطای نامشخص');
-    }
+    } finally { setRestarting(false); }
   }
 
   if (!data) {
@@ -82,6 +78,7 @@ export default function AdminOverviewPage() {
 
   return (
     <>
+      {error && <div role="alert" className="adm-note bad">{error}<button className="btn btn-outline" onClick={load} disabled={busy}>تلاش دوباره</button></div>}
       {/* بخش‌هایی که روی سرور خطا داده‌اند: بقیه‌ی صفحه می‌آید و اینجا دلیل
           واقعی (کد خطا یا پیام دیتابیس) دیده می‌شود، نه یک «خطای غیرمنتظره». */}
       {data.problems && data.problems.length > 0 && (
@@ -117,7 +114,7 @@ export default function AdminOverviewPage() {
               <b> {data.restartRequired.join('، ')}</b> — بقیه‌ی تنظیمات بدون ری‌استارت اعمال شده‌اند.
             </span>
             <div>
-              <button type="button" className="btn btn-warn btn-sm" onClick={() => void restart()}>ری‌استارت سرویس</button>
+              <button type="button" className="btn btn-warn btn-sm" aria-busy={restarting} disabled={restarting} onClick={() => void restart()}>{restarting && <Spinner size={15}/>}ری‌استارت سرویس</button>
             </div>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { latinDigits, localMobile } from '../common/local-input';
 import { findCity, findProvince, PROVINCES, type Province } from '../geo/iran-geo';
 import type { BotButton, BotReply } from './brain';
 
@@ -94,21 +95,10 @@ const fa = (value: number) => value.toLocaleString('fa-IR');
 
 /** ارقام فارسی/عربی → لاتین، و یکدست‌کردن جداکننده‌ها. */
 export function toLatinDigits(input: string): string {
-  return input
-    .replace(/[۰-۹]/g, char => String(char.charCodeAt(0) - 1776))
-    .replace(/[٠-٩]/g, char => String(char.charCodeAt(0) - 1632))
-    .replace(/\s+/g, '');
+  return latinDigits(input).replace(/\s+/g, '');
 }
 
-/** موبایل ایرانی: ۰۹۱۲۳۴۵۶۷۸۹ / +98912… / 0098912… */
-export function normalizePhone(input: string): string | null {
-  let digits = toLatinDigits(input).replace(/[()-]/g, '');
-  if (digits.startsWith('+98')) digits = `0${digits.slice(3)}`;
-  else if (digits.startsWith('0098')) digits = `0${digits.slice(4)}`;
-  else if (digits.startsWith('98') && digits.length === 12) digits = `0${digits.slice(2)}`;
-  else if (digits.startsWith('9') && digits.length === 10) digits = `0${digits}`;
-  return /^09\d{9}$/.test(digits) ? digits : null;
-}
+export const normalizePhone = localMobile;
 
 /** کد پستی ایران ۱۰ رقم است و با صفر شروع نمی‌شود؛ خالی هم مجاز است. */
 export function normalizePostalCode(input: string): string | null {

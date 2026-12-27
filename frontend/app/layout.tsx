@@ -12,6 +12,7 @@ import './auth.css';
 import './craft.css';
 import './lively.css';
 import './appearance.css';
+import './interaction.css';
 import { SiteFrame } from '@/components/site-frame';
 import { brand } from '@/lib/brand';
 
