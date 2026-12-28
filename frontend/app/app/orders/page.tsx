@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from '@/components/navigation-link';
 import {
   api,
@@ -74,10 +74,7 @@ const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string; icon: 
     { to: 'SHIPPED', label: 'ارسال شد', icon: 'send' },
     { to: 'CANCELLED', label: 'لغو سفارش', icon: 'check' },
   ],
-  SHIPPED: [
-    { to: 'COMPLETED', label: 'تحویل شد', icon: 'check' },
-    { to: 'CANCELLED', label: 'لغو سفارش', icon: 'check' },
-  ],
+  SHIPPED: [{ to: 'COMPLETED', label: 'تحویل شد', icon: 'check' }],
 };
 
 /** «کوچه بهار» را «کوچه کوچه بهار» نمی‌کنیم. */
@@ -103,20 +100,26 @@ export default function OrdersPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
   const [rowFlash, setRowFlash] = useState<string | null>(null);
+  const [changedId, setChangedId] = useState<string | null>(null);
+  const loadVersion = useRef(0);
   const load = useCallback(async () => {
+    // Realtime and the seller's action may both refresh the same list.
+    const version = ++loadVersion.current;
     try {
       const [list, stats, queue] = await Promise.all([
         api.orders(),
         api.ordersSummary(),
         api.receiptQueue().catch(() => [] as PaymentReceipt[]),
       ]);
+      if (version !== loadVersion.current) return;
       setOrders(list);
       setSummary(stats);
       setReceipts(queue);
     } catch (problem) {
+      if (version !== loadVersion.current) return;
       toast.error('بارگذاری سفارش‌ها انجام نشد', problem instanceof ApiError ? problem.message : undefined);
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
   }, [toast]);
 
@@ -222,6 +225,7 @@ export default function OrdersPage() {
     setBusyId(order.id);
     try {
       const updated = await api.setOrderStatus(order.id, status);
+      setChangedId(updated.id);
       setOrders((current) =>
         current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
       );
@@ -229,6 +233,7 @@ export default function OrdersPage() {
       toast.success('وضعیت سفارش به‌روز شد', `${updated.code} → ${STATUS[updated.status].label}`);
       void load();
     } catch (problem) {
+      if (problem instanceof ApiError && problem.status === 409) void load();
       toast.error('تغییر وضعیت انجام نشد', problem instanceof ApiError ? problem.message : undefined);
     } finally {
       setBusyId(null);
@@ -260,7 +265,7 @@ export default function OrdersPage() {
           aria-expanded={statsOpen}
         >
           <span>{statsOpen ? 'بستن خلاصه' : 'خلاصه سفارش‌ها'}</span>
-          <b>{faNum(counts.PAID)} آماده ارسال</b>
+          <b>{faNum(counts.PAID + counts.PREPARING)} در انتظار ارسال</b>
           <IconChevronDown size={18} />
         </button>
         <div className="grid g-5 kpi-orders orders-kpi-grid">
@@ -280,10 +285,10 @@ export default function OrdersPage() {
           />
           <StatCard
             icon={<IconPackage size={15} />}
-            label="آماده ارسال"
-            value={faNum(counts.PAID)}
+            label="در انتظار ارسال"
+            value={faNum(counts.PAID + counts.PREPARING)}
             unit="سفارش"
-            foot={<span className="small muted">پرداخت تأیید شده</span>}
+            foot={<span className="small muted">{faNum(counts.PREPARING)} در حال آماده‌سازی</span>}
           />
           <StatCard
             icon={<IconCheckCircle size={15} />}
@@ -388,7 +393,7 @@ export default function OrdersPage() {
             [
               { value: 'all', label: `همه (${faNum(counts.all)})` },
               { value: 'AWAITING_PAYMENT', label: `در انتظار پرداخت (${faNum(counts.AWAITING_PAYMENT)})` },
-              { value: 'PAID', label: `آماده ارسال (${faNum(counts.PAID)})` },
+              { value: 'PAID', label: `پرداخت‌شده (${faNum(counts.PAID)})` },
               { value: 'PREPARING', label: `در حال آماده‌سازی (${faNum(counts.PREPARING)})` },
               { value: 'RECEIPT_RECEIVED', label: `رسید دریافت شد (${faNum(counts.RECEIPT_RECEIVED)})` },
               { value: 'NEEDS_REVIEW', label: `بررسی رسید (${faNum(counts.NEEDS_REVIEW)})` },
@@ -400,7 +405,7 @@ export default function OrdersPage() {
               (item) =>
                 ['all', 'AWAITING_PAYMENT', 'PAID', 'SHIPPED', 'COMPLETED', 'CANCELLED'].includes(
                   item.value,
-                ) || counts[item.value as Filter] > 0,
+                ) || item.value === filter || counts[item.value as Filter] > 0,
             ) as { value: Filter; label: string }[]
           }
         />
@@ -464,7 +469,7 @@ export default function OrdersPage() {
                         <strong style={{ fontSize: 'var(--fs-md)', fontWeight: 500 }} className="mono">
                           {order.code}
                         </strong>
-                        <span className={`badge ${status.tone}`}>
+                        <span key={order.status} className={`badge ${status.tone}`} data-updated={changedId === order.id || undefined}>
                           <span className="dot" />
                           {status.label}
                         </span>
@@ -506,6 +511,7 @@ export default function OrdersPage() {
                           key={action.to}
                           className={`btn btn-sm ${action.to === 'CANCELLED' ? 'btn-soft' : 'btn-primary'}`}
                           disabled={busy}
+                          aria-busy={busy}
                           onClick={() => void changeStatus(order, action.to)}
                         >
                           {busy ? (
@@ -531,7 +537,7 @@ export default function OrdersPage() {
         {open && (
           <div className="stack orders-modal-body" style={{ gap: 16 }}>
             <div className="row-between">
-              <span className={`badge ${STATUS[open.status].tone}`}>
+              <span key={open.status} className={`badge ${STATUS[open.status].tone}`} data-updated={changedId === open.id || undefined}>
                 <span className="dot" />
                 {STATUS[open.status].label}
               </span>
@@ -651,6 +657,7 @@ export default function OrdersPage() {
                   key={action.to}
                   className={`btn ${action.to === 'CANCELLED' ? 'btn-soft' : 'btn-primary'}`}
                   disabled={busyId === open.id}
+                  aria-busy={busyId === open.id}
                   onClick={() => void changeStatus(open, action.to)}
                 >
                   {busyId === open.id ? (

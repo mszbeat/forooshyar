@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Spinner, useToast } from '@/components/ui';
 import { IconCheck, IconRefresh, IconAlertCircle } from '@/components/icons';
@@ -151,8 +151,8 @@ export function ServiceCard({
   }
 
   return (
-    <section className="card card-pad" style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
-      <div className="row" style={{ gap: 10 }}>
+    <section className="card card-pad service-card">
+      <div className="row service-head">
         <span className="stat-ico">{icon}</span>
         <div style={{ minWidth: 0 }}>
           <div className="card-title" style={{ margin: 0 }}>{title}</div>
@@ -161,18 +161,22 @@ export function ServiceCard({
         <span className={`adm-pipe ${statusTone}`} style={{ marginInlineStart: 'auto' }}><i /><span className="mono">{status}</span></span>
       </div>
 
-      <div className="stack" style={{ gap: 6 }}>
+      <div className="stack service-meta">
         {meta.map(item => (
-          <div className="row-between" key={item.label} style={{ gap: 10 }}>
+          <div className="service-meta-row" key={item.label}>
             <span className="small muted">{item.label}</span>
-            <span className="small ltr" style={{ fontFamily: 'var(--font-mono, monospace)' }}>{item.value}</span>
+            <span className="small ltr">
+              {item.value?.split('_').map((word, i) => (
+                <Fragment key={i}>{i > 0 && <>_<wbr /></>}{word}</Fragment>
+              ))}
+            </span>
           </div>
         ))}
       </div>
 
       {onProbe && (
-        <div className="row" style={{ gap: 8 }}>
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => void run()} disabled={busy}>
+        <div className="row service-actions">
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => void run()} disabled={busy} aria-busy={busy}>
             {busy ? <Spinner size={13} /> : <IconRefresh size={13} />}
             {probeLabel}
           </button>

@@ -163,7 +163,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
   useEffect(()=>{
     if(path!=='/' || !('IntersectionObserver' in window)) return;
-    const nodes=document.querySelectorAll<HTMLElement>('.fy-art, .home-footer, .fy-how, .fy-demo, #plans');
+    const nodes=document.querySelectorAll<HTMLElement>('.fy-art, .fy-channels, .sellora-upgrade, .home-footer, .fy-how, .fy-demo, #plans');
     const observer=new IntersectionObserver(entries=>{
       for (const {target,isIntersecting} of entries) {
         target.toggleAttribute('data-in-view', isIntersecting);

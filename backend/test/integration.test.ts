@@ -7,7 +7,7 @@ import { PrismaClient } from '@prisma/client';
 import ExcelJS from 'exceljs';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
-test('real PostgreSQL: auth, tenant isolation and concurrent stock ledger', { skip: !databaseUrl, timeout: 60000 }, async () => {
+test('real PostgreSQL: auth, tenant isolation, fulfillment and concurrent stock ledger', { skip: !databaseUrl, timeout: 60000 }, async () => {
   const server = createServer();
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as { port: number }).port;
@@ -40,6 +40,33 @@ test('real PostgreSQL: auth, tenant isolation and concurrent stock ledger', { sk
     const a = await register(emails[0]); const b = await register(emails[1]);
     assert.equal(a.status, 201); assert.equal(b.status, 201);
     const tokenA = a.data.accessToken as string; const tokenB = b.data.accessToken as string;
+    const owner = await db.user.findUniqueOrThrow({ where: { email: emails[0] }, include: { shop: true } });
+    const paid = await db.order.create({
+      data: { shopId: owner.shop!.id, code: randomUUID(), total: 12000, paidAt: new Date(), status: 'PAID' },
+    });
+    const move = (status: string, token = tokenA) => request(`/orders/${paid.id}/status`, 'POST', { status }, token);
+    assert.equal((await move('PREPARING', tokenB)).status, 404);
+    assert.equal((await move('COMPLETED')).status, 409);
+    const preparing = await move('PREPARING');
+    assert.equal(preparing.status, 201);
+    assert.equal(preparing.data.status, 'PREPARING');
+    const summary = await request('/orders/summary', 'GET', undefined, tokenA);
+    assert.equal(summary.data.paidLast24h, 1);
+    assert.equal(summary.data.revenueLast24h, paid.total);
+    assert.equal(summary.data.recent[0].status, 'PREPARING');
+    assert.equal((await move('PAID')).status, 409);
+    assert.equal((await move('SHIPPED')).data.status, 'SHIPPED');
+    assert.equal((await move('CANCELLED')).status, 409);
+    assert.equal((await move('COMPLETED')).data.status, 'COMPLETED');
+    assert.equal((await move('PREPARING')).status, 409);
+
+    const direct = await db.order.create({
+      data: { shopId: owner.shop!.id, code: randomUUID(), total: 5000, paidAt: new Date(), status: 'PAID' },
+    });
+    const ship = () => request(`/orders/${direct.id}/status`, 'POST', { status: 'SHIPPED' }, tokenA);
+    const concurrent = await Promise.all([ship(), ship()]);
+    assert.deepEqual(concurrent.map(result => result.status).sort(), [201, 409]);
+
     assert.equal((await request('/auth/login', 'POST', { email: emails[0], password: 'incorrect-password' })).status, 401);
     assert.equal((await request('/products')).status, 401);
     const product = await request('/products', 'POST', { title: 'مانتو آبی' }, tokenA);
@@ -124,6 +151,19 @@ test('real PostgreSQL: auth, tenant isolation and concurrent stock ledger', { sk
     assert.equal((await upload(tokenA, 'bad.csv', Buffer.from('title,stock\nX,2\n'))).status, 400);
     assert.equal((await upload(tokenA, 'oversize.csv', Buffer.alloc(2 * 1024 * 1024 + 1))).status, 413);
 
+    // Repeated cancellation during preparation must restore stock just once.
+    const shopId = owner.shop!.id;
+    const variantBefore = await db.variant.findUniqueOrThrow({ where: { id: variantId } });
+    const packing = await db.order.create({ data: {
+      shopId, code: randomUUID(), total: 2000, paidAt: new Date(), status: 'PREPARING',
+      items: { create: [{ shopId, variantId, title: 'نمونه', spec: '', price: 1000, quantity: 2 }] },
+    } });
+    const cancel = () => request(`/orders/${packing.id}/status`, 'POST', { status: 'CANCELLED' }, tokenA);
+    const cancellations = await Promise.all([cancel(), cancel()]);
+    assert.ok(cancellations.some(r => r.data.status === 'CANCELLED'));
+    const variantAfter = await db.variant.findUniqueOrThrow({ where: { id: variantId } });
+    assert.equal(variantAfter.stock, variantBefore.stock + 2);
+
   } finally {
     if (child.exitCode === null && child.signalCode === null) {
       child.kill('SIGTERM');
@@ -131,6 +171,7 @@ test('real PostgreSQL: auth, tenant isolation and concurrent stock ledger', { sk
     }
     const users = await db.user.findMany({ where: { email: { in: emails } }, include: { shop: true } });
     const shopIds = users.flatMap(u => u.shop ? [u.shop.id] : []);
+    await db.order.deleteMany({ where: { shopId: { in: shopIds } } });
     await db.stockOperation.deleteMany({ where: { shopId: { in: shopIds } } });
     await db.stockMovement.deleteMany({ where: { shopId: { in: shopIds } } });
     await db.variant.deleteMany({ where: { shopId: { in: shopIds } } });

@@ -2143,6 +2143,7 @@ function statusLabel(status: string): string {
   const labels: Record<string, string> = {
     PENDING_PAYMENT: 'در انتظار پرداخت',
     PAID: 'پرداخت‌شده',
+    PREPARING: 'در حال آماده‌سازی',
     SHIPPED: 'ارسال‌شده',
     COMPLETED: 'تکمیل‌شده',
     CANCELLED: 'لغوشده',

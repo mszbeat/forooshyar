@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { OrderStatus } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
+import { PAID_ORDER_STATUSES } from '../orders/status';
 
 const DAY = 24 * 60 * 60 * 1000;
 const LOW_STOCK_THRESHOLD = 3;
@@ -37,7 +38,7 @@ export class ReportsService {
       this.db.order.findMany({
         where: {
           shopId,
-          status: { in: [OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED] },
+          status: { in: PAID_ORDER_STATUSES },
         },
         select: { total: true, paidAt: true, createdAt: true, items: { select: { quantity: true } } },
       }),
@@ -123,7 +124,7 @@ export class ReportsService {
 
     const [orders, conversations, lowStock, waiting] = await Promise.all([
       this.db.order.findMany({
-        where: { shopId, status: { in: [OrderStatus.AWAITING_PAYMENT, OrderStatus.PAID] } },
+        where: { shopId, status: { in: [OrderStatus.AWAITING_PAYMENT, OrderStatus.PAID, OrderStatus.PREPARING] } },
         orderBy: { createdAt: 'desc' },
         take: 6,
         select: { id: true, code: true, total: true, status: true, customerName: true, createdAt: true },
@@ -154,7 +155,9 @@ export class ReportsService {
       items.push({
         id: `order:${order.id}`,
         kind: 'order',
-        title: awaiting ? `سفارش ${order.code} منتظر پرداخت است` : `پرداخت سفارش ${order.code} انجام شد`,
+        title: order.status === OrderStatus.PREPARING
+          ? `سفارش ${order.code} در حال آماده‌سازی است`
+          : awaiting ? `سفارش ${order.code} منتظر پرداخت است` : `پرداخت سفارش ${order.code} انجام شد`,
         body: `${order.customerName || 'مشتری'} · ${order.total.toLocaleString('fa-IR')} تومان`,
         at: order.createdAt.toISOString(),
         // پیوند مستقیم به همان سفارش؛ پنل آن را هایلایت و اسکرول می‌کند.

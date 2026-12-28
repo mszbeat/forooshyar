@@ -106,9 +106,20 @@ a:has(>.navigation-pending) {position:relative;cursor:progress;}
 .support-center .chat-compose:focus-within { border-color:var(--site-accent); }
 body .support-center:has(.chat-compose) .support-head-actions .btn-primary { background:var(--surface-2);color:var(--ink);border-color:var(--line-strong); }
 body .fy .fy-sphere { background:radial-gradient(circle at 30% 23%,var(--ink),var(--site-accent) 48%,var(--site-surface));box-shadow:none; }
-.order-path { position:absolute; width:100%; inset:0; pointer-events:none; stroke:var(--site-accent); stroke-width:1.5; stroke-linecap:round; stroke-dasharray:.09 .91; opacity:0; }
+/* Radius 48 on a 100-unit square follows the 91% dashed ring. Rotate
+   the whole square so the head and its fading trail never separate. */
+.order-path {
+  position:absolute;
+  inline-size:calc(91% / .96);
+  aspect-ratio:1;
+  pointer-events:none;
+  color:var(--site-accent);
+  transform-origin:center;
+  transform:rotate(-.16turn);
+}
 .fy .fy-art :is(.fy-ring,.fy-sphere,.fy-telegram,.fy-float),.fy .fy-chat>div,body .fy-welcome img { animation:none; }
 .fy .fy-art { pointer-events:none; }
+.fy-how article > svg { display:block; margin-inline:auto; }
 .fy .fy-options { position:relative; isolation:isolate; }
 .fy .fy-options[data-aligned]::before {
   content:''; position:absolute; left:0; top:0; z-index:-1; pointer-events:none;
@@ -165,23 +176,74 @@ body .fy .fy-sphere { background:radial-gradient(circle at 30% 23%,var(--ink),va
   .navigation-pending {animation:nav-progress 1s var(--settle) both;}
   .ux-progress::-webkit-progress-value { transition: width .22s var(--settle); }
   .fy .fy-art[data-seen] .insta {animation:arrive-from-channel .36s var(--spring) both;}
-  .fy .fy-art[data-seen] .order-path {animation:route-question 1.28s .32s ease-in-out both;}
-  .fy .fy-art[data-seen] .order { animation:order-confirm .38s 1.52s var(--spring) both; }
-  .fy .fy-art[data-seen] .order em { animation:verify .28s 1.75s var(--spring) both; }
+  .fy .fy-art[data-seen] .order-path { animation:order-orbit 7.2s linear infinite; }
+  .fy .fy-art[data-seen] .fy-telegram { animation:channel-land .38s .16s var(--spring) backwards; }
+  .fy .fy-art[data-seen] .order { animation:order-confirm .35s .36s var(--spring) backwards; }
+  .fy .fy-art[data-seen] .order em { animation:verify .3s .54s var(--spring) backwards; }
   .fy .fy-art:not([data-in-view]) * {animation-play-state:paused!important;}
+  .fy-channels[data-seen] > div img { animation:channel-land .32s var(--spring) backwards; }
+  .fy-channels[data-seen] > div:nth-of-type(2) img { animation-delay:50ms; }
+  .fy-channels[data-seen] > div:nth-of-type(3) img { animation-delay:100ms; }
+  .fy-channels[data-seen] > div:nth-of-type(4) img { animation-delay:150ms; }
+  .sellora-upgrade[data-seen] .upgrade-emblem svg { animation:crown-in .46s var(--spring) backwards; }
+  .upgrade-action { position:relative; overflow:hidden; }
+  .upgrade-action::after {
+    content:""; position:absolute; inset:-10% 0; pointer-events:none;
+    background:linear-gradient(110deg, transparent 30%, color-mix(in srgb,var(--ink) 35%,transparent), transparent 70%);
+    transform:translateX(110%);
+  }
+  .upgrade-action:is(:hover,:focus-visible)::after { transition:transform .48s ease-out; transform:translateX(-110%); }
+  .upgrade-action:active { transform:scale(.97); transition-duration:var(--press); }
   .fy-demo[data-seen] .fy-chat p:first-child { animation:ask .2s var(--settle) backwards; }
   .fy-demo[data-seen] .fy-chat p+p { animation:reply .26s 55ms var(--settle) backwards; }
   .fy-demo[data-seen] .fy-chat div small { animation:verify .2s 120ms var(--settle) backwards; }
   .fy-how[data-seen] article svg, .ux-complete svg, .ux-finish>svg { animation:verify .32s var(--spring) backwards; }
-  .fy-how article:nth-child(2) svg {animation-delay:55ms;}
-  .fy-how article:nth-child(3) svg {animation-delay:110ms;}
+  .fy-how article:nth-child(2) svg {animation-delay:125ms;}
+  .fy-how article:nth-child(3) svg {animation-delay:250ms;}
+  @media (min-width:821px) {
+    .fy-how article { position:relative; }
+    .fy-how[data-seen] article:not(:last-child)::after {
+      content:""; position:absolute; inset-block-start:28px; inset-inline-start:calc(50% + 32px);
+      width:calc(100% - 34px); height:1px; pointer-events:none;
+      background:linear-gradient(to left,var(--line),var(--site-accent),var(--line));
+      transform-origin:right; animation:step-link .27s var(--settle) backwards;
+    }
+    .fy-how[data-seen] article:nth-child(2)::after {animation-delay:125ms;}
+  }
+  #plans[data-seen] .plan-grid[aria-busy=false] .plan-card {
+    animation:panel-open .3s var(--spring) backwards;
+  }
+  #plans[data-seen] .plan-grid[aria-busy=false] .plan-card:nth-child(2) { animation-delay:50ms; }
+  #plans[data-seen] .plan-grid[aria-busy=false] .plan-card:nth-child(n+3) { animation-delay:100ms; }
+  .fy .fy-faq summary svg { transition:transform .26s var(--spring); }
+  .fy .fy-faq details[open] p { animation:expand-answer .2s var(--settle) backwards; }
+
+  /* Feedback stays local to the changed control or latest message. */
+  .badge[data-updated], .probe-result.ok .probe-result-ico, .fy-bottom [aria-current=page] svg,
+  .adm-nav-item[aria-current=page] > svg, .nav-item.active .nav-icon {
+    animation:status-settle .3s var(--spring) backwards;
+  }
+  .probe-result { animation:panel-open .2s var(--settle) backwards; }
+  .segmented [role=tab] { transition:background-color .15s, border-color .15s, scale .2s var(--spring); }
+  .segmented [role=tab]:active { scale:.965; transition-duration:var(--press); }
+  .conv-msgs .msg:nth-last-child(1 of .msg) .msg-bubble,
+  .support-center .chat-message-group:nth-last-child(1 of .chat-message-group) .support-message {
+    animation:message-in .22s var(--spring) backwards;
+    transform-origin:bottom center;
+  }
   :is(.overlay,.adm-overlay) .modal { animation:panel-open .23s var(--settle) backwards; }
   .plan-summary-total dd:not(:empty) { font-variant-numeric:tabular-nums; }
   .fy .plan-card-ico {transition:transform .28s var(--spring);}
   .fy .plan-card:is(:focus-visible,:hover) .plan-card-ico { transform:translateY(-3px) rotate(5deg); }
 }
 @keyframes arrive-from-channel {from{translate:8px -8px; opacity:.5}}
-@keyframes route-question {0%{stroke-dashoffset:.09;opacity:0}15%,75%{opacity:.9}100%{stroke-dashoffset:-1;opacity:0}}
+@keyframes order-orbit {from{transform:rotate(-.16turn)}to{transform:rotate(-1.16turn)}}
+@keyframes channel-land {from{translate:0 6px;rotate:-7deg;scale:.88;opacity:.65}}
+@keyframes crown-in {from{translate:0 5px;rotate:12deg;scale:.82}}
+@keyframes step-link {from{transform:scaleX(0)}}
+@keyframes expand-answer {from{translate:0 -4px;opacity:.6}}
+@keyframes status-settle {from{scale:.86;translate:0 3px}}
+@keyframes message-in {from{translate:0 5px;scale:.985;opacity:.72}}
 @keyframes order-confirm {from{translate:0 6px;opacity:.84}to{translate:0 0;opacity:1}}
 @keyframes verify {from{scale:.91;opacity:.4}}
 @keyframes ask {from{translate:8px 0;opacity:.45}}
