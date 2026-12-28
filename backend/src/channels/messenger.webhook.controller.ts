@@ -123,8 +123,8 @@ export class MessengerWebhookController {
     // A single eligible shop may be bound directly; otherwise require the
     // explicit referral or the customer's most recent eligible conversation.
     const connectedShop = { is: { active: true, channelConnections: { some: { platform: message.platform, status: 'CONNECTED' as const } } } };
-    const explicit = message.startCode || extractShopCode(message.text);
-    const bare = !buttonData && /^[a-z2-9]{8}$/i.test(message.text.trim()) ? message.text.trim() : '';
+    const explicit = message.startCode || (!message.reply ? extractShopCode(message.text) : '');
+    const bare = !message.reply && !buttonData && /^[a-z2-9]{8}$/i.test(message.text.trim()) ? message.text.trim() : '';
     let code = explicit || '';
     let shopId = '';
     if (explicit || bare) {
@@ -181,6 +181,7 @@ export class MessengerWebhookController {
     });
 
     await routedConversation.run(conversation, async () => {
+      if (message.reply && await this.telegram.routeSellerReply(conversation, message.reply, message.text)) return;
       if (message.hasPhoto) {
         if (!message.photoFileId) return this.telegram.handleMessengerPhotoError(chatId);
         const image = await adapter.downloadPhoto(message.photoFileId).catch(() => null);

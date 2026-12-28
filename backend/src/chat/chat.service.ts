@@ -3,7 +3,6 @@ import { PrismaService } from '../database/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { AuditService } from '../logging/audit.service';
 import { TelegramService } from '../telegram/telegram.service';
-import { BaleAdapter, RubikaAdapter } from '../channels/channel-adapters';
 import { PAID_ORDER_STATUSES } from '../orders/status';
 
 /**
@@ -181,27 +180,13 @@ export class ChatService {
         author: message.author,
         text: message.text,
         at: message.createdAt.toISOString(),
+        replyToId: message.replyToId,
         replyText: message.replyText,
         replyFrom: message.replyFrom,
         orderId: message.orderId,
       })),
       orders: orders.map(order => ({ ...order, createdAt: order.createdAt.toISOString() })),
     };
-  }
-
-  /** ارسال پیام به مشتری با باتِ همان کانال (پیشوند chatId مشخص می‌کند). */
-  private async sendByChannel(chatId: string, text: string): Promise<boolean> {
-    if (chatId.startsWith('bale:')) {
-      const result = await new BaleAdapter((process.env.BALE_BOT_TOKEN ?? '').trim())
-        .send({ chatId: chatId.slice('bale:'.length), text });
-      return result.ok;
-    }
-    if (chatId.startsWith('rubika:')) {
-      const result = await new RubikaAdapter((process.env.RUBIKA_BOT_TOKEN ?? '').trim())
-        .send({ chatId: chatId.slice('rubika:'.length), text });
-      return result.ok;
-    }
-    return this.telegram.sendTo(chatId, text);
   }
 
   /**
@@ -216,12 +201,12 @@ export class ChatService {
     const conversation = await this.db.telegramConversation.findFirst({ where: { shopId, chatId } });
     if (!conversation) throw new NotFoundException('این گفتگو پیدا نشد.');
 
-    const sent = await this.sendByChannel(chatId, text);
-    if (!sent) {
+    const delivery = await this.telegram.sendSellerText(shopId, chatId, text);
+    if (!delivery.ok) {
       return { ok: false as const, error: 'پیام ارسال نشد. اتصال کانال فروشگاه را بررسی کنید.' };
     }
     const message = await this.db.chatMessage.create({
-      data: { shopId, chatId, direction: 'out', author: 'seller', text },
+      data: { shopId, chatId, direction: 'out', author: 'seller', text, providerMessageIds: delivery.ids },
       select: { id: true, direction: true, text: true, createdAt: true },
     });
     this.realtime.emitShop(shopId, 'chat', { chatId, messageId: message.id, author: 'seller' });

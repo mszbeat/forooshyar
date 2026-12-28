@@ -30,8 +30,12 @@ test('order details cover the seller shell and open the correct conversation', a
       '/api/reports/notifications': { items: [], total: 0 },
       '/api/chat/conversations': { items: [], counts: { all: 0, pending: 0, open: 0 } },
       ['/api/chat/conversations/' + chatId]: {
-        conversation: { chatId, name: 'نام نمونه', platform: 'RUBIKA', username: '', lastSeenAt: order.createdAt },
-        messages: [{ id: 'one', direction: 'in', author: 'customer', text: 'درخواست تست', at: order.createdAt }],
+        conversation: { chatId, name: 'نام نمونه', platform: 'RUBIKA', username: '', lastSeenAt: order.createdAt, lastReplySource: 'handoff' },
+        messages: [
+          { id: 'one', direction: 'out', author: 'seller', text: 'ساعت پنج مناسب است؟', at: order.createdAt },
+          { id: 'two', direction: 'in', author: 'customer', text: 'درخواست تست', at: order.createdAt,
+            replyToId: 'one', replyFrom: 'out', replyText: 'ساعت پنج مناسب است؟' },
+        ],
         orders: [],
       },
     };
@@ -49,4 +53,9 @@ test('order details cover the seller shell and open the correct conversation', a
   await overlay.getByRole('link', { name: 'نمایش صفحه چت کاربر' }).click();
   await expect(page).toHaveURL(/conversations\/?\?chat=rubika%3Auser-13/);
   await expect(page.getByText('درخواست تست', { exact: true })).toBeVisible();
+  const quote = page.locator('.msg-in blockquote');
+  await expect(quote).toContainText('پاسخ به شما');
+  await expect(quote).toContainText('ساعت پنج مناسب است؟');
+  await expect(page.locator('.conv-thread-id')).toContainText('ارجاع به فروشنده');
+  await expect(page.locator('.conv-thread-id')).not.toContainText('پاسخ AI');
 });

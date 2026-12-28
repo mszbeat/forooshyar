@@ -149,6 +149,7 @@ it('receipt button survives a text retry and binds the next photo to that shop, 
   await click(2);
   assert.equal(outputs.at(-1), '1234567890123456');
   await click(0);
+  assert.match(outputs.at(-1)!, /کتاب · ۱ عدد/);
   assert.equal(convo.receiptOrderId, 'o');
   await bot.handleMessengerText(convo.chatId, 'رسید');
   assert.match(outputs.at(-1)!, /عکس/);
@@ -172,9 +173,15 @@ it('receipt button survives a text retry and binds the next photo to that shop, 
 
 it('a direct photo with two pending invoices asks for a choice instead of processing the wrong order', async () => {
   const { bot, db, convo, mock, receipts } = fixture();
-  db.order.findMany = async () => ['first', 'second'].map((id) => ({ id, code: id, total: 1000 }));
+  db.order.findMany = async () => ['first', 'second'].map((id, index) => ({
+    id, code: id, total: 1000,
+    items: [{ title: index ? 'کتاب' : 'پتو', quantity: index + 1, spec: index ? '' : 'رنگ آبی' }],
+  }));
   let choices: any;
-  mock.sendWithButtons = async (_id: string, _text: string, buttons: any) => {
+  mock.sendWithButtons = async (_id: string, text: string, buttons: any) => {
+    assert.match(text, /پتو · ۱ عدد · رنگ آبی/);
+    assert.match(text, /کتاب · ۲ عدد/);
+    assert.deepEqual(buttons.flat().map((button: any) => button.text), ['پتو · first', 'کتاب · second']);
     choices = buttons;
     return true;
   };
@@ -285,6 +292,12 @@ it('Telegram getFile downloads the largest photo and ignores its text caption', 
 it('admin model receives current seller prompts, store name, FAQ and history in one call', async () => {
   const { shopReply } = await import('../src/ai/shop-reply');
   const db: any = {
+    chatMessage: {
+      findMany: async ({ where }: any) => {
+        assert.equal(where.replyToId, null);
+        return [{ direction: 'in', text: 'تهران هستم' }];
+      },
+    },
     assistantPrompt: {
       findMany: async () => [
         { tab: 'tone', version: 2, content: 'نسخهٔ جدید {shop_name}' },
@@ -324,7 +337,6 @@ it('admin model receives current seller prompts, store name, FAQ and history in 
     products: [],
     text: 'ارسال چطوره؟',
     rule: { kind: 'clarify', text: 'راهنمایی بفرمایید.' },
-    history: [{ direction: 'in', text: 'تهران هستم' }],
   });
   assert.equal(result.source, 'ai_answer');
   assert.equal(generations.length, 1);
@@ -401,4 +413,94 @@ it('paid store limits apply when the bot reuses plan metadata; navigation does n
   assert.equal(await subscriptions.aiLimitExceeded('s', access.plan), true);
   db.shop.findUniqueOrThrow = async () => ({ trialEndsAt: null, subscriptions: [] });
   assert.equal((await subscriptions.botAccess('s')).active, false);
+});
+
+for (const platform of ['bale', 'rubika'] as const) {
+  it(platform + ' routes a native seller reply before receipts, commands and takeover', async t => {
+    const { bot, mock, convo, db, webhook, messages } = fixture(platform + ':7');
+    delete mock.sendPart;
+    process.env.BALE_WEBHOOK_SECRET = process.env.RUBIKA_WEBHOOK_SECRET = 'fixture';
+    process.env.BALE_BOT_TOKEN = process.env.RUBIKA_BOT_TOKEN = 'fixture';
+    convo.receiptOrderId = 'original';
+    convo.humanTakeover = true;
+    const sends: string[] = [];
+    const sequence: string[] = [];
+    const mid = platform === 'bale' ? 312 : '9223372036854775808';
+    t.mock.method(globalThis, 'fetch', async (_url: string, init: any) => {
+      sends.push(JSON.parse(init.body).text);
+      sequence.push('sent');
+      return Response.json({ status: 'OK', ok: true, result: { message_id: mid }, data: { message_id: mid } });
+    });
+    db.$transaction = (run: any) => run(db);
+    const delivered = await bot.sendSellerText(convo.shopId, convo.chatId, 'پاسخ فروشنده');
+    assert.deepEqual(delivered.ids, [String(mid)]);
+    db.chatMessage.findFirst = async ({ where }: any) => {
+      assert.deepEqual(where, { shopId: 's', chatId: convo.chatId, direction: 'out', author: 'seller', providerMessageIds: { has: String(mid) } });
+      return { id: 'm', text: 'پاسخ فروشنده', orderId: 'original' };
+    };
+    mock.notifyOwner = async (shopId: string, body: string, forceReply: boolean) => {
+      assert.equal(shopId, convo.shopId);
+      assert.equal(messages.length, 1);
+      assert.match(body, /محصولات/);
+      assert.equal(forceReply,true);
+      sequence.push('owner');
+      return true;
+    };
+    const text = 'محصولات';
+    const input = platform === 'bale'
+      ? { message: { chat: { id: 7 }, message_id: 91, text, reply_to_message: { message_id: mid, from: {is_bot:true} } } }
+      : { update: { chat_id: '7', new_message: { message_id: '91', text, reply_to_message_id: mid } } };
+    await webhook[platform]('fixture', input);
+    await webhook[platform]('fixture', input);
+    assert.deepEqual(sequence, ['sent', 'owner', 'sent']);
+    assert.deepEqual(sends, ['پاسخ فروشنده', 'پیام شما برای فروشنده ارسال شد.']);
+    assert.equal(messages[0].replyToId, 'm');
+    assert.equal(messages[0].orderId, 'original');
+    assert.equal(convo.receiptOrderId, 'original');
+    assert.equal(convo.humanTakeover,true);
+  });
+}
+
+it('seller notification failures leave an unanswered panel message and never report full delivery', async () => {
+  const { bot, db, convo, messages, outputs, mock } = fixture();
+  db.chatMessage.findFirst = async () => ({ id: 'm1', text: 'سلام', orderId: null });
+  db.$transaction = (run: any) => run(db);
+  mock.notifyOwner = async () => false;
+  await bot.routeSellerReply(convo, { id: '27' }, 'برای فردا ممکن است؟');
+  assert.match(outputs[0], /در پنل فروشنده ثبت شد/);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].author,'customer');
+  assert.equal(convo.lastReplySource,'handoff');
+  db.$transaction = async () => { throw new Error('test failure'); };
+  await bot.routeSellerReply(convo, { id: '27' }, 'این یکی چطور؟');
+  assert.match(outputs[1], /ثبت نشد/);
+  assert.equal(messages.length, 1);
+});
+
+it('a direct reply to a different store in a shared chat cannot reach the active store or its AI', async () => {
+  const { bot, db, convo, messages, outputs } = fixture();
+  db.chatMessage.findFirst = async ({ where }: any) => where.shopId.not === convo.shopId ? { id: 'other' } : null;
+  const result = await bot.routeSellerReply(convo, { id: '24' }, 'برای فروشنده قبلی');
+  assert.equal(result?.status === 'handled' && result.kind, 'seller_reply_different_shop');
+  assert.match(outputs[0], /فروشگاه دیگری/);
+  assert.deepEqual(messages, []);
+});
+
+it('every part of a long reply carries the same thread code and only the last requests a response', async () => {
+  const { bot, db, convo, mock, messages, outputs } = fixture();
+  db.chatMessage.findFirst = async () => ({ id: 'm', text: 'چه رنگی؟', orderId: null });
+  db.$transaction = (run: any) => run(db);
+  const notices: { text: string; force: boolean }[] = [];
+  mock.notifyOwner = async (_shop: string, text: string, force: boolean) => {
+    notices.push({text, force});
+    return true;
+  };
+  const body = '🟢&'.repeat(800) + ' سبز';
+  await bot.routeSellerReply(convo, { id: '29' }, body);
+  assert.equal(messages[0].text, body);
+  assert.equal(notices.length, 2);
+  assert.ok(notices.every(n => n.text.length <= 4000 && n.text.startsWith('#گفتگو ' + convo.id + '\n')));
+  assert.deepEqual(notices.map(n => n.force), [false, true]);
+  assert.match(notices[1].text, /سبز/);
+  assert.deepEqual(outputs, ['پیام شما برای فروشنده ارسال شد.']);
 });

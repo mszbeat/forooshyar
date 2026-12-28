@@ -1,3 +1,5 @@
+import { itemSummarySelect, orderItems } from '../orders/order-summary';
+import { variantSpec } from '../catalog/variant-combinations';
 import { pickDefaultMethod, shippingCostFor } from '../orders/shipping';
 import { DiscountError } from '../discounts/discounts';
 import { forwardRef, Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
@@ -73,6 +75,7 @@ type InstagramMessaging = {
     mid?: string;
     text?: string;
     is_echo?: boolean;
+    reply_to?: { mid?: string };
     quick_reply?: { payload?: string };
     attachments?: unknown[];
   };
@@ -839,6 +842,14 @@ export class InstagramService {
       void this.enrichProfile(conversation.id, senderId);
     }
 
+    const replyId = item.message?.reply_to?.mid;
+    if (replyId) {
+      const routed = await this.telegram.routeSellerReply(
+        conversation, { id: String(replyId) }, item.message?.text ?? '', value => this.send(conversation, value),
+      );
+      if (routed) return routed;
+    }
+
     // take-over: فروشنده گفتگو را در دست گرفته؛ بات خودکار جواب نمی‌دهد.
     if (conversation.humanTakeover) {
       const text = (item.message?.text ?? '').trim();
@@ -1095,7 +1106,7 @@ export class InstagramService {
       const optionLines = variantChoices.map((id, index) => {
         const variant = product.variants.find(item => item.id === id);
         if (!variant) return '';
-        const spec = [variant.size ? `سایز ${variant.size}` : '', variant.color ? `رنگ ${variant.color}` : ''].filter(Boolean).join('، ') || 'بدون مشخصه';
+        const spec = variantSpec(variant) || 'بدون مشخصه';
         return `${(index + 1).toLocaleString('fa-IR')}) ${spec} · ${variant.price.toLocaleString('fa-IR')} تومان`;
       }).filter(Boolean);
       message += `\n\nبرای شروع سفارش، شماره‌ی گزینه‌ی موجود را بفرستید:\n${optionLines.join('\n')}`;
@@ -1319,10 +1330,10 @@ export class InstagramService {
       const orders = await this.db.order.findMany({
         where: { shopId: conversation.shopId, chatId: conversation.chatId },
         orderBy: { createdAt: 'desc' }, take: 5,
-        select: { code: true, status: true, total: true },
+        select: { code: true, status: true, total: true, items: itemSummarySelect },
       });
       const text = orders.length
-        ? ['🧾 <b>سفارش‌های شما</b>', '', ...orders.map(order => `${order.code} · ${statusLabel(order.status)} · ${order.total.toLocaleString('fa-IR')} تومان`)].join('\n')
+        ? ['🧾 <b>سفارش‌های شما</b>', '', ...orders.map(order => `${order.code} · ${statusLabel(order.status)} · ${order.total.toLocaleString('fa-IR')} تومان\n${orderItems(order.items, escapeHtml)}`)].join('\n')
         : 'سفارشی با این حساب ثبت نشده است.';
       const sent = await this.send(conversation, text);
       return { status: 'handled', replies: sent ? 1 : 0, kind: 'my_orders' };
@@ -1429,7 +1440,7 @@ export class InstagramService {
   private async startOrder(conversation: Conversation, variantId: string): Promise<InstagramHandleResult> {
     const variant = await this.db.variant.findFirst({
       where: { id: variantId, shopId: conversation.shopId, active: true },
-      select: { id: true, size: true, color: true, price: true, stock: true, product: { select: { id: true, title: true, active: true } } },
+      select: { id: true, size: true, color: true, optionsJson: true, price: true, stock: true, product: { select: { id: true, title: true, active: true } } },
     });
     if (!variant || !variant.product.active) {
       const sent = await this.send(conversation, 'این محصول دیگر در دسترس نیست.');
@@ -1440,7 +1451,7 @@ export class InstagramService {
       await this.telegram.notifyOwner(conversation.shopId, `🔔 درخواست محصول ناموجود (اینستاگرام): ${variant.product.title}`).catch(() => false);
       return { status: 'handled', replies: sent ? 1 : 0, kind: 'out_of_stock' };
     }
-    const spec = [variant.size ? `سایز ${variant.size}` : '', variant.color ? `رنگ ${variant.color}` : ''].filter(Boolean).join('، ');
+    const spec = variantSpec(variant);
     // سبد چندقلمی با لیست شماره‌دار (تسک ۱۲): اینستاگرام دکمه ندارد.
     await this.cart.add(conversation.shopId, conversation.chatId, variant.id, 1);
     const items = await this.cart.get(conversation.shopId, conversation.chatId);
@@ -1510,13 +1521,13 @@ export class InstagramService {
   private async checkoutCart(conversation: Conversation, variantId: string): Promise<InstagramHandleResult> {
     const variant = await this.db.variant.findFirst({
       where: { id: variantId, shopId: conversation.shopId, active: true },
-      select: { id: true, size: true, color: true, price: true, stock: true, product: { select: { id: true, title: true, active: true } } },
+      select: { id: true, size: true, color: true, optionsJson: true, price: true, stock: true, product: { select: { id: true, title: true, active: true } } },
     });
     if (!variant || !variant.product.active) {
       const sent = await this.send(conversation, 'این محصول دیگر در دسترس نیست.');
       return { status: 'handled', replies: sent ? 1 : 0, kind: 'variant_gone' };
     }
-    const spec = [variant.size ? `سایز ${variant.size}` : '', variant.color ? `رنگ ${variant.color}` : ''].filter(Boolean).join('، ');
+    const spec = variantSpec(variant);
     const draft = startDraft({
       productId: variant.product.id,
       variantId: variant.id,
@@ -1573,8 +1584,7 @@ export class InstagramService {
         'وضعیت: در انتظار پرداخت',
         '',
         `کد سفارش: ${order.code}`,
-        `${draftTitle(draft)}`,
-        `${(draft.quantity ?? 1).toLocaleString('fa-IR')} عدد`,
+        orderItems(order.items, escapeHtml),
         ...(order.appliedDiscountCode ? [`تخفیف ${order.appliedDiscountCode}: ${order.discount.toLocaleString('fa-IR')} تومان`] : []),
         `مبلغ قابل پرداخت: ${order.total.toLocaleString('fa-IR')} تومان`,
         fullAddress(draft),
@@ -1613,6 +1623,7 @@ export class InstagramService {
     await this.logInbound(conversation, text);
     const message = [
       `✅ سفارش ${order.code} تحویل شد.`,
+      orderItems(order.items, escapeHtml),
       'ممنون که تحویلش را تأیید کردید 🌿',
       'اگر دوست داشتید، نظرتان درباره‌ی خرید را همین‌جا بنویسید.',
     ].join('\n');
@@ -1704,7 +1715,7 @@ export class InstagramService {
    * HTML، شکستن متن بلندتر از سقف دایرکت، و نگاشت دکمه‌ها به دکمه/پاسخ سریع.
    * دکمه‌ها فقط به آخرین تکه می‌چسبند تا وسط پیام نصفه نمانند.
    */
-  private async send(conversation: ChatTarget, html: string, buttons?: BotButton[][]): Promise<boolean> {
+  private async send(conversation: ChatTarget, html: string, buttons?: BotButton[][], sentIds?: string[]): Promise<boolean> {
     const recipientId = InstagramService.recipientOf(conversation.chatId);
     const actions = toInstagramActions(buttons);
     const plain = toPlainText(html);
@@ -1738,6 +1749,11 @@ export class InstagramService {
         buttons: last ? actions.buttons : undefined,
         quickReplies: last ? actions.quickReplies : undefined,
       });
+      if (result.ok && sentIds) {
+        const payload = result.data as { message_id?: string; mid?: string; data?: { message_id?: string; mid?: string } } | null;
+        const id = payload?.message_id ?? payload?.mid ?? payload?.data?.message_id ?? payload?.data?.mid;
+        if (id) sentIds.push(String(id));
+      }
       if (!result.ok) {
         allOk = false;
         this.logger.warn(`ارسال دایرکت به ${mask(recipientId)} ناموفق: ${result.error}`);
@@ -1759,7 +1775,7 @@ export class InstagramService {
   }
 
   /** ارسال پیام ساده از سمت پنل (پاسخ فروشنده). */
-  async sendFromPanel(shopId: string, chatId: string, text: string) {
+  async sendFromPanel(shopId: string, chatId: string, text: string, sentIds?: string[]) {
     const conversation = await this.db.telegramConversation.findFirst({
       where: { shopId, chatId },
       select: { id: true, shopId: true, chatId: true, firstName: true, username: true },
@@ -1767,7 +1783,7 @@ export class InstagramService {
     if (!conversation) return { ok: false as const, error: 'این گفتگو پیدا نشد.' };
     if (!this.configured) return { ok: false as const, error: 'کلید API اینستاگرام روی سرور تنظیم نشده است.' };
     if (!await this.account(shopId)) return { ok: false as const, error: 'پیج اینستاگرام این فروشگاه وصل نیست؛ از تنظیمات وصل کنید.' };
-    const sent = await this.send(conversation, text);
+    const sent = await this.send(conversation, text, undefined, sentIds);
     return sent ? { ok: true as const } : { ok: false as const, error: 'ارسال دایرکت ناموفق بود؛ لاگ سرور را ببینید.' };
   }
 
@@ -1787,7 +1803,7 @@ export class InstagramService {
       select: {
         id: true,
         title: true,
-        variants: { where: { active: true }, take: 12, select: { id: true, size: true, color: true, price: true, stock: true } },
+        variants: { where: { active: true }, take: 12, select: { id: true, size: true, color: true, optionsJson: true, price: true, stock: true } },
       },
     });
     return products.length > 500 ? products.slice(0, 500) : products;
@@ -1967,6 +1983,7 @@ export function metaMessageToMessaging(value: Record<string, unknown>): Instagra
   const message = (value.message ?? {}) as {
     mid?: string; text?: string;
     attachments?: unknown[];
+    reply_to?: { mid?: string };
     quick_reply?: { payload?: string };
     postback?: { payload?: string; title?: string };
   };
@@ -1977,6 +1994,7 @@ export function metaMessageToMessaging(value: Record<string, unknown>): Instagra
     timestamp: typeof value.timestamp === 'number' ? value.timestamp : undefined,
     message: {
       mid: message.mid,
+      reply_to: message.reply_to,
       text: message.text,
       attachments,
       quick_reply: message.quick_reply?.payload ? { payload: message.quick_reply.payload } : undefined,
@@ -2107,6 +2125,7 @@ function normalizeMessage(record: Record<string, unknown>): InstagramMessaging |
     timestamp: typeof record.timestamp === 'number' ? record.timestamp : undefined,
     message: {
       mid: typeof mid === 'string' ? mid : undefined,
+      reply_to: message.reply_to as { mid?: string } | undefined,
       text,
       is_echo: Boolean(message.is_echo ?? record.is_echo),
       quick_reply: message.quick_reply as { payload?: string } | undefined,

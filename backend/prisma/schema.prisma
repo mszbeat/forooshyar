@@ -501,6 +501,8 @@ model ChatMessage {
   author    String   @default("customer")
   text      String
   orderId   String?  @db.Uuid
+  // A single seller reply may be split across multiple messages.
+  providerMessageIds String[] @default([])
   // پاسخ به یک پیام مشخص (مثل «ریپلای» تلگرام). متن نقل‌شده کپی می‌شود تا اگر
   // پیام اصلی پاک شد، نقل‌قول در تاریخچه همچنان خوانا بماند.
   replyToId String?  @db.Uuid
@@ -514,6 +516,7 @@ model ChatMessage {
   /// برای فیلتر «پاسخ‌های بات/فروشنده» در پنل؛ در migration چت‌اauthor ساخته شد
   /// ولی در schema جا افتاده بود (drift) و همین‌جا کامل شد.
   @@index([shopId, author])
+  @@index([providerMessageIds], type: Gin)
 }
 
 // «اگر موجود شد خبرم کن».
