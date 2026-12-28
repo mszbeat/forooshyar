@@ -8,6 +8,7 @@ import { InstagramService } from '../instagram/instagram.service';
 import { SmsService } from '../sms/sms.service';
 import { DiscountError, discountedUnit, lockDiscount } from '../discounts/discounts';
 import { orderTotal, pickDefaultMethod, shippingCostFor } from './shipping';
+import { PAID_ORDER_STATUSES } from './status';
 
 export type NewOrderItem = { variantId: string; quantity: number };
 
@@ -211,7 +212,7 @@ export class OrdersService {
     });
     if (!order) return { ok: false as const, reason: 'order_not_found' as const };
 
-    if (order.status === OrderStatus.PAID || order.status === OrderStatus.SHIPPED || order.status === OrderStatus.COMPLETED) {
+    if (PAID_ORDER_STATUSES.includes(order.status)) {
       return { ok: true as const, order, already: true };
     }
     if (order.status === OrderStatus.CANCELLED) {
@@ -303,9 +304,16 @@ export class OrdersService {
       const order = await tx.order.findFirst({ where: { shopId, id: orderId }, include: { items: true } });
       if (!order) throw new NotFoundException('سفارش پیدا نشد.');
       if (order.status === OrderStatus.CANCELLED) return { order, changed: false };
-      if (order.status !== OrderStatus.AWAITING_PAYMENT && order.status !== OrderStatus.PAID) {
+      const beforeShipping = order.status === OrderStatus.PAID || order.status === OrderStatus.PREPARING;
+      if (order.status !== OrderStatus.AWAITING_PAYMENT && !(reason === 'seller' && beforeShipping)) {
         throw new ConflictException('این سفارش در این وضعیت قابل لغو نیست.');
       }
+
+      const updated = await tx.order.update({
+        where: { id: order.id, shopId, status: order.status },
+        data: { status: OrderStatus.CANCELLED, cancelledReason: reason },
+        include: { items: true },
+      }).catch(statusConflict);
 
       // موجودی رزرو‌شده برمی‌گردد؛ سفارش پرداخت‌شده هم لغو می‌شود ولی فروشنده
       // باید بداند که پول باید مرجوع شود (در پیام آمده).
@@ -320,11 +328,6 @@ export class OrdersService {
         });
       }
 
-      const updated = await tx.order.update({
-        where: { id: order.id },
-        data: { status: OrderStatus.CANCELLED, cancelledReason: reason },
-        include: { items: true },
-      });
       return { order: updated, changed: true };
     });
 
@@ -407,7 +410,7 @@ export class OrdersService {
     const [awaiting, paidToday, cancelled, cancelledLast24h, recent] = await Promise.all([
       this.db.order.count({ where: { shopId, status: OrderStatus.AWAITING_PAYMENT } }),
       this.db.order.aggregate({
-        where: { shopId, status: { in: [OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED] }, paidAt: { gte: dayAgo } },
+        where: { shopId, status: { in: PAID_ORDER_STATUSES }, paidAt: { gte: dayAgo } },
         _sum: { total: true },
         _count: true,
       }),
@@ -416,7 +419,7 @@ export class OrdersService {
       this.db.order.count({ where: { shopId, status: OrderStatus.CANCELLED } }),
       this.db.order.count({ where: { shopId, status: OrderStatus.CANCELLED, createdAt: { gte: dayAgo } } }),
       this.db.order.findMany({
-        where: { shopId, status: { in: [OrderStatus.PAID, OrderStatus.SHIPPED] } },
+        where: { shopId, status: { in: [OrderStatus.PAID, OrderStatus.PREPARING, OrderStatus.SHIPPED] } },
         orderBy: { createdAt: 'desc' },
         take: 5,
         select: { id: true, code: true, total: true, status: true, customerName: true, createdAt: true },
@@ -534,21 +537,27 @@ export class OrdersService {
     return updated;
   }
 
-  /** تغییر وضعیت توسط فروشنده: PAID → SHIPPED → COMPLETED. */
+  /** تغییر وضعیت توسط فروشنده: PAID → PREPARING → SHIPPED → COMPLETED. */
   async setStatus(shopId: string, orderId: string, status: OrderStatus) {
     const order = await this.db.order.findFirst({ where: { shopId, id: orderId }, select: { id: true, status: true, code: true, chatId: true } });
     if (!order) throw new NotFoundException('سفارش پیدا نشد.');
     if (status === OrderStatus.CANCELLED) return this.cancel(shopId, orderId, 'seller');
 
-    const allowed: Record<string, OrderStatus[]> = {
-      [OrderStatus.PAID]: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
-      [OrderStatus.SHIPPED]: [OrderStatus.COMPLETED, OrderStatus.CANCELLED],
+    const allowed: Partial<Record<OrderStatus, OrderStatus[]>> = {
+      // Clients that already ship directly from PAID can still do so.
+      [OrderStatus.PAID]: [OrderStatus.PREPARING, OrderStatus.SHIPPED],
+      [OrderStatus.PREPARING]: [OrderStatus.SHIPPED],
+      [OrderStatus.SHIPPED]: [OrderStatus.COMPLETED],
     };
     if (!(allowed[order.status] ?? []).includes(status)) {
       throw new ConflictException('این تغییر وضعیت مجاز نیست.');
     }
 
-    const updated = await this.db.order.update({ where: { id: orderId }, data: { status }, include: { items: true } });
+    const updated = await this.db.order.update({
+      where: { id: orderId, shopId, status: order.status },
+      data: { status },
+      include: { items: true },
+    }).catch(statusConflict);
     this.audit.record({
       action: 'order.status',
       entity: 'order',
@@ -576,3 +585,10 @@ export class OrdersService {
  * در تاریخچه‌ی موجودی با همین مقدار قابل تشخیص است.
  */
 const SHOP_ACTOR = '00000000-0000-0000-0000-000000000000';
+
+function statusConflict(error: unknown): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+    throw new ConflictException('وضعیت سفارش تغییر کرده است. فهرست را به‌روز کنید.');
+  }
+  throw error;
+}

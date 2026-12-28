@@ -97,8 +97,16 @@ export default function Home() {
               <span className="fy-sphere a" />
               <span className="fy-sphere b" />
               <span className="fy-sphere c" />
-              <svg className="order-path" aria-hidden="true" viewBox="0 0 460 400" fill="none">
-                <path pathLength="1" d="M 363 95 C 331 11, 140 -22, 68 103 C 31 166, 42 233, 81 286"/>
+              <svg className="order-path" aria-hidden="true" viewBox="0 0 100 100" fill="none">
+                <circle cx="50" cy="50" r="48" pathLength="100" stroke="url(#order-trail)"
+                  strokeDasharray="8 92" strokeLinecap="round" strokeWidth=".42" />
+                <circle cx="98" cy="50" r=".65" fill="currentColor" />
+                <defs>
+                  <linearGradient id="order-trail" gradientUnits="userSpaceOnUse" x1="98" y1="50" x2="98" y2="73">
+                    <stop stopColor="currentColor" />
+                    <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
               </svg>
               <img
                 decoding="async"

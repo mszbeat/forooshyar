@@ -4,6 +4,7 @@ import { RealtimeService } from '../realtime/realtime.service';
 import { AuditService } from '../logging/audit.service';
 import { TelegramService } from '../telegram/telegram.service';
 import { BaleAdapter, RubikaAdapter } from '../channels/channel-adapters';
+import { PAID_ORDER_STATUSES } from '../orders/status';
 
 /**
  * شماره‌ی مستعار پایدار برای یک گفتگو.
@@ -284,13 +285,12 @@ export class ChatService {
       }),
     ]);
 
-    const paid = new Set(['PAID', 'SHIPPED', 'COMPLETED']);
     const stat = new Map<string, { orders: number; paid: number; value: number; last: string }>();
     for (const order of orders) {
       if (!order.chatId) continue;
       const current = stat.get(order.chatId) ?? { orders: 0, paid: 0, value: 0, last: '' };
       current.orders += 1;
-      if (paid.has(order.status)) {
+      if (PAID_ORDER_STATUSES.includes(order.status)) {
         current.paid += 1;
         current.value += order.total;
       }
