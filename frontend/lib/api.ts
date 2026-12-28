@@ -366,6 +366,7 @@ export type ThreadMessage = {
   author?: 'customer' | 'bot' | 'seller' | string;
   text: string;
   at: string;
+  replyToId?: string | null;
   replyText?: string;
   replyFrom?: string;
   orderId?: string | null;

@@ -566,3 +566,30 @@ describe('سؤال قیمت در کامنت روی پست لینک‌شده', ()
     assert.equal(captured.some(item => item.action === 'reply_comment'), false);
   });
 });
+
+it('a DM replying to a seller message bypasses the bot and quotes the seller in the panel', async t => {
+  if (!databaseReady) return t.skip('no db');
+  const { ChatService } = await import('../src/chat/chat.service');
+  const senderId = '178499923456789';
+  const chatId = 'ig:' + senderId;
+  await prisma.telegramConversation.create({ data: { shopId: seed.shopId, chatId, firstName: 'سارا' } });
+  const telegram = (service as any).telegram;
+  telegram.moduleRef = { get: () => service };
+  const notices: string[] = [];
+  t.mock.method(telegram, 'notifyOwner', async (_shop: string, text: string) => { notices.push(text); return true; });
+  const chat = new ChatService(prisma as never, { record() {} } as never, telegram, { emitShop() {} } as never);
+  reset();
+  const sent = await chat.reply(seed.shopId, 'test', chatId, 'فردا مناسب است؟');
+  assert.ok(sent.ok);
+  const target = await prisma.chatMessage.findUniqueOrThrow({ where: { id: sent.message.id } });
+  assert.match(target.providerMessageIds[0], /^mid_/);
+  const input = event({senderId, text:'بله ممنون'});
+  Object.assign(input.data.messaging[0].message as object, {reply_to: {mid:target.providerMessageIds[0]}});
+  await service.handleWebhook(input);
+  assert.equal(notices.length,1);
+  assert.match(notices[0], /بله ممنون/);
+  assert.equal(captured.filter(c=>c.action==='send_message').at(-1)?.body.message, 'پیام شما برای فروشنده ارسال شد.');
+  const thread = await chat.thread(seed.shopId,chatId);
+  assert.equal(thread.messages.at(-1)?.replyToId, target.id);
+  assert.equal(thread.messages.at(-1)?.replyText, target.text);
+});

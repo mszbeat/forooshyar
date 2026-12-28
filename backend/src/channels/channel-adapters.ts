@@ -1,3 +1,4 @@
+import type { ReplyReference } from '../chat/seller-reply';
 import { measure } from './webhook-timing';
 /**
  * آداپتورهای پیام‌رسان‌های ایرانی (بله و روبیکا).
@@ -21,6 +22,7 @@ export interface IncomingMessage {
   senderUsername: string;
   updateId?: string;
   messageId?: string;
+  reply?: ReplyReference;
   /** کد start که در Rubika داخل aux_data.start_id می‌آید. */
   startCode?: string;
   /** Explicit start event (including those without a referral). */
@@ -28,6 +30,16 @@ export interface IncomingMessage {
   hasPhoto: boolean;
   /** Provider-specific uploaded image identifier for receipt vision processing. */
   photoFileId?: string;
+}
+
+/** Bale usually embeds the quoted message. Rubika can send just its ID. */
+function replyReference(message: Record<string, unknown>): ReplyReference | undefined {
+  const quoted = message.reply_to_message as { message_id?: unknown; text?: string; caption?: string; from?: { is_bot?: boolean } } | undefined;
+  if (quoted?.from?.is_bot === false) return;
+  const id = quoted?.message_id ?? message.reply_to_message_id ?? message.reply_to_id;
+  const text = quoted?.text ?? quoted?.caption;
+  if (id == null && !text) return;
+  return { id: id == null ? undefined : String(id), text: typeof text === 'string' ? text : undefined };
 }
 
 export interface OutgoingButton { text: string; data?: string; url?: string; copyText?: string }
@@ -227,8 +239,10 @@ export class BaleAdapter {
     const chatId = String(chat.id ?? '');
     if (!chatId) return null;
     const text = String(message.text ?? message.caption ?? '').trim();
+    const reply = replyReference(message);
     return {
       platform: 'BALE',
+      ...(reply ? { reply } : {}),
       ...(message.message_id != null && (!chat.type || chat.type === 'private') ? { messageId: String(message.message_id) } : {}),
       chatId,
       text,
@@ -332,8 +346,10 @@ export class RubikaAdapter {
     const text = String(message.text ?? '').trim() || (startCode ? `/start ${startCode}` : started ? '/start' : '');
     if (String(message.sender_type ?? '').toLowerCase() === 'bot') return null;
     if (!text && !message.file) return null;
+    const reply = replyReference(message);
     return {
       platform: 'RUBIKA',
+      ...(reply ? { reply } : {}),
       ...(message.message_id != null ? { messageId: String(message.message_id) } : {}),
       chatId,
       text,

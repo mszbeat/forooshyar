@@ -21,7 +21,8 @@ export const handoffConfirmation =
 async function historyFor({ db, shopId, chatId }: Input): Promise<AiMessage[]> {
   if (!chatId) return [];
   const rows = await db.chatMessage.findMany({
-    where: { shopId, chatId, orderId: null, NOT: { text: { startsWith: '[button] ' } } },
+    // A reply addressed to the seller is private, even on subsequent turns.
+    where: { shopId, chatId, orderId: null, replyToId: null, NOT: { text: { startsWith: '[button] ' } } },
     orderBy: { createdAt: 'desc' },
     take: 8,
     select: { direction: true, text: true },

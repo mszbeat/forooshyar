@@ -1023,7 +1023,21 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
 .msg-author::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: 0.65; }
 .msg-bubble p { margin: 0; font-size: 12.8px; line-height: 1.95; white-space: pre-wrap; word-break: break-word; }
 .msg-meta { display: block; margin-top: 3px; font-size: 10px; color: var(--ink-4); }
-.msg-meta em { font-style: normal; color: var(--ink-3); }
+.msg-quote {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-inline-start: 3px solid var(--site-accent);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.msg-quote strong { color: var(--site-accent); font-weight: 650; }
 .msg-target .msg-bubble { animation: msg-flash 2.4s var(--ease); border-color: var(--brand-200); }
 @keyframes msg-flash { 0% { box-shadow: 0 0 0 0 rgba(50,223,152,.28); background: var(--brand-100); } 60% { box-shadow: 0 0 0 7px rgba(50,223,152,0); } 100% { box-shadow: 0 0 0 0 rgba(50,223,152,0); } }
 .conv-compose { display: flex; align-items: flex-end; gap: 8px; padding: 11px 14px 12px; border-top: 1px solid var(--line); background: var(--surface); }

@@ -15,6 +15,7 @@ export type CatalogVariant = {
   id: string;
   size: string;
   color: string;
+  optionsJson?: unknown;
   price: number;
   stock: number;
 };

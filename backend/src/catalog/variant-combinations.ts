@@ -174,3 +174,19 @@ export function cleanBatchInput(input: BatchInput): {
   }
   return { attributes, variants };
 }
+
+/** Older variants only have size and color. Generated ones also have named options. */
+export function variantSpec(variant: { size: string; color: string; optionsJson?: unknown }): string {
+  const fields = new Map<string, string>();
+  if (variant.size?.trim()) fields.set('سایز', variant.size.trim());
+  if (variant.color?.trim()) fields.set('رنگ', variant.color.trim());
+  const options = variant.optionsJson;
+  if (options && typeof options === 'object' && !Array.isArray(options)) {
+    for (const [key, value] of Object.entries(options)) {
+      if (key.trim() && typeof value === 'string' && value.trim() && !fields.has(key.trim())) {
+        fields.set(key.trim(), value.trim());
+      }
+    }
+  }
+  return [...fields].map(([key, value]) => `${key} ${value}`).join('، ');
+}

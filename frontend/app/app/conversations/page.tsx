@@ -316,7 +316,9 @@ export default function ConversationsPage() {
                   <span className="small muted">
                     {thread?.conversation.username ? `@${thread.conversation.username} · ` : ''}
                     {thread ? `${platformLabel(thread.conversation.platform)} · ${faNum(thread.messages.length)} پیام` : 'در حال بارگذاری…'}
-                    {thread?.conversation.lastReplySource ? ` · پاسخ AI (${thread.conversation.lastReplySource === 'llm' ? 'مدل' : 'قاعده‌محور'})` : ''}
+                    {thread?.conversation.lastReplySource === 'handoff'
+                      ? ' · ارجاع به فروشنده'
+                      : thread?.conversation.lastReplySource ? ` · پاسخ AI (${thread.conversation.lastReplySource === 'llm' ? 'مدل' : 'قاعده‌محور'})` : ''}
                   </span>
                 </div>
                 {thread && (
@@ -361,10 +363,15 @@ export default function ConversationsPage() {
                             {author === 'seller' ? 'فروشنده' : 'پاسخ خودکار'}
                           </span>
                         )}
+                        {message.replyText && (
+                          <blockquote className="msg-quote">
+                            <strong>{!mine && message.replyToId && message.replyFrom === 'out' ? 'پاسخ به شما' : 'در پاسخ به'}</strong>
+                            <span>{message.replyText}</span>
+                          </blockquote>
+                        )}
                         <p>{message.text}</p>
                         <span className="msg-meta">
                           {relativeTime(message.at)}
-                          {message.replyText && <em> · پاسخ به «{message.replyText.slice(0, 28)}…»</em>}
                         </span>
                       </div>
                     </div>
