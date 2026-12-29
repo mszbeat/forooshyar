@@ -1,216 +1,305 @@
 'use client';
-import Link from '@/components/navigation-link';
-import { useState } from 'react';
-import { TopicPicker } from '@/components/topic-picker';
+import { useState, useRef, useEffect } from 'react';
 import {
-  IconChat,
-  IconCheck,
-  IconBox,
-  IconStore,
-  IconPlus,
-  IconCheckCircle,
-  IconBolt,
-} from '@/components/icons';
-import { Crown } from 'lucide-react';
+  Menu,
+  X,
+  LogIn,
+  ArrowLeft,
+  ShoppingBag,
+  Store,
+  ChevronDown,
+  Headset,
+  MessageSquareText,
+  Send,
+  Ticket,
+  Plus,
+} from 'lucide-react';
+import Link from '@/components/navigation-link';
 import { BrandLogo } from '@/components/brand-logo';
-import { PlatformIcon } from '@/components/platform-icon';
+import { useAuth } from '@/lib/auth';
+import { OrderStory, useOrderStory } from '@/components/order-story';
+import { SupportContactLinks, useSupportContacts } from '@/components/support-contacts';
 import { LandingPlans } from '@/components/landing-plans';
 import { faqs, faqJsonLd } from '@/lib/faq';
-import { useAuth } from '@/lib/auth';
+import './home.css';
 
+const channels = [
+  ['instagram.svg', 'اینستاگرام'],
+  ['telegram.svg', 'تلگرام'],
+  ['bale.jpg', 'بله'],
+  ['rubika.png', 'روبیکا'],
+];
 const examples = [
+  ['قیمت و موجودی', 'هودی یاسی سایز مدیوم دارید؟', 'بله، ۳ تا داریم. قیمتش ۸۹۰٬۰۰۰ تومنه.'],
   [
-    'قیمت و موجودی',
-    'هودی یاسی سایز مدیوم دارید؟',
-    'بله، ۳ عدد از سایز مدیوم موجوده. قیمتش ۸۹۰٬۰۰۰ تومنه. براتون ثبت کنم؟',
-    'کاتالوگ محصولات',
-  ],
-  [
-    'روش ارسال',
-    'سفارش من کی می‌رسه؟',
-    'برای تهران پیک داریم و می‌تونه امروز به دستتون برسه. ارسال پستی بین ۲ تا ۴ روز کاری طول می‌کشه.',
-    'روش‌های ارسال',
+    'ارسال',
+    'به شیراز هم ارسال دارید؟',
+    'بله، با پست پیشتاز می‌فرستیم. ۲ تا ۴ روز کاری طول می‌کشه.',
+    'بله، با پیشتاز در ۲ تا ۴ روز کاری.',
   ],
   [
     'ارجاع به فروشنده',
-    'می‌شه برام گلدوزی اختصاصی انجام بدید؟',
-    'برای گلدوزی سفارشی باید با کارگاه هماهنگ کنیم. پیامتون رو به فروشنده می‌سپرم تا همین‌جا راهنمایی‌تون کنه.',
-    'ارجاع به فروشنده',
+    'می‌تونم با فروشنده صحبت کنم؟',
+    'پیامتون رو برای فروشنده فرستادم. همین‌جا بهتون پاسخ می‌ده.',
+    'پیامتون رو به فروشنده رسوندم.',
   ],
 ];
-const flow = [
-  [IconBox, 'کاتالوگ را وارد کنید', 'قیمت، رنگ، سایز و موجودی را دستی یا با فایل اکسل ثبت کنید.'],
-  [IconChat, 'پاسخ‌ها را امتحان کنید', 'لحن، ساعت کار و شرایط ارسال را مشخص کنید و چند سؤال واقعی بپرسید.'],
-  [
-    IconStore,
-    'کانال فروش را وصل کنید',
-    'پیام‌ها را از پنل دنبال کنید و هر زمان که لازم بود، خودتان پاسخ بدهید.',
-  ],
-] as const;
-export default function Home() {
-  const [topic, setTopic] = useState(0);
-  const { token } = useAuth();
-  const start = token ? '/app' : '/login?mode=register';
-  const [label, question, answer, source] = examples[topic];
+const steps = [
+  { number: '۱', title: 'محصولات را اضافه کنید', detail: 'دستی یا با فایل اکسل', Icon: ShoppingBag },
+  {
+    number: '۲',
+    title: 'پاسخ‌ها را امتحان کنید',
+    detail: 'با قیمت و موجودی فروشگاه خودتان',
+    Icon: MessageSquareText,
+  },
+  { number: '۳', title: 'پیام‌رسان را وصل کنید', detail: 'گفت‌وگوها را از پنل دنبال کنید', Icon: Send },
+];
+function Logo() {
   return (
-    <div className="land fy">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd()) }} />
-      <main>
-        <div className="fy-sky">
-          <section className="fy-wrap fy-intro">
-            <div className="fy-copy">
-              <div className="fy-kicker">
-                <IconBolt size={17} /> دستیار هوشمند فروش
-              </div>
-              <h1>
-                فروش بیشتر،
-                <br />
-                <span>با هر گفت‌وگو</span>
-              </h1>
-              <p>
-                سلورا پیام‌های مشتریان را به‌جای شما جواب می‌دهد، قیمت و موجودی را از فروشگاه شما می‌خواند و
-                سفارش را در همان گفت‌وگو ثبت می‌کند.
-              </p>
-              <div className="fy-buttons">
-                <Link className="btn btn-primary" href={start}>
-                  <IconStore size={20} />
-                  {token ? 'رفتن به پنل' : 'ساخت فروشگاه رایگان'}
-                </Link>
-                <a className="btn btn-outline" href="#features">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" />
-                    <path d="M10 8l6 4-6 4z" fill="currentColor" />
-                  </svg>
-                  دیدن دمو
-                </a>
-              </div>
-              <div className="fy-terms">
-                <IconCheck size={17} />۶ روز استفاده رایگان <i />
-                <IconCheck size={17} />
-                بدون نیاز به کارت بانکی
-              </div>
-            </div>
-            <div className="fy-art" aria-label="نمونهٔ پاسخ خودکار و ثبت سفارش">
-              <div className="fy-ring one" />
-              <div className="fy-ring two" />
-              <div className="fy-ring three" />
-              <span className="fy-sphere a" />
-              <span className="fy-sphere b" />
-              <span className="fy-sphere c" />
-              <svg className="order-path" aria-hidden="true" viewBox="0 0 100 100" fill="none">
-                <circle cx="50" cy="50" r="48" pathLength="100" stroke="url(#order-trail)"
-                  strokeDasharray="8 92" strokeLinecap="round" strokeWidth=".42" />
-                <circle cx="98" cy="50" r=".65" fill="currentColor" />
-                <defs>
-                  <linearGradient id="order-trail" gradientUnits="userSpaceOnUse" x1="98" y1="50" x2="98" y2="73">
-                    <stop stopColor="currentColor" />
-                    <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <img
-                decoding="async"
-                fetchPriority="high"
-                src="/brand/yar.webp"
-                width="510"
-                height="510"
-                alt="دستیار هوشمند سلورا"
-              />
-              <div className="fy-float insta">
-                <PlatformIcon platform="INSTAGRAM" size={38} />
-                <div>
-                  <b>پیام جدید</b>
-                  <span>این مدل موجوده؟</span>
-                </div>
-              </div>
-              <div className="fy-float order">
-                <em>
-                  <IconCheckCircle size={25} />
-                </em>
-                <div>
-                  <b>سفارش ثبت شد</b>
-                  <span>۸۹۰٬۰۰۰ تومان</span>
-                </div>
-              </div>
-              <div className="fy-telegram">
-                <PlatformIcon platform="TELEGRAM" size={50} />
-              </div>
-            </div>
-          </section>
-          <section className="fy-wrap fy-channels" aria-label="کانال‌های فروش">
-            <span>یک دستیار برای همهٔ کانال‌های شما</span>
-            {(
-              [
-                ['INSTAGRAM', 'اینستاگرام'],
-                ['TELEGRAM', 'تلگرام'],
-                ['BALE', 'بله'],
-                ['RUBIKA', 'روبیکا'],
-              ] as const
-            ).map(([id, title]) => (
-              <div key={id}>
-                <PlatformIcon platform={id} size={34} />
-                {title}
-              </div>
-            ))}
-          </section>
+    <a className="home-brand" href="#top" aria-label="سلورا، ابتدای صفحه">
+      <BrandLogo size={44} />
+      سلورا
+    </a>
+  );
+}
+function Header({ signedIn }: { signedIn: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(e: PointerEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    window.addEventListener('pointerdown', outside);
+    return () => window.removeEventListener('pointerdown', outside);
+  }, [open]);
+  return (
+    <header
+      ref={ref}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setOpen(false);
+          ref.current?.querySelector('button')?.focus();
+        }
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onClick={(e) => {
+        if ((e.target as Element).closest('a')) setOpen(false);
+      }}
+    >
+      <button
+        aria-label={open ? 'بستن منو' : 'منو'}
+        aria-expanded={open}
+        className="menu"
+        aria-controls="navigation"
+        onClick={() => setOpen(!open)}
+      >
+        {open ? <X /> : <Menu />}
+      </button>
+      <Logo />
+      <nav className="line" id="navigation" aria-label="ناوبری اصلی">
+        <a href="#features">نمونهٔ پاسخ</a>
+        <a href="#plans">تعرفه‌ها</a>
+        <a href="#faq">پرسش‌های متداول</a>
+        <Link href="/support">پشتیبانی</Link>
+      </nav>
+      <Link className="enter" href={signedIn ? '/app' : '/login'}>
+        <LogIn />
+        {signedIn ? 'پنل فروشگاه' : 'ورود به حساب'}
+      </Link>
+    </header>
+  );
+}
+function Demo() {
+  const [topic, setTopic] = useState(0);
+  const [, ask, reply, short] = examples[topic];
+  return (
+    <section className="demo" id="features">
+      <div>
+        <h2>سلورا چطور جواب می‌دهد؟</h2>
+        <p>یک موضوع را برای دیدن پاسخ نمونه انتخاب کنید.</p>
+        <div className="chips" role="group" aria-label="موضوع گفت‌وگو">
+          {examples.map(([label], i) => (
+            <button
+              key={label}
+              aria-controls="demo-conversation"
+              aria-pressed={i === topic}
+              onClick={() => setTopic(i)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <section className="fy-wrap sellora-upgrade" aria-label="اشتراک سلورا">
-          <span className="upgrade-emblem"><Crown size={24}/></span>
-          <div className="upgrade-copy"><strong>اشتراک سلورا</strong><span>امکانات بیشتر، مدیریت حرفه‌ای‌تر فروشگاه و گفت‌وگوهای بیشتر با مشتریان</span></div>
-          <a className="upgrade-action" href="#plans">مشاهدهٔ پلن‌ها</a>
-        </section>
-        <section id="features" className="fy-wrap fy-demo">
-          <div>
-            <span className="fy-tag">دموی تعاملی</span>
-            <h2>
-              مشتری چه می‌پرسد؟
-              <br />
-              سلورا چه می‌گوید؟
-            </h2>
-            <p>یک موضوع را انتخاب کنید تا پاسخ دستیار یک فروشگاه نمونه را ببینید.</p>
-            <TopicPicker labels={examples.map(row=>row[0])} selected={topic} onSelect={setTopic}/>
+      </div>
+      <div className="home-chat" id="demo-conversation" aria-live="polite" aria-atomic="true">
+        <div className="userbar">
+          <div className="home-avatar">
+            <Store />
           </div>
-          <div className="fy-chat" id="demo-conversation" aria-live="polite" aria-atomic="true">
-            <header>
-              <BrandLogo /> <b>بوتیک باران</b>
-              <small>گفت‌وگوی نمونه</small>
-            </header>
-            <div key={label}>
-              <p>{question}</p>
-              <p>{answer}</p>
-              <small>
-                <IconCheckCircle size={16} /> {source}
-              </small>
+          بوتیک باران<small>گفت‌وگوی نمونه</small>
+        </div>
+        <div className="ask">{ask}</div>
+        <div className="answer" key={topic}>
+          <span className="wide-answer">{reply}</span>
+          <span className="mobile-answer">{short || reply}</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+function Questions() {
+  const [active, setActive] = useState(-1);
+  return (
+    <section className="faqbox" id="faq">
+      <div className="pricehead">
+        <h2>پرسش‌های متداول</h2>
+      </div>
+      {faqs.map(({ q, a }, i) => (
+        <div className="qa" key={q}>
+          <button
+            aria-expanded={i === active}
+            aria-controls={'faq-' + i}
+            onClick={() => setActive(active === i ? -1 : i)}
+          >
+            {q}
+            <Plus />
+          </button>
+          <div className="reply" id={'faq-' + i} inert={active !== i}>
+            <div>
+              <p>{a}</p>
             </div>
           </div>
-        </section>
-        <section className="fy-wrap fy-how" id="how">
-          <h2>چطور شروع کنم؟</h2>
-          <div>
-            {flow.map(([Icon, title, desc]) => (
-              <article key={title}>
-                <Icon size={28} />
-                <h3>{title}</h3>
-                <p>{desc}</p>
-              </article>
+        </div>
+      ))}
+    </section>
+  );
+}
+function Footer() {
+  const { contacts } = useSupportContacts();
+  return (
+    <footer className="home-footer">
+      <div className="home-wrap">
+        <div className="contact-grid">
+          <div className="identity">
+            <Logo />
+            <a className="to-top" href="#top">
+              <ChevronDown />
+              بازگشت به بالا
+            </a>
+          </div>
+          <div className="contact-block">
+            <h3>ارتباط با ما</h3>
+            <SupportContactLinks contacts={contacts} compact />
+            <Link href="/support?contact=1">
+              <Headset />
+              تماس با ما
+            </Link>
+          </div>
+          <div className="contact-block">
+            <h3>پشتیبانی</h3>
+            <Link href="/support">
+              <MessageSquareText />
+              گفت‌وگو با پشتیبانی
+            </Link>
+            <Link href="/app/ticket">
+              <Ticket />
+              پیگیری تیکت‌ها
+            </Link>
+          </div>
+        </div>
+        <div className="fineprint">
+          <small>© سلورا</small>
+          <div className="about">
+            <Link href="/terms">شرایط استفاده</Link>
+            <Link href="/privacy">حریم خصوصی</Link>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}
+export default function Home() {
+  const { token } = useAuth();
+  const container = useRef<HTMLElement>(null);
+  useOrderStory(container);
+  return (
+    <div className="sellora-home">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd()) }} />
+      <main className="home-wrap" id="top" ref={container}>
+        <div className="story">
+          <div className="pin">
+            <Header signedIn={!!token} />
+            <section className="hero">
+              <div className="copy">
+                <div className="tag">
+                  <ShoppingBag />
+                  دستیار فروش در پیام‌رسان‌ها
+                </div>
+                <h1>
+                  پاسخ به مشتری،
+                  <br />
+                  <span className="tone">ثبت سفارش در چت</span>
+                </h1>
+                <p>
+                  سلورا قیمت و موجودی را از فروشگاهتان می‌خواند، به مشتری جواب می‌دهد و همان‌جا سفارش می‌گیرد.
+                </p>
+                <div className="cta">
+                  <Link className="go" href={token ? '/app' : '/login?mode=register'}>
+                    {token ? 'رفتن به پنل' : 'ساخت فروشگاه رایگان'}
+                    <ArrowLeft />
+                  </Link>
+                  {!token && (
+                    <div className="terms">
+                      <b>۶ روز استفادهٔ رایگان</b>
+                      <br />
+                      بدون نیاز به کارت بانکی
+                    </div>
+                  )}
+                </div>
+                <div className="channels">
+                  {channels.map(([file, name]) => (
+                    <span key={file}>
+                      <img alt="" width="23" height="23" src={'/icons/' + file} />
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <OrderStory />
+            </section>
+            <a href="#features" className="advance" aria-label="رفتن به نمونهٔ پاسخ">
+              <span>ادامه با اسکرول</span>
+              <ChevronDown />
+            </a>
+          </div>
+        </div>
+        <Demo />
+        <section id="how" aria-labelledby="setup-title">
+          <div className="setup-intro">
+            <h2 id="setup-title">راه‌اندازی در سه گام</h2>
+          </div>
+          <div className="how">
+            <div className="rail" aria-hidden="true">
+              <div id="fill" />
+            </div>
+            {steps.map(({ number, title, detail, Icon }) => (
+              <div className="col" key={number}>
+                <i>{number}</i>
+                <div>
+                  <b>{title}</b>
+                  <small>{detail}</small>
+                </div>
+                <Icon />
+              </div>
             ))}
           </div>
         </section>
         <LandingPlans />
-        <section className="fy-wrap fy-faq" id="faq">
-          <h2>سؤالات متداول</h2>
-          {faqs.map((f) => (
-            <details key={f.q}>
-              <summary>
-                {f.q}
-                <IconPlus size={19} />
-              </summary>
-              <p>{f.a}</p>
-            </details>
-          ))}
-        </section>
+        <Questions />
       </main>
-
+      <Footer />
     </div>
   );
 }

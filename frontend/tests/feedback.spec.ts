@@ -249,6 +249,7 @@ test('a late conversation response cannot replace the selected customer or draft
   await page.locator('.conv-row').nth(1).click();
   const editor = page.locator('.conv-input');
   await editor.fill('متن دوم');
+  await expect(editor).toHaveValue('متن دوم');
   const finished = page.waitForResponse('**/api/chat/conversations/a');
   delayed.release();
   await finished;
@@ -264,11 +265,11 @@ test('RTL demo changes topic entirely without motion and keeps controls at 44px'
   await mock(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  const topic = page.locator('.fy-options button').nth(1);
+  const topic = page.locator('.chips button').nth(1);
   await topic.click();
   await expect(topic).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#demo-conversation')).toContainText('پیک');
-  await expect(page.locator('.order-path')).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('#demo-conversation')).toContainText('پیشتاز');
+  await expect(page.locator('#plane')).toHaveCSS('animation-name', 'none');
   await expect(topic).toHaveCSS('transition-duration', '0s');
   expect(
     await page.evaluate(() =>

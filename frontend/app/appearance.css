@@ -1,11 +1,26 @@
-/* Configurable role colors. Neutral black is the default dark material, not green glass. */
-:root,html[data-theme='dark'] {
- --site-bg:var(--appearance-dark-background,#000000);--site-surface:var(--appearance-dark-surface,#0a0a0a);--site-text:var(--appearance-dark-text,#ffffff);
- --site-primary:var(--appearance-dark-primary,#06b267);--site-accent:var(--appearance-dark-accent,#06b267);--site-highlight:var(--appearance-dark-highlight,#dfbd72);
- --site-nav-primary:var(--appearance-dark-nav-primary,#06b267);--site-on-primary:var(--appearance-dark-on-primary,#000);--site-on-accent:var(--appearance-dark-on-accent,#000);
- color-scheme:dark;
+:root,html[data-theme="light"]{
+ color-scheme:light;
+ --site-bg:var(--appearance-light-background);
+ --site-surface:var(--appearance-light-surface);
+ --site-text:var(--appearance-light-text);
+ --site-primary:var(--appearance-light-primary);
+ --site-accent:var(--appearance-light-accent);
+ --site-highlight:var(--appearance-light-highlight);
+ --site-on-primary:var(--appearance-light-on-primary);
+ --site-on-accent:var(--appearance-light-on-accent);
 }
-:root,html[data-theme='dark'] {
+html[data-theme="dark"]{
+ color-scheme:dark;
+ --site-bg:var(--appearance-dark-background);
+ --site-surface:var(--appearance-dark-surface);
+ --site-text:var(--appearance-dark-text);
+ --site-primary:var(--appearance-dark-primary);
+ --site-accent:var(--appearance-dark-accent);
+ --site-highlight:var(--appearance-dark-highlight);
+ --site-on-primary:var(--appearance-dark-on-primary);
+ --site-on-accent:var(--appearance-dark-on-accent);
+}
+:root,html[data-theme] {
  --bg:var(--site-bg);--bg-deep:color-mix(in srgb,var(--site-bg) 92%,#000);
  --surface:var(--site-surface);--surface-2:color-mix(in srgb,var(--site-surface) 94%,var(--site-text));--surface-3:color-mix(in srgb,var(--site-surface) 86%,var(--site-text));
  --ink:var(--site-text);--ink-2:color-mix(in srgb,var(--site-text) 86%,var(--site-surface));--ink-3:color-mix(in srgb,var(--site-text) 74%,var(--site-surface));--ink-4:color-mix(in srgb,var(--site-text) 63%,var(--site-surface));
@@ -19,7 +34,7 @@
  --chat-own:color-mix(in srgb,var(--site-accent) 17%,var(--site-surface));--chat-other:var(--surface-2);--chat-ink:var(--site-text);
  --lively-glow:radial-gradient(ellipse at 9% 12%,color-mix(in srgb,var(--site-highlight) 6%,transparent),transparent 65%),radial-gradient(ellipse at 92% 93%,color-mix(in srgb,var(--site-accent) 7%,transparent),transparent 65%);
 }
-html[data-theme='dark']{--night:var(--site-bg);--night-2:var(--site-surface);--night-ink:var(--site-text);--night-ink-2:var(--ink-2);--night-line:var(--line)}
+html[data-theme]{--night:var(--site-bg);--night-2:var(--site-surface);--night-ink:var(--site-text);--night-ink-2:var(--ink-2);--night-line:var(--line)}
 body .btn.btn-primary,body .btn.btn-primary:hover,body .authx-tabs [aria-selected=true]{background:var(--grad);color:var(--site-on-primary);border-color:color-mix(in srgb,var(--site-primary) 50%,var(--site-text));box-shadow:inset 0 1px #ffffff20,var(--sh-brand)}
 body .btn.btn-primary:hover:not(:disabled){background:var(--site-primary);color:var(--site-on-primary)}
 .fy .fy-copy h1 span{color:var(--site-accent)}
@@ -50,7 +65,7 @@ html[data-motion-paused=true] .silk-still-second{animation-play-state:paused}
   -webkit-mask-image:linear-gradient(to bottom,#000 0 70%,#000 75%,transparent 97%);
 }
 body .fy-header .fy-actions .btn.nav-start,body .fy-header .fy-actions .btn.nav-start:hover:not(:disabled){
-  color:#000;background:var(--site-nav-primary);
+  color:var(--site-on-primary);background:var(--site-primary);
 }
 html[data-theme='dark'] :is(.shell .card,.adm-shell .adm-card,.adm-shell .adm-sec,.adm-shell .adm-kpi){background-color:var(--craft-panel)}
 /* Footer belongs only to the landing route. Its gradient blends into the body without a dividing line. */
@@ -120,5 +135,4 @@ html[data-theme='dark'] :is(.shell .card,.adm-shell .adm-card,.adm-shell .adm-se
 
 /* Primary actions share one accessible foreground, including the signed-in header CTA and its children. */
 body .fy-header .fy-nav .fy-actions .btn.btn-primary,body .fy-header .fy-nav .fy-actions .btn.btn-primary:hover,body .fy-header .fy-nav .fy-actions .btn.btn-primary:focus-visible {color:var(--site-on-primary);background:var(--site-primary)}
-body .fy-header .fy-nav .fy-actions .btn.btn-primary.nav-start {color:#000;background:var(--site-nav-primary)}
 body .btn.btn-primary :is(span,svg,strong) {color:inherit}

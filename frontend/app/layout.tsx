@@ -13,6 +13,8 @@ import './craft.css';
 import './lively.css';
 import './appearance.css';
 import './interaction.css';
+import './design.css';
+import { defaultAppearance, firstPaint, variables } from '@/lib/appearance-palette';
 import { SiteFrame } from '@/components/site-frame';
 import { brand } from '@/lib/brand';
 
@@ -37,18 +39,25 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: brand.colors.ink,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: defaultAppearance.light.background },
+    { media: '(prefers-color-scheme: dark)', color: defaultAppearance.dark.background },
+  ],
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="fa" dir="rtl" data-theme="dark" suppressHydrationWarning>
+    <html
+      lang="fa"
+      dir="rtl"
+      style={variables(defaultAppearance)}
+      data-preset="petrol"
+      suppressHydrationWarning
+    >
       <head>
-        {/* The site is dark-only, including before hydration. Ignore legacy light preferences. */}
-        <script dangerouslySetInnerHTML={{__html:"document.documentElement.dataset.theme='dark';document.documentElement.style.colorScheme='dark';"}} />
-
+        <script dangerouslySetInnerHTML={{ __html: firstPaint }} />
       </head>
       <body>
         <AuthProvider>

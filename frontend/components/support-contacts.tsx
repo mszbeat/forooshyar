@@ -64,7 +64,7 @@ function safeSocial(value: string, hosts: string[]) {
 
 export function SupportContactLinks({ contacts, compact = false }: { contacts: Contacts | null; compact?: boolean }) {
   if (!contacts) return null;
-  const phone = latinPhone(contacts.phone);
+  const phone = latinPhone(typeof contacts.phone === 'string' ? contacts.phone : '');
   const items = [
     { label: 'تماس تلفنی', value: contacts.phone, href: /^[+\d\s()-]{1,30}$/.test(phone) ? 'tel:'+phone.replace(/\s/g,'') : '', Icon: Phone, dir: 'ltr' as const },
     { label: 'ایمیل', value: contacts.email, href: /^[^\s@?&#]+@[^\s@?&#]+$/.test(contacts.email) ? 'mailto:'+contacts.email : '', Icon: Mail, dir: 'ltr' as const },
