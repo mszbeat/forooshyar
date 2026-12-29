@@ -1,3 +1,5 @@
+import { orderItems } from './order-summary';
+import { variantSpec } from '../catalog/variant-combinations';
 import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
@@ -6,7 +8,9 @@ import { AuditService } from '../logging/audit.service';
 import { TelegramService } from '../telegram/telegram.service';
 import { InstagramService } from '../instagram/instagram.service';
 import { SmsService } from '../sms/sms.service';
+import { DiscountError, discountedUnit, lockDiscount } from '../discounts/discounts';
 import { orderTotal, pickDefaultMethod, shippingCostFor } from './shipping';
+import { PAID_ORDER_STATUSES } from './status';
 
 export type NewOrderItem = { variantId: string; quantity: number };
 
@@ -29,6 +33,8 @@ export type NewOrder = {
   shippingMethodId?: string;
   /** تخفیف دستی (تومان)؛ فقط سمت سرور اعمال می‌شود. */
   discount?: number;
+  discountCode?: string;
+  expectedCouponDiscount?: number;
 };
 
 /** سفارش پرداخت‌نشده بعد از این مدت با بازگشت موجودی لغو می‌شود. */
@@ -69,6 +75,21 @@ export class OrdersService {
     private readonly sms: SmsService,
   ) {}
 
+  async previewDiscount(shopId: string, customerKey: string, code: string, items: NewOrderItem[]) {
+    return this.db.$transaction(async tx => {
+      const coupon = await lockDiscount(tx,shopId,code,customerKey);
+      let discount=0, subtotal=0;
+      for (const item of items) {
+        const variant=await tx.variant.findFirst({where:{shopId,id:item.variantId,active:true,product:{active:true}},select:{price:true,productId:true}});
+        if(!variant) throw new DiscountError('محصول در دسترس نیست.');
+        subtotal += variant.price*item.quantity;
+        discount += (variant.price-discountedUnit(coupon,variant.productId,variant.price))*item.quantity;
+      }
+      if(discount<=0) throw new DiscountError('این کد برای اقلام سبد خرید تخفیفی ایجاد نمی‌کند.');
+      return {code:coupon.code,discount,subtotal};
+    });
+  }
+
   // ------------------------------------------------------------------ ایجاد
   async create(shopId: string, input: NewOrder) {
     if (!input.items.length) throw new BadRequestException('سفارش بدون قلم است.');
@@ -79,6 +100,10 @@ export class OrdersService {
     const created = await this.db.$transaction(async tx => {
       const items: Prisma.OrderItemUncheckedCreateWithoutOrderInput[] = [];
       let subtotal = 0;
+      let couponDiscount = 0;
+      const customerKey = input.chatId || input.customerPhone;
+      if (input.discountCode && !customerKey) throw new DiscountError('برای استفاده از کد، هویت مشتری لازم است.');
+      const coupon = input.discountCode ? await lockDiscount(tx, shopId, input.discountCode, customerKey) : undefined;
 
       for (const line of input.items) {
         // decrement شرطی: اگر موجودی کافی نباشد هیچ ردیفی به‌روز نمی‌شود.
@@ -96,15 +121,17 @@ export class OrdersService {
 
         const variant = await tx.variant.findFirstOrThrow({
           where: { shopId, id: line.variantId },
-          select: { id: true, price: true, size: true, color: true, product: { select: { title: true } } },
+          select: { id: true, productId: true, price: true, size: true, color: true, optionsJson: true, product: { select: { title: true } } },
         });
-        const spec = [variant.size ? `سایز ${variant.size}` : '', variant.color ? `رنگ ${variant.color}` : ''].filter(Boolean).join('، ');
+        const spec = variantSpec(variant);
         subtotal += variant.price * line.quantity;
+        const discountedPrice = coupon ? discountedUnit(coupon, variant.productId, variant.price) : variant.price;
+        couponDiscount += (variant.price - discountedPrice) * line.quantity;
 
         await tx.stockMovement.create({
           data: { shopId, variantId: variant.id, delta: -line.quantity, reason: 'order', actorId: SHOP_ACTOR },
         });
-        items.push({ shopId, variantId: variant.id, title: variant.product.title, spec, price: variant.price, quantity: line.quantity });
+        items.push({ shopId, variantId: variant.id, title: variant.product.title, spec, price: variant.price, ...(coupon ? {discountedPrice} : {}), quantity: line.quantity });
       }
 
       // هزینه ارسال فقط سمت سرور و از روی روش‌های فروشگاه محاسبه می‌شود؛
@@ -116,10 +143,13 @@ export class OrdersService {
       const shippingCost = method
         ? shippingCostFor(method, { subtotal, province: input.province ?? '', city: input.city ?? '' })
         : 0;
-      const discount = Math.max(0, Math.min(input.discount ?? 0, subtotal + shippingCost));
+      if (coupon && input.expectedCouponDiscount!==undefined && couponDiscount!==input.expectedCouponDiscount) throw new DiscountError('مبلغ تخفیف تغییر کرده است؛ لطفاً کد را دوباره وارد کنید.');
+      if (coupon && couponDiscount <= 0) throw new DiscountError('این کد برای اقلام سبد خرید تخفیفی ایجاد نمی‌کند.');
+      const discount = coupon ? couponDiscount : Math.max(0, Math.min(input.discount ?? 0, subtotal + shippingCost));
       const total = orderTotal(subtotal, shippingCost, discount);
+      if (![subtotal, shippingCost, discount, total].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647)) throw new BadRequestException('مبلغ سفارش از محدوده مجاز خارج است.');
 
-      return tx.order.create({
+      const order = await tx.order.create({
         data: {
           shopId,
           code: orderCode(),
@@ -140,11 +170,21 @@ export class OrdersService {
           shippingCost,
           shippingMethodId: method?.id ?? null,
           discount,
+          ...(coupon ? {appliedDiscountCode:coupon.code, discountUse:{create:{discountId:coupon.id,customerKey}}} : {}),
           total,
           items: { create: items },
         },
         include: { items: true },
       });
+      // The order and its two transcript entries commit or roll back together.
+      if (input.chatId) {
+        const scope = { shopId, chatId: input.chatId, orderId: order.id };
+        await tx.chatMessage.createMany({ data: [
+          { ...scope, direction: 'in', author: 'customer', text: 'درخواست ثبت سفارش ' + order.code + ' را ارسال کردم.', createdAt: order.createdAt },
+          { ...scope, direction: 'out', author: 'bot', text: 'سفارش ' + order.code + ' ثبت شد و در انتظار پرداخت است.\n' + orderItems(order.items), createdAt: new Date(order.createdAt.getTime() + 1) },
+        ] });
+      }
+      return order;
     });
 
     this.audit.record({
@@ -155,6 +195,7 @@ export class OrdersService {
       meta: { code: created.code, total: created.total, subtotal: created.subtotal, shippingCost: created.shippingCost, discount: created.discount, items: created.items.length, chatId: input.chatId ?? null },
     });
     // پنل باز، سفارش تازه را بدون رفرش می‌بیند؛ موجودی هم عوض شده است.
+    if (created.chatId) this.realtime.emitShop(shopId, 'chat', { chatId: created.chatId, orderId: created.id });
     this.realtime.emitShop(shopId, 'order', { id: created.id, code: created.code, status: created.status, reason: 'created' });
     this.realtime.emitShop(shopId, 'stock', { reason: 'order', orderId: created.id });
     this.realtime.emitAdmin('order', { shopId, status: created.status });
@@ -173,7 +214,7 @@ export class OrdersService {
     });
     if (!order) return { ok: false as const, reason: 'order_not_found' as const };
 
-    if (order.status === OrderStatus.PAID || order.status === OrderStatus.SHIPPED || order.status === OrderStatus.COMPLETED) {
+    if (PAID_ORDER_STATUSES.includes(order.status)) {
       return { ok: true as const, order, already: true };
     }
     if (order.status === OrderStatus.CANCELLED) {
@@ -209,15 +250,13 @@ export class OrdersService {
 
     // اعلان به فروشنده و مشتری؛ خطای تلگرام نباید پرداخت را بشکند.
     void this.notifySeller(paid.id).catch(error => this.logger.warn(`notifySeller: ${String(error)}`));
-    const message = [`✅ پرداخت شما تأیید شد. سفارش ${paid.code} ثبت شد.`, `${paid.items.map(item => `• ${item.title}${item.spec ? ` (${item.spec})` : ''} × ${item.quantity.toLocaleString('fa-IR')}`).join('\n')}`, `مبلغ: ${toman(paid.total)}`, '', 'فروشنده برای ارسال هماهنگ می‌کند. این کد را نگه دارید.'].join('\n');
-    if (paid.chatId) {
-      const send = paid.chatId.startsWith('ig:') ? this.instagram.sendOrderConfirmation(paid.shopId, paid.chatId, message) : this.telegram.sendTo(paid.chatId, message);
-      void send.catch(error => this.logger.warn(`customer payment notification failed: ${String(error)}`));
-    }
+    const confirmation = `پرداخت شما تأیید شد. سفارش ${paid.code} ثبت شد.`;
+    this.notifyCustomer(paid, [`✅ ${confirmation}`, orderItems(paid.items), `مبلغ: ${toman(paid.total)}`,
+      '', 'فروشنده برای ارسال هماهنگ می‌کند. این کد را نگه دارید.'].join('\n'));
     // پیامک سفارش opt-in است: فقط وقتی پلن آن را دارد یا افزودنی‌اش خریداری
     // شده و فروشنده در پنل روشنش کرده (`orderSmsEnabled`). پیامک مشتری پس از
     // پرداخت و پیامک فروشنده هر دو زیر همین گیت‌اند.
-    if (order.shop.smsEnabled && order.shop.orderSmsEnabled) void this.sms.send(paid.customerPhone, `پرداخت تأیید شد؛ سفارش ${paid.code} به مبلغ ${toman(paid.total)} ثبت شد.`, 'order_customer', paid.shopId).catch(error => this.logger.warn(`customer SMS failed: ${String(error)}`));
+    if (order.shop.smsEnabled && order.shop.orderSmsEnabled) void this.sms.send(paid.customerPhone, `پرداخت تأیید شد؛ سفارش ${paid.code} به مبلغ ${toman(paid.total)} ثبت شد.\n${orderItems(paid.items)}`, 'order_customer', paid.shopId).catch(error => this.logger.warn(`customer SMS failed: ${String(error)}`));
     if (order.shop.smsEnabled && order.shop.orderSmsEnabled && order.shop.notifySellerBySms && order.shop.smsPhone) void this.sms.send(order.shop.smsPhone, `سفارش ${paid.code} پرداخت شد. مبلغ ${toman(paid.total)}؛ مشتری ${order.customerName || '—'}.`, 'order_seller', paid.shopId).catch(error => this.logger.warn(`seller SMS failed: ${String(error)}`));
 
     return { ok: true as const, order: paid, already: false };
@@ -265,9 +304,16 @@ export class OrdersService {
       const order = await tx.order.findFirst({ where: { shopId, id: orderId }, include: { items: true } });
       if (!order) throw new NotFoundException('سفارش پیدا نشد.');
       if (order.status === OrderStatus.CANCELLED) return { order, changed: false };
-      if (order.status !== OrderStatus.AWAITING_PAYMENT && order.status !== OrderStatus.PAID) {
+      const beforeShipping = order.status === OrderStatus.PAID || order.status === OrderStatus.PREPARING;
+      if (order.status !== OrderStatus.AWAITING_PAYMENT && !(reason === 'seller' && beforeShipping)) {
         throw new ConflictException('این سفارش در این وضعیت قابل لغو نیست.');
       }
+
+      const updated = await tx.order.update({
+        where: { id: order.id, shopId, status: order.status },
+        data: { status: OrderStatus.CANCELLED, cancelledReason: reason },
+        include: { items: true },
+      }).catch(statusConflict);
 
       // موجودی رزرو‌شده برمی‌گردد؛ سفارش پرداخت‌شده هم لغو می‌شود ولی فروشنده
       // باید بداند که پول باید مرجوع شود (در پیام آمده).
@@ -282,11 +328,6 @@ export class OrdersService {
         });
       }
 
-      const updated = await tx.order.update({
-        where: { id: order.id },
-        data: { status: OrderStatus.CANCELLED, cancelledReason: reason },
-        include: { items: true },
-      });
       return { order: updated, changed: true };
     });
 
@@ -305,11 +346,11 @@ export class OrdersService {
         shopId,
         meta: { code: cancelled.order.code, reason },
       });
-      if (cancelled.order.chatId) {
-        void this.telegram
-          .sendTo(cancelled.order.chatId, `سفارش ${cancelled.order.code} لغو شد. اگر پرداختی انجام داده‌اید، فروشنده مرجوع می‌کند.`)
-          .catch(() => undefined);
-      }
+      this.notifyCustomer(cancelled.order, [
+        `سفارش ${cancelled.order.code} لغو شد.`,
+        orderItems(cancelled.order.items),
+        'اگر پرداختی انجام داده‌اید، فروشنده مرجوع می‌کند.',
+      ].join('\n'));
     }
     return cancelled.order;
   }
@@ -369,7 +410,7 @@ export class OrdersService {
     const [awaiting, paidToday, cancelled, cancelledLast24h, recent] = await Promise.all([
       this.db.order.count({ where: { shopId, status: OrderStatus.AWAITING_PAYMENT } }),
       this.db.order.aggregate({
-        where: { shopId, status: { in: [OrderStatus.PAID, OrderStatus.SHIPPED, OrderStatus.COMPLETED] }, paidAt: { gte: dayAgo } },
+        where: { shopId, status: { in: PAID_ORDER_STATUSES }, paidAt: { gte: dayAgo } },
         _sum: { total: true },
         _count: true,
       }),
@@ -378,7 +419,7 @@ export class OrdersService {
       this.db.order.count({ where: { shopId, status: OrderStatus.CANCELLED } }),
       this.db.order.count({ where: { shopId, status: OrderStatus.CANCELLED, createdAt: { gte: dayAgo } } }),
       this.db.order.findMany({
-        where: { shopId, status: { in: [OrderStatus.PAID, OrderStatus.SHIPPED] } },
+        where: { shopId, status: { in: [OrderStatus.PAID, OrderStatus.PREPARING, OrderStatus.SHIPPED] } },
         orderBy: { createdAt: 'desc' },
         take: 5,
         select: { id: true, code: true, total: true, status: true, customerName: true, createdAt: true },
@@ -420,8 +461,8 @@ export class OrdersService {
 
     const order = await this.db.order.findFirst({ where: { shopId, id: orderId }, select: { id: true, code: true, chatId: true } });
     if (!order) throw new NotFoundException('سفارش پیدا نشد.');
-    if (!order.chatId) throw new ConflictException('این سفارش به چت تلگرام مشتری وصل نیست.');
-    if (!this.telegram.configured) throw new ConflictException('بات تلگرام روی سرور پیکربندی نشده است.');
+    if (!order.chatId) throw new ConflictException('این سفارش به گفت‌وگوی مشتری وصل نیست.');
+    if (!order.chatId.includes(':') && !this.telegram.configured) throw new ConflictException('بات تلگرام روی سرور پیکربندی نشده است.');
 
     // ریپلای: پیام مرجع باید از همان گفتگو باشد؛ وگرنه نقل‌قول بی‌معنا می‌شود.
     let reply: { id: string; text: string; from: 'in' | 'out' } | null = null;
@@ -496,21 +537,35 @@ export class OrdersService {
     return updated;
   }
 
-  /** تغییر وضعیت توسط فروشنده: PAID → SHIPPED → COMPLETED. */
+  private notifyCustomer(order: { shopId: string; chatId: string | null }, text: string) {
+    if (!order.chatId) return;
+    const delivery = order.chatId.startsWith('ig:')
+      ? this.instagram.sendOrderConfirmation(order.shopId, order.chatId, text)
+      : this.telegram.sendTo(order.chatId, text);
+    void delivery.catch(() => this.logger.warn('Customer order notification failed'));
+  }
+
+  /** تغییر وضعیت توسط فروشنده: PAID → PREPARING → SHIPPED → COMPLETED. */
   async setStatus(shopId: string, orderId: string, status: OrderStatus) {
     const order = await this.db.order.findFirst({ where: { shopId, id: orderId }, select: { id: true, status: true, code: true, chatId: true } });
     if (!order) throw new NotFoundException('سفارش پیدا نشد.');
     if (status === OrderStatus.CANCELLED) return this.cancel(shopId, orderId, 'seller');
 
-    const allowed: Record<string, OrderStatus[]> = {
-      [OrderStatus.PAID]: [OrderStatus.SHIPPED, OrderStatus.CANCELLED],
-      [OrderStatus.SHIPPED]: [OrderStatus.COMPLETED, OrderStatus.CANCELLED],
+    const allowed: Partial<Record<OrderStatus, OrderStatus[]>> = {
+      // Clients that already ship directly from PAID can still do so.
+      [OrderStatus.PAID]: [OrderStatus.PREPARING, OrderStatus.SHIPPED],
+      [OrderStatus.PREPARING]: [OrderStatus.SHIPPED],
+      [OrderStatus.SHIPPED]: [OrderStatus.COMPLETED],
     };
     if (!(allowed[order.status] ?? []).includes(status)) {
       throw new ConflictException('این تغییر وضعیت مجاز نیست.');
     }
 
-    const updated = await this.db.order.update({ where: { id: orderId }, data: { status }, include: { items: true } });
+    const updated = await this.db.order.update({
+      where: { id: orderId, shopId, status: order.status },
+      data: { status },
+      include: { items: true },
+    }).catch(statusConflict);
     this.audit.record({
       action: 'order.status',
       entity: 'order',
@@ -520,13 +575,11 @@ export class OrdersService {
     });
     this.realtime.emitShop(shopId, 'order', { id: orderId, code: order.code, status, reason: 'seller' });
     this.realtime.emitAdmin('order', { shopId, status });
-    if (order.chatId) {
-      const text = status === OrderStatus.SHIPPED
+    if (status === OrderStatus.SHIPPED || status === OrderStatus.COMPLETED) {
+      const title = status === OrderStatus.SHIPPED
         ? `📦 سفارش ${order.code} ارسال شد.`
-        : status === OrderStatus.COMPLETED
-          ? `✅ سفارش ${order.code} تحویل شد. ممنون از خریدتان.`
-          : '';
-      if (text) void this.telegram.sendTo(order.chatId, text).catch(() => undefined);
+        : `✅ سفارش ${order.code} تحویل شد. ممنون از خریدتان.`;
+      this.notifyCustomer(updated, [title, orderItems(updated.items)].join('\n'));
     }
     return updated;
   }
@@ -538,3 +591,10 @@ export class OrdersService {
  * در تاریخچه‌ی موجودی با همین مقدار قابل تشخیص است.
  */
 const SHOP_ACTOR = '00000000-0000-0000-0000-000000000000';
+
+function statusConflict(error: unknown): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+    throw new ConflictException('وضعیت سفارش تغییر کرده است. فهرست را به‌روز کنید.');
+  }
+  throw error;
+}

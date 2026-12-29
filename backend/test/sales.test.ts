@@ -53,7 +53,7 @@ test('reports: «فروش امروز» سفارش‌های پرداخت‌شده
       });
 
     // ۲ عدد پرداخت‌شده‌ی امروز → باید ۲ عدد و ۲٬۰۰۰٬۰۰۰ تومان شمرده شود.
-    await makeOrder(`PAID-${run}`, 'PAID', 2, now);
+    const paid = await makeOrder(`PAID-${run}`, 'PAID', 2, now);
     // سفارش لغوشده‌ی امروز → نباید شمرده شود.
     await makeOrder(`CANCEL-${run}`, 'CANCELLED', 5, null);
     // سفارش پرداخت‌نشده‌ی امروز → نباید شمرده شود.
@@ -73,6 +73,8 @@ test('reports: «فروش امروز» سفارش‌های پرداخت‌شده
     const last = summary.sales.series.at(-1)!;
     assert.equal(last.units, 3, 'نمودار هفته هم باید همین فروش امروز را نشان دهد');
     assert.equal(last.revenue, 3_000_000);
+    await db.order.update({ where: { id: paid.id }, data: { status: 'PREPARING' } });
+    assert.deepEqual((await reports.summary(shop.id)).sales.today, summary.sales.today);
   } finally {
     // پاک‌سازی: همه‌ی داده‌ی آزمون با حذف فروشگاه می‌رود.
     await db.order.deleteMany({ where: { shopId: shop.id } });

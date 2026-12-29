@@ -1,66 +1,84 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronUp, Monitor, Moon, Sun } from 'lucide-react';
+import { chooseMode, type Mode } from './appearance-provider';
 
-import { useCallback, useEffect, useState } from 'react';
-import { IconMoon, IconSun } from '@/components/icons';
+const options = [
+  { id: 'light', label: 'روشن', icon: Sun },
+  { id: 'dark', label: 'دارک', icon: Moon },
+  { id: 'system', label: 'تم دستگاه', icon: Monitor },
+] as const;
 
-/*
- * پوستهٔ تاریک/روشن.
- * ---------------------------------------------------------------------------
- * انتخاب کاربر در localStorage می‌ماند و روی <html> به‌صورت data-theme نوشته
- * می‌شود؛ همهٔ رنگ‌ها از توکن‌های globals.css می‌آیند، پس یک اتریبیوت کافی است
- * و هیچ کامپوننتی نیاز به تغییر ندارد. اسکریپت کوچکِ داخل <head> (در layout
- * ریشه) تم را پیش از رنگ‌آمیزی اول اعمال می‌کند تا پرشِ سفید→تیره نبینیم.
- */
-
-export const THEME_KEY = 'forooshyar.theme';
-export type Theme = 'light' | 'dark';
-
-function apply(theme: Theme) {
-  const root = document.documentElement;
-  root.dataset.theme = theme;
-  root.style.colorScheme = theme;
-  root.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#08090a' : '#f6f7f9');
-}
-
-export function useTheme() {
-  const [theme, setTheme] = useState<Theme>('dark');
-
+export function ThemeToggle() {
+  const [mode, setMode] = useState<Mode>('system');
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const current = (document.documentElement.dataset.theme as Theme) || 'dark';
-    setTheme(current);
+    const sync = () => setMode(document.documentElement.dataset.mode as Mode);
+    sync();
+    window.addEventListener('sellora:mode', sync);
+    return () => window.removeEventListener('sellora:mode', sync);
   }, []);
-
-  const set = useCallback((next: Theme) => {
-    setTheme(next);
-    apply(next);
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch {
-      /* حالت خصوصی مرورگر — بی‌صدا رد می‌شویم */
+  useEffect(() => {
+    if (!open) return;
+    function outside(e: PointerEvent) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
     }
-  }, []);
-
-  const toggle = useCallback(() => {
-    set(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-  }, [set]);
-
-  return { theme, setTheme: set, toggle };
-}
-
-/** دکمهٔ کوچک تغییر تم — در نوار بالای هر دو پنل استفاده می‌شود. */
-export function ThemeToggle({ className = '' }: { className?: string }) {
-  const { theme, toggle } = useTheme();
-  const dark = theme === 'dark';
+    window.addEventListener('pointerdown', outside);
+    return () => window.removeEventListener('pointerdown', outside);
+  }, [open]);
+  const active = options.find((o) => o.id === mode) ?? options[2];
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      className={`btn btn-ghost btn-icon theme-toggle ${className}`}
-      title={dark ? 'حالت روشن' : 'حالت تاریک'}
-      aria-label={dark ? 'تغییر به حالت روشن' : 'تغییر به حالت تاریک'}
-      aria-pressed={dark}
+    <div
+      ref={ref}
+      className="theme-picker"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.stopPropagation();
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
     >
-      {dark ? <IconSun size={17} /> : <IconMoon size={17} />}
-    </button>
+      <button
+        type="button"
+        ref={trigger}
+        className="nav-item"
+        title="تم"
+        aria-label={'تم، ' + active.label}
+        aria-expanded={open}
+        aria-controls="theme-options"
+        onClick={() => setOpen(!open)}
+      >
+        <active.icon className="nav-icon" size={18} />
+        <span>تم</span>
+        <span className="theme-current">
+          {active.label}
+          <ChevronUp size={15} />
+        </span>
+      </button>
+      <div id="theme-options" role="group" aria-label="حالت نمایش" hidden={!open}>
+        {options.map(({ id, label, icon: Icon }) => (
+          <button
+            type="button"
+            key={id}
+            aria-pressed={id === mode}
+            onClick={() => {
+              chooseMode(id);
+              setOpen(false);
+              trigger.current?.focus();
+            }}
+          >
+            <Icon size={17} />
+            {label}
+            {id === mode && <Check size={16} />}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

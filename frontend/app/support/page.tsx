@@ -1,52 +1,33 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
-import { brand } from '@/lib/brand';
-
-export const metadata: Metadata = {
-  title: `پشتیبانی — ${brand.name}`,
-  description: `پشتیبانی ${brand.name}: راهنمای شروع، سوالات پرتکرار و راه تماس با تیم پشتیبانی.`,
-};
+'use client';
+import { useEffect } from 'react';
+import Link from '@/components/navigation-link';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/lib/auth';
+import { SupportContactLinks, useSupportContacts } from '@/components/support-contacts';
+import { Headset, ArrowLeft, MessageCircle } from 'lucide-react';
 
 export default function SupportPage() {
-  return (
-    <div className="land">
-      <div className="land-wrap legal">
-        <Link className="plan-detail-back" href="/">بازگشت به صفحه اصلی</Link>
-        <h1 className="legal-title">پشتیبانی</h1>
-        <p className="legal-updated">پاسخ‌گویی در روزهای کاری</p>
-
-        <h2>شروع سریع</h2>
-        <p>
-          ۱. در <Link href="/login?mode=register">ثبت‌نام</Link> فروشگاه بسازید (۶ روز آزمایش رایگان، بدون کارت بانکی).
-          ۲. کاتالوگ را دستی یا با فایل اکسل/CSV وارد کنید.
-          ۳. بات را به تلگرام وصل کنید و اتصال اینستاگرام را از پنل فعال کنید.
-        </p>
-
-        <h2>سوالات پرتکرار</h2>
-        <p>
-          بیشتر سؤال‌ها در بخش <Link href="/#faq">سوالات پرتکرار</Link> صفحه اصلی جواب داده شده‌اند؛
-          از جمله نحوه کار دوره آزمایشی، تفاوت پلن‌ها و اتفاقات پس از پایان اشتراک.
-        </p>
-
-        <h2>تست پاسخ بات</h2>
-        <p>
-          قبل از اتصال واقعی، در پنل ← <Link href="/app/assistant">تست پاسخ بات</Link> می‌توانید
-          رفتار دستیار را با سؤال‌های واقعی خودتان امتحان کنید.
-        </p>
-
-        <h2>تماس با تیم</h2>
-        <p>
-          برای مشکل فنی، سؤال درباره اشتراک یا درخواست حذف داده، از طریق ایمیل حساب خودتان
-          در پنل پیام بگذارید؛ تیم {brand.name} پاسخ می‌دهد. در پیام‌تان شناسه فروشگاه
-          (در تنظیمات ← فروشگاه فعلی) را هم بنویسید تا سریع‌تر رسیدگی شود.
-        </p>
-
-        <h2>پلن‌ها</h2>
-        <p>
-          برای مشاهده و خرید اشتراک، صفحه <Link href="/#plans">پلن‌ها</Link> را ببینید.
-          مدت اشتراک ۱ تا ۱۸ ماه قابل انتخاب است و پس از پرداخت، اشتراک بلافاصله فعال می‌شود.
-        </p>
-      </div>
+  const {ready,token}=useAuth(),router=useRouter();
+  const {contacts,error}=useSupportContacts();
+  useEffect(()=>{
+    // /support remains the ticket gateway. Explicit contact links should
+    // remain accessible even to a signed-in seller.
+    if(ready&&token&&new URLSearchParams(location.search).get('contact')!=='1')router.replace('/app/ticket');
+  },[ready,token,router]);
+  return <section className="workspace-feature public-support support-gateway">
+    <div className="card gateway-intro">
+      <span className="gateway-icon"><Headset size={34}/></span>
+      <h1>پشتیبانی سلورا</h1>
+      <p className="muted">برای ثبت درخواست، ارسال پیوست و پیگیری پاسخ‌ها وارد حساب خود شوید. همه گفت‌وگوها تنها در حساب شما نگهداری می‌شوند.</p>
+      <Link className="btn btn-primary" href={token?'/app/ticket':'/login?next=%2Fapp%2Fticket'}>{token?'گفت‌وگو با پشتیبانی':'ورود و گفت‌وگو با پشتیبانی'} <ArrowLeft size={18}/></Link>
+      <Link href="/#faq" className="btn btn-ghost"><MessageCircle size={17}/> سوالات متداول</Link>
     </div>
-  );
+    <section className="support-contact-section" aria-label="تماس با ما">
+      <h2>تماس با ما</h2>
+      <SupportContactLinks contacts={contacts}/>
+      {!contacts&&!error&&<p className="muted" role="status">در حال دریافت اطلاعات تماس…</p>}
+      {error&&<p className="muted" role="status">دریافت اطلاعات تماس ممکن نشد. از طریق تیکت با ما در ارتباط باشید.</p>}
+      {contacts&&!Object.values(contacts).some(Boolean)&&!error&&<p className="muted">برای ارتباط با تیم پشتیبانی، درخواست خود را از طریق تیکت ثبت کنید.</p>}
+    </section>
+  </section>;
 }

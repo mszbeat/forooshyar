@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ApiError, type NotificationItem } from '@/lib/api';
 import { useRealtime } from '@/lib/realtime';
+import { useSupportLive } from '@/components/support-unread';
 import { relativeTime } from '@/lib/format';
 import { IconBell, IconBox, IconChat, IconRefresh, IconWallet, IconX } from '@/components/icons';
 
@@ -83,7 +84,10 @@ export function NotificationBell() {
     };
   }, [open]);
 
+  const {unread: support} = useSupportLive();
   const unread = items.filter(item => !seen.includes(item.id));
+
+  const count=unread.length+support.total;
 
   function persist(next: string[]) {
     setSeen(next);
@@ -109,13 +113,13 @@ export function NotificationBell() {
       <button
         type="button"
         className={`btn btn-outline btn-icon notif-btn ${open ? 'on' : ''}`}
-        aria-label={unread.length ? `اعلان‌ها، ${unread.length} مورد خوانده‌نشده` : 'اعلان‌ها'}
+        aria-label={count ? `اعلان‌ها، ${count} مورد خوانده‌نشده` : 'اعلان‌ها'}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => { setOpen(previous => !previous); if (!open) void load(); }}
       >
         <IconBell size={17} />
-        {unread.length > 0 && <span className="notif-dot" aria-hidden="true">{unread.length.toLocaleString('fa-IR')}</span>}
+        {count > 0 && <span className="notif-dot" aria-hidden="true">{count.toLocaleString('fa-IR')}</span>}
       </button>
 
       {open && (
@@ -124,7 +128,7 @@ export function NotificationBell() {
             <div>
               <div className="notif-title">اعلان‌ها</div>
               <div className="notif-sub">
-                {loading ? 'در حال به‌روزرسانی…' : unread.length ? `${unread.length.toLocaleString('fa-IR')} مورد تازه` : 'همه‌چیز خوانده شده'}
+                {loading ? 'در حال به‌روزرسانی…' : count ? `${count.toLocaleString('fa-IR')} مورد تازه` : 'همه‌چیز خوانده شده'}
               </div>
             </div>
             <div className="notif-tools">
@@ -140,13 +144,14 @@ export function NotificationBell() {
           <div className="notif-body">
             {error && <div className="notif-empty">{error}</div>}
 
-            {!error && !loading && items.length === 0 && (
+            {!error && !loading && items.length === 0 && support.total===0 && (
               <div className="notif-empty">
                 <span className="notif-empty-ico"><IconBell size={20} /></span>
                 اعلانی نیست. سفارش تازه، پیام بی‌پاسخ و موجودی کم همین‌جا نشان داده می‌شود.
               </div>
             )}
 
+            {support.items.map(ticket=><button key={'support-'+ticket.id} className="notif-item unread" type="button" onClick={()=>{setOpen(false);if(location.pathname.replace(/\/$/,'')==='/app/ticket'){window.dispatchEvent(new CustomEvent('sellora:open-ticket',{detail:ticket.id}))}else router.push('/app/ticket?ticket='+encodeURIComponent(ticket.id))}}><span className="notif-ico tone-brand"><IconChat size={16}/></span><span className="notif-main"><span className="notif-item-title">پاسخ جدید پشتیبانی</span><span className="notif-item-body">{ticket.subject}</span><span className="notif-item-time">{relativeTime(ticket.updatedAt)}</span></span><span className="notif-unread-dot" aria-label="خوانده‌نشده"/></button>)}
             {items.map(item => {
               const isNew = !seen.includes(item.id);
               return (

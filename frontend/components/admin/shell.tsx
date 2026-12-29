@@ -1,39 +1,54 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useOverview, OverviewContext } from './overview-context';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
 import { usePathname, useRouter } from 'next/navigation';
-import { adminApi, adminToken, AdminError, type AdminIdentity, type Overview } from '@/lib/admin';
+import { adminApi, adminToken, AdminError, type AdminIdentity } from '@/lib/admin';
 import { Spinner } from '@/components/ui';
+import { WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
-import { ThemeToggle } from '@/components/theme';
+import { SupportUnread,SupportLiveProvider } from '@/components/support-unread';
+import { CommandPalette } from '@/components/command-palette';
+import { Palette } from 'lucide-react';
 import {
-  IconAlertCircle, IconBolt, IconChat, IconDashboard, IconInstagram, IconLogout, IconMenu, IconSettings, IconShield,
+  IconAlertCircle, IconBolt, IconChat, IconDashboard, IconIntegration, IconPlans, IconAccount, IconOtp, IconDatabase, IconLogout, IconMenu, IconShield,
   IconSparkles, IconStore, IconTelegram, IconWallet, IconX,
 } from '@/components/icons';
 
 const NAV = [
   { href: '/admin', label: 'نمای کلی', icon: IconDashboard, exact: true, note: 'overview' },
+  { href: '/admin/appearance', label: 'ظاهر و رنگ‌ها', icon: Palette, note: 'appearance' },
+  { href: '/admin/support', label: 'تیکت‌ها و پشتیبانی', icon: IconChat, note: 'support' },
   { href: '/admin/shops', label: 'فروشگاه‌ها', icon: IconStore, note: 'shops' },
   { href: '/admin/ai', label: 'هوش مصنوعی', icon: IconSparkles, note: 'ai' },
   { href: '/admin/telegram', label: 'تلگرام و ربات', icon: IconTelegram, note: 'telegram' },
   { href: '/admin/messengers', label: 'پیام‌رسان‌های ایرانی', icon: IconChat, note: 'messengers' },
-  { href: '/admin/integrations', label: 'یکپارچه‌سازی‌ها', icon: IconInstagram, note: 'integrations' },
+  { href: '/admin/integrations', label: 'یکپارچه‌سازی‌ها', icon: IconIntegration, note: 'integrations' },
   { href: '/admin/payments', label: 'پرداخت', icon: IconWallet, note: 'payments' },
-  { href: '/admin/otp', label: 'SMS و OTP', icon: IconShield, note: 'otp' },
-  { href: '/admin/plans', label: 'پلن‌ها', icon: IconWallet, note: 'plans' },
-  { href: '/admin/database', label: 'دیتابیس', icon: IconStore, note: 'database' },
-  { href: '/admin/system', label: 'سیستم و امنیت', icon: IconSettings, note: 'system' },
-  { href: '/admin/account', label: 'حساب ادمین', icon: IconShield, note: 'account' },
+  { href: '/admin/otp', label: 'SMS و OTP', icon: IconOtp, note: 'otp' },
+  { href: '/admin/plans', label: 'پلن‌ها', icon: IconPlans, note: 'plans' },
+  { href: '/admin/database', label: 'دیتابیس', icon: IconDatabase, note: 'database' },
+  { href: '/admin/system', label: 'سیستم و امنیت', icon: IconShield, note: 'system' },
+  { href: '/admin/account', label: 'حساب ادمین', icon: IconAccount, note: 'account' },
 ];
 
+const NAV_GROUPS = [
+  {label:'مدیریت و ارتباط', notes:['overview','shops','appearance','support']},
+  {label:'اشتراک و پرداخت', notes:['plans','payments']},
+  {label:'کانال‌ها و هوش مصنوعی', notes:['ai','telegram','messengers','integrations','otp']},
+  {label:'زیرساخت و امنیت', notes:['database','system','account']},
+].map(g=>({label:g.label,items:g.notes.flatMap(n=>NAV.filter(i=>i.note===n))}));
 const TITLES: Record<string, { title: string; crumb: string }> = {
   '/admin': { title: 'نمای کلی پلتفرم', crumb: 'CONTROL ROOM' },
+  '/admin/appearance': {title:'ظاهر و رنگ‌ها',crumb:'APPEARANCE'},
+  '/admin/support': {title:'مرکز پشتیبانی',crumb:'SUPPORT'},
   '/admin/shops': { title: 'مدیریت فروشگاه‌ها', crumb: 'SHOPS · ACCOUNTS' },
   '/admin/ai': { title: 'مدل هوش مصنوعی', crumb: 'AI · MODEL ROUTING' },
   '/admin/telegram': { title: 'تلگرام و ربات', crumb: 'BOT · WEBHOOK' },
   '/admin/messengers': { title: 'پیام‌رسان‌های ایرانی', crumb: 'BALE · RUBIKA · SHARED BOT' },
+  '/admin/integrations': { title: 'یکپارچه‌سازی‌ها', crumb: 'اتصال اینستاگرام' },
   '/admin/payments': { title: 'درگاه پرداخت', crumb: 'PAYMENTS' },
   '/admin/otp': { title: 'پیامک و OTP', crumb: 'OTP' },
   '/admin/plans': { title: 'پلن‌های اشتراک', crumb: 'PLANS · BILLING' },
@@ -41,16 +56,6 @@ const TITLES: Record<string, { title: string; crumb: string }> = {
   '/admin/system': { title: 'سیستم و امنیت', crumb: 'SYSTEM · CORS · CACHE' },
   '/admin/account': { title: 'حساب ادمین', crumb: 'ACCOUNT · SECURITY' },
 };
-
-/** وضعیت‌های بالای صفحه؛ سبک و مستقل از صفحه‌ی جاری. */
-export function usePlatformStatus() {
-  const [overview, setOverview] = useState<Overview | null>(null);
-  const reload = useCallback(() => {
-    adminApi.overview().then(setOverview).catch(() => setOverview(null));
-  }, []);
-  useEffect(() => { reload(); }, [reload]);
-  return { overview, reload };
-}
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -62,18 +67,28 @@ export function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     try { setCollapsed(window.localStorage.getItem('forooshyar.adminSidebarCollapsed') === '1'); } catch { /* ignore */ }
   }, []);
+  useEffect(() => {
+    if (!navOpen) return;
+    function close(e:KeyboardEvent) { if(e.key==='Escape') setNavOpen(false); }
+    document.addEventListener('keydown',close);
+    return () => document.removeEventListener('keydown',close);
+  },[navOpen]);
   const toggleCollapsed = () => setCollapsed(current => {
     const next = !current;
     try { window.localStorage.setItem('forooshyar.adminSidebarCollapsed', next ? '1' : '0'); } catch { /* ignore */ }
     return next;
   });
   const [state, setState] = useState<'loading' | 'ready' | 'out'>('loading');
-  const { overview } = usePlatformStatus();
+  const status = useOverview();
+  const overview = status.data;
+  useEffect(() => {
+    if (pathname === '/admin') status.load();
+  }, [pathname, status.load]);
 
   useEffect(() => {
     if (!adminToken.get()) { setState('out'); router.replace('/admin/login'); return; }
     adminApi.me()
-      .then(identity => { setAdmin(identity); setState('ready'); })
+      .then(identity => { if(identity.mustChangePassword){setState('out');router.replace('/admin/login');return}setAdmin(identity); setState('ready'); })
       .catch((problem: unknown) => {
         if (problem instanceof AdminError && problem.status === 401) { setState('out'); router.replace('/admin/login'); }
         else setState('ready');
@@ -97,7 +112,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const db = overview?.services.database;
 
   return (
-    <div className={`adm-shell${navOpen ? ' nav-open' : ''}${collapsed ? ' collapsed' : ''}`}>
+    <SupportLiveProvider role="admin" accountId={admin?.id}><div className={`adm-shell${navOpen ? ' nav-open' : ''}${collapsed ? ' collapsed' : ''}`}>
       {/* در موبایل، لایه‌ی تاریک پشت منو؛ با لمس بیرون بسته می‌شود. */}
       <button
         type="button" className="adm-scrim" aria-label="بستن منو"
@@ -105,10 +120,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
       />
       <aside className="adm-side">
         <div className="adm-brand">
-          <span className="glyph"><BrandLogo size={38} animated /></span>
+          <span className="glyph"><BrandLogo size={38} /></span>
           <div>
-            <div className="nm">فروش‌یار</div>
-            <div className="rl">ADMIN</div>
+            <div className="nm">سلورا</div>
+            <div className="rl">مدیریت سامانه</div>
           </div>
           <button
             type="button" className="adm-nav-toggle btn btn-ghost btn-icon btn-sm"
@@ -119,19 +134,20 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </button>
         </div>
 
-        <nav className="adm-nav">
-          <div className="adm-nav-lab">پیکربندی</div>
-          {NAV.map(item => {
+        <nav className="adm-nav" aria-label="مدیریت سامانه">
+          {NAV_GROUPS.map(group=><div key={group.label}>
+          <div className="adm-nav-lab">{group.label}</div>
+          {group.items.map(item => {
             const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
             const Icon = item.icon;
             return (
-              <Link key={item.href} href={item.href} className={`adm-nav-item${active ? ' active' : ''}`} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined} onClick={() => setNavOpen(false)}>
-                <Icon size={16} style={item.note === 'telegram' ? { color: '#9ca3af' } : item.note === 'integrations' ? { color: '#d9468f' } : item.note === 'messengers' ? { color: '#a5b4fc' } : undefined} />
-                <span>{item.label}</span>
-                <span className="sp">{item.note}</span>
+              <Link key={item.href} href={item.href} aria-current={active?"page":undefined} className={`adm-nav-item${active ? ' active' : ''}`} title={collapsed ? item.label : undefined} aria-label={collapsed ? item.label : undefined} onClick={() => setNavOpen(false)}>
+                <Icon size={18} />
+                <span>{item.label}</span>{item.note==='support'&&<SupportUnread role="admin"/>}
+
               </Link>
             );
-          })}
+          })}</div>)}
           <div className="adm-nav-lab">دسترسی سریع</div>
           <Link href="/app" className="adm-nav-item" title={collapsed ? 'پنل فروشنده' : undefined} aria-label={collapsed ? 'پنل فروشنده' : undefined} onClick={() => setNavOpen(false)}>
             <IconStore size={16} />
@@ -160,7 +176,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <span className={`vl ${bot?.configured ? 'on' : 'off'}`}>{bot?.configured ? 'ONLINE' : 'OFF'}</span>
             </div>
             <div className="row0">
-              <span className="ico" style={db ? undefined : { color: '#f3ccc5' }}><IconStore size={13} /></span>
+              <span className="ico" style={db ? undefined : { color: '#f3ccc5' }}><IconDatabase size={13} /></span>
               <span className="nm">دیتابیس</span>
               <span className={`vl ${db ? 'on' : 'off'}`}>{db ? `${db.latencyMs}ms` : 'DOWN'}</span>
             </div>
@@ -199,12 +215,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
           >
             {navOpen ? <IconX size={17} /> : <IconMenu size={17} />}
           </button>
+          <WorkspaceSiteMenu/>
           <div className="adm-top-title">
-            <div className="crumbs">{meta.crumb}</div>
+
             <h1>{meta.title}</h1>
           </div>
           <div className="sp">
-            <ThemeToggle className="adm-theme-toggle" />
+            <CommandPalette groups={NAV_GROUPS} />
             <span className={`adm-pipe ${ai?.ready ? 'on' : ai?.enabled ? 'warn' : 'off'}`}>
               <i /><span className="mono">AI</span>
             </span>
@@ -215,8 +232,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
-        <div className="adm-body">{children}</div>
+        <div className="adm-body"><OverviewContext.Provider value={status}>{children}</OverviewContext.Provider></div>
       </main>
-    </div>
+    </div></SupportLiveProvider>
   );
 }

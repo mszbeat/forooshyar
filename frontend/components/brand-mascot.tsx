@@ -23,11 +23,7 @@ type Props = {
  * فیروزه‌ای چشم‌ها) تشخیص داده شده‌اند تا دقیقاً روی چشم‌های نورانی بنشینند.
  * با کمی حاشیه تا هاله‌ی نور چشم هم پوشش داده شود.
  */
-const EYES: Record<'face' | 'full', { left: number; top: number; w: number; h: number }[]> = {
-  full: [
-    { left: 31.8, top: 42.4, w: 14.5, h: 5.6 },
-    { left: 53.3, top: 41.6, w: 16.0, h: 6.5 },
-  ],
+const EYES: Record<'face', { left: number; top: number; w: number; h: number }[]> = {
   face: [
     { left: 26.2, top: 64.0, w: 19.1, h: 7.6 },
     { left: 54.5, top: 62.8, w: 21.0, h: 8.9 },
@@ -35,19 +31,19 @@ const EYES: Record<'face' | 'full', { left: number; top: number; w: number; h: n
 };
 
 /**
- * ماسکات فروش‌یار — ربات سه‌بعدی تأییدشده با شخصیت کول.
+ * ماسکات سلورا — ربات سه‌بعدی تأییدشده با شخصیت کول.
  *
  * فقط دو حرکت دارد: پلک‌زدن (`.robot-eyelid` روی چشم‌ها) و در صورت `float`
  * شناورشدن ملایم بالا/پایین. هیچ چرخش/واکنش/ترانسفورم دیگری نیست تا طراحی
  * تأییدشده دقیقاً همان بماند.
  */
 export function BrandMascot({ size = 30, animated = true, float = false, className, variant = 'full' }: Props) {
-  const src = variant === 'face' ? '/brand/robot-face.png' : '/brand/robot-face-mark.png';
+  const src = variant === 'face' ? '/brand/robot-face.png' : '/brand/yar.webp';
   return (
     <span
       className={`brand-mascot ${animated ? 'brand-mascot-animated' : ''} ${float ? 'brand-mascot-float' : ''} ${className ?? ''}`}
       role="img"
-      aria-label="فروش‌یار"
+      aria-label="سلورا"
       style={{
         position: 'relative',
         display: 'inline-block',
@@ -64,7 +60,7 @@ export function BrandMascot({ size = 30, animated = true, float = false, classNa
         draggable={false}
         style={{ width: '100%', height: 'auto', display: 'block', userSelect: 'none' }}
       />
-      {EYES[variant].map((e, i) => (
+      {variant === 'face' && EYES[variant].map((e, i) => (
         <span
           key={i}
           className="robot-eyelid"

@@ -159,6 +159,7 @@ export class AdminService implements OnModuleInit {
   }
 
   /** کش کوتاه‌مدت نمای کلی (۳۰ ثانیه) تا رفرش‌های پی‌درپی pooler را نترکانند. */
+  private buildingOverview?: ReturnType<AdminService['buildOverview']>;
   private overviewCache: { at: number; data: Awaited<ReturnType<AdminService['buildOverview']>> } | null = null;
 
   /**
@@ -195,24 +196,36 @@ export class AdminService implements OnModuleInit {
     if (this.overviewCache && now - this.overviewCache.at < 30_000) {
       return this.overviewCache.data;
     }
-    const data = await this.buildOverview();
-    this.overviewCache = { at: now, data };
-    return data;
+    if (this.buildingOverview) return this.buildingOverview;
+    this.buildingOverview = this.buildOverview();
+    try {
+      const data = await this.buildingOverview;
+      this.overviewCache = { at: Date.now(), data };
+      return data;
+    } finally {
+      this.buildingOverview = undefined;
+    }
   }
 
   private async buildOverview() {
     const problems: { scope: string; message: string }[] = [];
-    // کوئری‌ها ترتیبی و در دسته‌های کوچک اجرا می‌شوند، نه یک Promise.all
-    // انفجاری: روی pooler با سقف ۱۵ اتصال، ۱۲ کوئری موازی + نمونه‌ی دوم
-    // سرویس (دیپلوی zero-downtime) = EMAXCONNSESSION.
-    const shops = await this.guard('counts.shops', problems, () => this.db.shop.count(), 0);
-    const users = await this.guard('counts.users', problems, () => this.db.user.count(), 0);
-    const products = await this.guard('counts.products', problems, () => this.db.product.count(), 0);
-    const variants = await this.guard('counts.variants', problems, () => this.db.variant.count(), 0);
-    const orders = await this.guard('counts.orders', problems, () => this.db.order.count(), 0);
-    const messages = await this.guard('counts.messages', problems, () => this.db.chatMessage.count(), 0);
-    const conversations = await this.guard('counts.conversations', problems, () => this.db.telegramConversation.count(), 0);
-    const waiting = await this.guard('counts.waiting', problems, () => this.db.stockAlert.count({ where: { notifiedAt: null } }), 0);
+    // Bound concurrency to two queries even on a cold cache with concurrent admins.
+    const [shops, users] = await Promise.all([
+      this.guard('counts.shops', problems, () => this.db.shop.count(), 0),
+      this.guard('counts.users', problems, () => this.db.user.count(), 0),
+    ]);
+    const [products, variants] = await Promise.all([
+      this.guard('counts.products', problems, () => this.db.product.count(), 0),
+      this.guard('counts.variants', problems, () => this.db.variant.count(), 0),
+    ]);
+    const [orders, messages] = await Promise.all([
+      this.guard('counts.orders', problems, () => this.db.order.count(), 0),
+      this.guard('counts.messages', problems, () => this.db.chatMessage.count(), 0),
+    ]);
+    const [conversations, waiting] = await Promise.all([
+      this.guard('counts.conversations', problems, () => this.db.telegramConversation.count(), 0),
+      this.guard('counts.waiting', problems, () => this.db.stockAlert.count({ where: { notifiedAt: null } }), 0),
+    ]);
     const ordersByStatus = await this.guard(
       'orders.byStatus', problems,
       () => this.db.order.groupBy({ by: ['status'], _count: { _all: true } }),

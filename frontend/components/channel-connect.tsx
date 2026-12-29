@@ -10,11 +10,11 @@ type Platform = 'BALE' | 'RUBIKA';
 const PLATFORM_INFO: Record<Platform, { label: string; hint: string }> = {
   BALE: {
     label: 'بله',
-    hint: 'بات بله یک بات مشترک است که فروش‌یار آن را مدیریت می‌کند؛ نیازی به وارد کردن توکن نیست. کافی است اتصال را فعال کنید تا پیام‌های بله به همین دستیار برسند.',
+    hint: 'بات بله یک بات مشترک است که سلورا آن را مدیریت می‌کند؛ نیازی به وارد کردن توکن نیست. کافی است اتصال را فعال کنید تا پیام‌های بله به همین دستیار برسند.',
   },
   RUBIKA: {
     label: 'روبیکا',
-    hint: 'بات روبیکا یک بات مشترک است که فروش‌یار آن را مدیریت می‌کند؛ نیازی به وارد کردن توکن نیست. کافی است اتصال را فعال کنید.',
+    hint: 'بات روبیکا یک بات مشترک است که سلورا آن را مدیریت می‌کند؛ نیازی به وارد کردن توکن نیست. کافی است اتصال را فعال کنید.',
   },
 };
 
@@ -32,13 +32,14 @@ export function ChannelConnect({ platform, onChanged }: { platform: Platform; on
   const [displayName, setDisplayName] = useState('بات فروشگاه');
   const [shopLink, setShopLink] = useState<string | null>(null);
   const [shopLinkConfigured, setShopLinkConfigured] = useState(false);
+  const [shopCode,setShopCode]=useState('');
   const info = PLATFORM_INFO[platform];
 
   const load = () => {
     api.channels().then(all => setConnections(all.filter(c => c.platform === platform))).catch(() => setConnections([]));
     api.channelShopLink(platform)
-      .then(result => { setShopLink(result.link); setShopLinkConfigured(Boolean(result.botUsername)); })
-      .catch(() => { setShopLink(null); setShopLinkConfigured(false); });
+      .then(result => { setShopLink(result.link); setShopCode(result.code); setShopLinkConfigured(Boolean(result.botUsername)); })
+      .catch(() => { setShopLink(null); setShopCode(''); setShopLinkConfigured(false); });
   };
 
   useEffect(load, [platform]);
@@ -147,8 +148,15 @@ export function ChannelConnect({ platform, onChanged }: { platform: Platform; on
             </button>
           </div>
           <p className="small muted" style={{ margin: 0, lineHeight: 1.9 }}>
-            این لینک را در بیو یا پست‌ها بگذارید؛ هر مشتری که آن را باز کند به همین فروشگاه وصل می‌شود.
+            این لینک را برای مشتریان بفرستید. اگر پیام‌رسان کد لینک را منتقل نکرد، مشتری می‌تواند کد زیر را مستقیماً برای بات بفرستد.
           </p>
+        </div>
+      )}
+      {isConnected && shopCode && (
+        <div className="row" style={{gap:8,flexWrap:'wrap'}}>
+          <span className="small muted">کد اتصال مشتری:</span>
+          <code dir="ltr" className="mono">{shopCode}</code>
+          <button type="button" className="btn btn-outline btn-sm" onClick={async()=>{try{await navigator.clipboard.writeText(shopCode);toast.success('کد اتصال کپی شد.');}catch{toast.error('کپی نشد');}}}><IconCopy size={14}/>کپی کد</button>
         </div>
       )}
 

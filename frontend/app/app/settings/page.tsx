@@ -1,11 +1,12 @@
 'use client';
+import { otpDigits } from '@/lib/input';
 
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth';
 import { api, request, ApiError, type PaymentMethod, type ReceiptPolicy, type ShippingMethod, type Shop } from '@/lib/api';
-import { plansApi, type SubscriptionStatus } from '@/lib/plans';
+import { checkoutDestination, plansApi, type SubscriptionStatus } from '@/lib/plans';
 import { toman } from '@/lib/format';
 import { Field, Modal, PageHeader, SkeletonBlock, Spinner, Switch, useToast } from '@/components/ui';
 import { IconAlertCircle, IconCheckCircle, IconChat, IconSettings, IconStore } from '@/components/icons';
@@ -37,11 +38,22 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [smsEnabled, setSmsEnabled] = useState(true);
+  const [smsBusy, setSmsBusy] = useState<'request' | 'verify' | null>(null);
   const [smsPhone, setSmsPhone] = useState('');
+  const [savedPhone, setSavedPhone] = useState('');
+  const [hasCard, setHasCard] = useState<boolean | null>(null);
+  const [hasShipping, setHasShipping] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    const id = window.location.hash.slice(1);
+    if (NAV.some(item => item.id === id)) document.getElementById(id)?.scrollIntoView();
+  }, [loading]);
   const [smsCode, setSmsCode] = useState('');
   const [smsOtpSent, setSmsOtpSent] = useState(false);
   const [notifySellerSms, setNotifySellerSms] = useState(true);
   const [orderSmsEnabled, setOrderSmsEnabled] = useState(false);
+  const [paymentResult, setPaymentResult] = useState<string | null>(null);
+  const [statusFailed, setStatusFailed] = useState(false);
   const [subStatus, setSubStatus] = useState<SubscriptionStatus | null>(null);
   const [buyingAddon, setBuyingAddon] = useState(false);
   const [form, setForm] = useState<Pick<Shop, 'shipping' | 'payment' | 'workingHours' | 'returns' | 'handoffMessage' | 'tone'>>({
@@ -56,13 +68,17 @@ export default function SettingsPage() {
         setName(data.name);
         setForm({ shipping: data.shipping, payment: data.payment, workingHours: data.workingHours, returns: data.returns ?? '', handoffMessage: data.handoffMessage, tone: data.tone });
         setSmsPhone(data.smsPhone ?? '');
+        setSavedPhone(data.smsPhone ?? '');
         setNotifySellerSms(data.notifySellerBySms ?? true);
         setSmsEnabled(data.smsEnabled ?? true);
         setOrderSmsEnabled(data.orderSmsEnabled ?? false);
       })
       .catch(() => { if (alive) setError('دریافت تنظیمات انجام نشد.'); })
       .finally(() => { if (alive) setLoading(false); });
-    plansApi.status().then(status => { if (alive) setSubStatus(status); }).catch(() => undefined);
+    const result = new URLSearchParams(window.location.search).get('subscription');
+    if (result === 'success' || result === 'failed') setPaymentResult(result);
+    plansApi.status().then(status => { if (alive) setSubStatus(status); })
+      .catch(() => { if (alive) setStatusFailed(true); });
     return () => { alive = false; };
   }, []);
 
@@ -120,7 +136,7 @@ export default function SettingsPage() {
     setBuyingAddon(true);
     try {
       const { url } = await plansApi.orderSmsAddon();
-      window.location.href = url;
+      window.location.href = checkoutDestination(url);
     } catch (problem) {
       toast.error('خرید افزودنی انجام نشد', problem instanceof ApiError ? problem.message : 'خطا');
       setBuyingAddon(false);
@@ -140,10 +156,11 @@ export default function SettingsPage() {
   const checklist = [
     { label: 'نام فروشگاه', done: name.trim().length > 0, href: '#identity' },
     { label: 'اطلاعات پاسخ‌گویی (لحن، ارسال، ساعت کاری)', done: Boolean(form.tone.trim() && form.shipping.trim() && form.workingHours.trim()), href: '/app/assistant' },
-    { label: 'شماره کارت برای پرداخت', done: true, href: '#cards' },
-    { label: 'روش ارسال', done: true, href: '#shipping' },
-    { label: 'شماره موبایل برای پیامک سفارش', done: smsPhone.trim().length > 0, href: '#order-sms' },
+    { label: 'شماره کارت برای پرداخت', done: hasCard, href: '#cards' },
+    { label: 'روش ارسال', done: hasShipping, href: '#shipping' },
+    { label: 'شماره موبایل برای پیامک سفارش', done: savedPhone.trim().length > 0, href: '#order-sms' },
   ];
+  const resolved = hasCard !== null && hasShipping !== null;
   const doneCount = checklist.filter(item => item.done).length;
   const percent = Math.round((doneCount / checklist.length) * 100);
 
@@ -156,6 +173,20 @@ export default function SettingsPage() {
         actions={<Link href="/app/assistant" className="btn btn-outline"><IconChat size={16} />آزمایش پاسخ</Link>}
       />
 
+      {paymentResult && (
+        <section className="card payment-result" role="status">
+          <div>
+            <strong>{paymentResult === 'failed' ? 'پرداخت لغو شد یا تأیید نشد' :
+              statusFailed ? 'دریافت وضعیت اشتراک ممکن نشد' : !subStatus ? 'در حال بررسی اشتراک…' :
+              subStatus.mode === 'paid' && subStatus.active && subStatus.subscription ?
+                'اشتراک ' + subStatus.subscription.planName + ' فعال است' : 'اشتراک جدید هنوز تأیید نشده است'}</strong>
+            <p>اگر مبلغی از حسابتان کم شده و اشتراک فعال نیست، پیش از پرداخت دوباره با <Link href="/support">پشتیبانی</Link> تماس بگیرید.</p>
+          </div>
+          <Link href={paymentResult==='failed' ? '/#plans' : '/app'} className="btn btn-outline">
+            {paymentResult==='failed' ? 'مشاهدهٔ پلن‌ها' : 'داشبورد'}
+          </Link>
+        </section>
+      )}
       <nav className="settings-nav" aria-label="بخش‌های تنظیمات">
         {NAV.map(item => (
           <a key={item.id} href={`#${item.id}`}>{item.label}</a>
@@ -198,15 +229,15 @@ export default function SettingsPage() {
               <div className="card-desc">هر چه کامل‌تر، دستیار بیشتر بدون ارجاع پاسخ می‌دهد.</div>
             </div>
           </div>
-          <span className="num" style={{ fontSize: 28, fontWeight: 300 }}>{percent}٪</span>
+          <span className="num" style={{ fontSize: 28, fontWeight: 650 }} aria-live="polite">{resolved ? percent.toLocaleString('fa-IR')+'٪' : '—'}</span>
         </div>
         <div className="card-body" style={{ display: 'grid', gap: 10 }}>
-          <div className="progress"><span style={{ width: `${percent}%` }} /></div>
+          {resolved ? <div className="progress"><span style={{ width: `${percent}%` }} /></div> : <p className="small muted">درصد تکمیل پس از دریافت روش‌های پرداخت و ارسال نمایش داده می‌شود.</p>}
           <ul style={{ display: 'grid', gap: 6, margin: 0, padding: 0, listStyle: 'none' }}>
             {checklist.map(item => (
               <li key={item.label} className="row-between" style={{ fontSize: 'var(--fs-sm)' }}>
-                <span className={item.done ? '' : 'muted'}>{item.done ? '✓ ' : '○ '}{item.label}</span>
-                {!item.done && <Link href={item.href} className="btn btn-outline btn-sm">تکمیل</Link>}
+                <span className={item.done ? '' : 'muted'}>{item.done === null ? '… ' : item.done ? '✓ ' : '○ '}{item.label}</span>
+                {item.done === false && <Link href={item.href} className="btn btn-outline btn-sm">تکمیل</Link>}
               </li>
             ))}
           </ul>
@@ -214,10 +245,10 @@ export default function SettingsPage() {
       </section>
 
       {/* ۳) شماره کارت */}
-      <PaymentMethodsSection />
+      <PaymentMethodsSection onAvailability={setHasCard} />
 
       {/* ۴) روش‌های ارسال */}
-      <ShippingMethodsSection />
+      <ShippingMethodsSection onAvailability={setHasShipping} />
 
       {/* ۵) ارسال پیامک */}
       <section className="card" id="sms">
@@ -258,20 +289,20 @@ export default function SettingsPage() {
         <div className="card-body" style={{ display: 'grid', gap: 14 }}>
           <p className="muted">برای دریافت پیامک فروشنده، شماره موبایل را با کد یک‌بارمصرف تأیید کنید. پیامک مشتری پس از پرداخت جداگانه ارسال می‌شود.</p>
           <Field label="شماره موبایل فروشنده" htmlFor="sellerSms">
-            <input id="sellerSms" className="input input-ltr" dir="ltr" placeholder="09123456789" value={smsPhone} onChange={event => setSmsPhone(event.target.value)} />
+            <input id="sellerSms" autoComplete="tel" inputMode="tel" disabled={!!smsBusy} className="input input-ltr" dir="ltr" placeholder="09123456789" value={smsPhone} onChange={event => { setSmsPhone(event.target.value); setSmsOtpSent(false); setSmsCode(''); }} />
           </Field>
           {smsOtpSent && (
             <Field label="کد تأیید" htmlFor="sellerSmsCode">
-              <input id="sellerSmsCode" className="input input-ltr" dir="ltr" inputMode="numeric" maxLength={6} value={smsCode} onChange={event => setSmsCode(event.target.value)} />
+              <input id="sellerSmsCode" className="input input-ltr" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={24} disabled={!!smsBusy} value={smsCode} onChange={event => setSmsCode(otpDigits(event.target.value))} />
             </Field>
           )}
           <div className="row">
-            <button type="button" className="btn btn-outline" onClick={async () => { try { await request('/auth/phone/otp/request', { method: 'POST', body: { phone: smsPhone } }); setSmsOtpSent(true); toast.success('کد ارسال شد'); } catch (problem) { toast.error('ارسال نشد', problem instanceof Error ? problem.message : 'خطا'); } }}>
-              {smsOtpSent ? 'ارسال دوباره کد' : 'تأیید شماره'}
+            <button type="button" className="btn btn-outline" disabled={!!smsBusy} aria-busy={smsBusy === 'request'} onClick={async () => { setSmsBusy('request'); try { await request('/auth/phone/otp/request', { method: 'POST', body: { phone: smsPhone } }); setSmsOtpSent(true); toast.success('کد ارسال شد'); } catch (problem) { toast.error('ارسال نشد', problem instanceof Error ? problem.message : 'خطا'); } finally { setSmsBusy(null) } }}>
+              {smsBusy === 'request' && <Spinner size={15}/>} {smsOtpSent ? 'ارسال دوباره کد' : 'تأیید شماره'}
             </button>
             {smsOtpSent && (
-              <button type="button" className="btn btn-primary" onClick={async () => { try { await request('/auth/phone/otp/verify', { method: 'POST', body: { phone: smsPhone, code: smsCode } }); toast.success('شماره تأیید شد', 'شماره برای پیامک فروشنده ثبت شد.'); } catch (problem) { toast.error('تأیید نشد', problem instanceof Error ? problem.message : 'کد نامعتبر'); } }}>
-                ثبت کد
+              <button type="button" className="btn btn-primary" disabled={!!smsBusy} aria-busy={smsBusy === 'verify'} onClick={async () => { setSmsBusy('verify'); try { await request('/auth/phone/otp/verify', { method: 'POST', body: { phone: smsPhone, code: smsCode } }); setSavedPhone(smsPhone); setSmsOtpSent(false); setSmsCode(''); toast.success('شماره تأیید شد', 'شماره برای پیامک فروشنده ثبت شد.'); } catch (problem) { toast.error('تأیید نشد', problem instanceof Error ? problem.message : 'کد نامعتبر'); } finally { setSmsBusy(null) } }}>
+              {smsBusy === 'verify' && <Spinner size={15}/>} ثبت کد
               </button>
             )}
           </div>
@@ -334,7 +365,10 @@ function PreviewRow({ label, value, fallback }: { label: string; value: string; 
 
 /* ------------------------------------------------------------ payment methods */
 
-function PaymentMethodsSection() {
+type MethodsProps = { onAvailability: (value: boolean | null) => void };
+
+function PaymentMethodsSection({ onAvailability }: MethodsProps) {
+  const [failed, setFailed] = useState(false);
   const toast = useToast();
   const [methods, setMethods] = useState<PaymentMethod[] | null>(null);
   const [policy, setPolicy] = useState<ReceiptPolicy | null>(null);
@@ -342,7 +376,15 @@ function PaymentMethodsSection() {
   const [busy, setBusy] = useState(false);
 
   const load = () => {
-    api.paymentMethods().then(setMethods).catch(() => setMethods([]));
+    setFailed(false);
+    api.paymentMethods().then(rows => {
+      setMethods(rows);
+      onAvailability(rows.some(row => row.active));
+    }).catch(() => {
+      setFailed(true);
+      setMethods(null);
+      onAvailability(null);
+    });
     api.receiptPolicy().then(setPolicy).catch(() => setPolicy(null));
   };
 
@@ -399,7 +441,8 @@ function PaymentMethodsSection() {
         </div>
       </div>
       <div className="card-body" style={{ display: 'grid', gap: 14 }}>
-        {methods === null && <SkeletonBlock height={60} />}
+        {failed && <div role="alert" className="alert alert-warn">دریافت اطلاعات انجام نشد.<button type="button" onClick={load} className="btn btn-outline btn-sm">تلاش دوباره</button></div>}
+        {!failed && methods === null && <SkeletonBlock height={60} />}
         {methods !== null && methods.length === 0 && (
           <div className="alert alert-warn">
             <IconAlertCircle />
@@ -509,8 +552,8 @@ function PaymentMethodModal({ method, onClose, onSaved }: { method: PaymentMetho
         <Field label="نام دارنده‌ی کارت" required htmlFor="holderName">
           <input id="holderName" name="holderName" className="input" required maxLength={200} defaultValue={method?.holderName ?? ''} placeholder="مثلاً علی رضایی" autoFocus />
         </Field>
-        <Field label="شماره کارت (۱۶ رقم)" required={!method} htmlFor="cardNumber" hint={method ? 'خالی بگذارید تا شماره‌ی فعلی بماند.' : 'با رقم کنترل اعتبارسنجی می‌شود.'}>
-          <input id="cardNumber" name="cardNumber" className="input input-ltr" required={!method} inputMode="numeric" maxLength={19} placeholder="6037 9912 3456 7893" />
+        <Field label="شماره کارت (۱۶ رقم)" required={!method} htmlFor="cardNumber" hint={method ? 'خالی بگذارید تا شماره‌ی فعلی بماند.' : 'ارقام فارسی و انگلیسی پذیرفته می‌شوند؛ رقم کنترل بررسی می‌شود.'}>
+          <input id="cardNumber" name="cardNumber" className="input input-ltr" required={!method} inputMode="numeric" autoComplete="off" maxLength={64} placeholder="6037 9912 3456 7893" />
         </Field>
         <div className="grid g-2">
           <Field label="نام بانک" htmlFor="bankName">
@@ -537,14 +580,23 @@ const SHIPPING_KINDS: { value: ShippingMethod['kind']; label: string; hint: stri
   { value: 'PICKUP', label: 'برداشت حضوری', hint: 'همیشه رایگان.' },
 ];
 
-function ShippingMethodsSection() {
+function ShippingMethodsSection({ onAvailability }: MethodsProps) {
+  const [failed, setFailed] = useState(false);
   const toast = useToast();
   const [methods, setMethods] = useState<ShippingMethod[] | null>(null);
   const [editing, setEditing] = useState<ShippingMethod | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = () => {
-    api.shippingMethods().then(setMethods).catch(() => setMethods([]));
+    setFailed(false);
+    api.shippingMethods().then(rows => {
+      setMethods(rows);
+      onAvailability(rows.some(row => row.active));
+    }).catch(() => {
+      setFailed(true);
+      setMethods(null);
+      onAvailability(null);
+    });
   };
 
   useEffect(load, []);
@@ -587,7 +639,8 @@ function ShippingMethodsSection() {
         </div>
       </div>
       <div className="card-body" style={{ display: 'grid', gap: 14 }}>
-        {methods === null && <SkeletonBlock height={60} />}
+        {failed && <div role="alert" className="alert alert-warn">دریافت اطلاعات انجام نشد.<button type="button" onClick={load} className="btn btn-outline btn-sm">تلاش دوباره</button></div>}
+        {!failed && methods === null && <SkeletonBlock height={60} />}
         {methods !== null && methods.length === 0 && (
           <div className="alert alert-warn">
             <IconAlertCircle />

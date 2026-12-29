@@ -19,7 +19,6 @@ let captured: Captured[] = [];
 let databaseReady = false;
 let prisma: import('@prisma/client').PrismaClient;
 let telegram: import('../src/telegram/telegram.service').TelegramService;
-let payments: import('../src/payments/payments.service').PaymentsService;
 let seed: {
   shopId: string; userId: string; variantId: string; channelCode: string;
   productId: string; secondProductId: string; secondVariantId: string;
@@ -36,7 +35,7 @@ let handoffUpdateId = 0;
  * نباید بترکد.
  */
 const realtimeStub = { emitShop: () => undefined, emitAdmin: () => undefined } as never;
-const subscriptionStub = { status: async () => ({ active: true }), assertCanConnect: async () => undefined } as never;
+const subscriptionStub = { botAccess: async () => ({ active: true }), assertCanConnect: async () => undefined } as never;
 
 const SECRET = 'test-secret-token';
 const BOT_USERNAME = 'forooshyar_test_bot';
@@ -90,16 +89,18 @@ before(async () => {
 
   const { TelegramService } = await import('../src/telegram/telegram.service');
   const { OrdersService } = await import('../src/orders/orders.service');
-  const { PaymentsService } = await import('../src/payments/payments.service');
+  const { ShopPaymentMethodsService } = await import('../src/payments/shop-payment-methods.service');
+  const { CartService } = await import('../src/orders/cart.service');
+  const paymentMethods = {activeForCustomer:async()=>[{id:'test',holderName:'نمونه',version:1,cardNumber:'1234567890123456'}]} as unknown as InstanceType<typeof ShopPaymentMethodsService>;
+  const cart = new CartService(prisma as never);
   const { AiService } = await import('../src/ai/ai.service');
   // AuditService واقعی ولی بدون دیتابیس‌زدنِ اضافی: همان نسخه‌ای که در برنامه است
   const { AuditService } = await import('../src/logging/audit.service');
   const audit = new AuditService(prisma as never, false);
   // چرخه‌ی بات/سفارش در تست: اول بات با جای خالی، بعد سفارش، بعد وصل‌کردن.
-  telegram = new TelegramService(prisma as never, audit, undefined as never, undefined as never, new AiService(), realtimeStub, subscriptionStub);
-  const orders = new OrdersService(prisma as never, audit, telegram, realtimeStub);
-  payments = new PaymentsService(orders);
-  Object.assign(telegram as unknown as Record<string, unknown>, { orders, payments });
+  telegram = new TelegramService(prisma as never, audit, undefined as never, paymentMethods, new AiService(), realtimeStub, subscriptionStub, cart, {} as never);
+  const orders = new OrdersService(prisma as never, audit, telegram, realtimeStub, {} as never, {} as never);
+  Object.assign(telegram, { orders });
 
   // داده‌ی تست: فروشگاه + یک محصول با یک واریانت
   const email = `tg-${Date.now()}@example.com`;
@@ -123,7 +124,7 @@ before(async () => {
   const product2 = await prisma.product.create({
     data: {
       shopId, title: 'مانتو کتان', active: true,
-      variants: { create: [{ size: '۳۸', color: 'کرم', price: 640000, stock: 2 }] },
+      variants: { create: [{ size: '۳۸', color: 'کرم', optionsJson: { جنس: 'کتان', رنگ: 'کرم' }, price: 640000, stock: 2 }] },
     },
     include: { variants: true },
   });
@@ -158,7 +159,7 @@ function update(id: number, chatId: number, text: string, extra: { username?: st
 }
 
 function sends(chatId?: string) {
-  return captured.filter(entry => entry.method === 'sendMessage' && (chatId === undefined || String(entry.body.chat_id) === chatId));
+  return captured.filter(entry => ['sendMessage','editMessageText'].includes(entry.method) && (chatId === undefined || String(entry.body.chat_id) === chatId));
 }
 
 function reset() { captured = []; }
@@ -255,14 +256,34 @@ describe('channel webhook registration', () => {
   });
 });
 
-function callbackUpdate(id: number, chatId: number, data: string) {
+async function menu(chatId: number) {
+  const row = await prisma.telegramConversation.findUniqueOrThrow({
+    where: { shopId_chatId: { shopId:seed.shopId, chatId:String(chatId) } },
+  });
+  return row.interactiveState as {nonce:string;messageId:string;actions:string[]};
+}
+
+async function callbackUpdate(id: number, chatId: number, action: string) {
+  let state = await menu(chatId);
+  if (action.startsWith('p:') && !state?.actions.includes(action)) {
+    await telegram.handleUpdate(update(uid(),chatId,'/products'));
+    state = await menu(chatId);
+  }
+  if (action.startsWith('ord:') && !state?.actions.includes(action)) {
+    const productId = action.endsWith(seed.variantId) ? seed.productId : seed.secondProductId;
+    await telegram.handleUpdate(await callbackUpdate(uid(),chatId,'p:'+productId));
+    state = await menu(chatId);
+  }
+  const index = state?.actions.indexOf(action) ?? -1;
+  assert.ok(index>=0,'Missing action: '+action+' in '+JSON.stringify(state?.actions));
+  const data = 'i:'+state.nonce+':'+index;
   return {
     update_id: id,
     callback_query: {
       id: `cb-${id}`,
       from: { id: chatId, is_bot: false, first_name: 'مشتری' },
       data,
-      message: { message_id: id, chat: { id: chatId, type: 'private', first_name: 'مشتری' } },
+      message: { message_id: Number(state.messageId), chat: { id: chatId, type: 'private', first_name: 'مشتری' } },
     },
   };
 }
@@ -289,21 +310,22 @@ describe('رفع ابهام و انتخاب محصول در بات', () => {
     assert.match(String(message.body.text), /مرتبط پیدا شد/);
     const markup = message.body.reply_markup as { inline_keyboard: { text: string; callback_data: string }[][] };
     const buttons = markup.inline_keyboard.flat();
-    assert.equal(buttons.length, 2);
-    assert.ok(buttons.every(button => button.callback_data.startsWith('p:')));
+    assert.ok(buttons.every(button => button.callback_data.startsWith('i:')));
+    assert.equal((await menu(chatId)).actions.filter(a=>a.startsWith('p:')).length,2);
   });
 
   it('انتخاب محصول از دکمه → قیمت و موجودی و دکمه‌ی ثبت سفارش', async (t) => {
     if (!databaseReady) return t.skip('no db');
     const chatId = await joinedChat(9102);
     reset();
-    const result = await telegram.handleUpdate(callbackUpdate(uid(), chatId, `p:${seed.secondProductId}`) as never);
+    const result = await telegram.handleUpdate(await callbackUpdate(uid(), chatId, `p:${seed.secondProductId}`) as never);
     assert.equal(result.status, 'handled');
-    const [message] = sends('9102');
+    const message = sends('9102').at(-1)!;
     assert.match(String(message.body.text), /مانتو کتان/);
     assert.match(String(message.body.text), /کد محصول/);
     const markup = message.body.reply_markup as { inline_keyboard: { text: string; callback_data: string }[][] };
-    assert.ok(markup.inline_keyboard.flat()[0].callback_data.startsWith('ord:'));
+    assert.ok(markup.inline_keyboard.flat()[0].callback_data.startsWith('i:'));
+    assert.ok((await menu(chatId)).actions.includes('ord:'+seed.secondVariantId));
     // answerCallbackQuery صدا زده شده تا لودینگ دکمه بسته شود
     assert.ok(captured.some(entry => entry.method === 'answerCallbackQuery'));
   });
@@ -349,18 +371,19 @@ describe('رفع ابهام و انتخاب محصول در بات', () => {
 describe('سفارش کامل در بات', () => {
   it('بدون دیتابیس: skip', (t) => { if (!databaseReady) t.skip('DATABASE_URL/DB_* تنظیم نشده'); });
 
-  it('مسیر کامل تا لینک پرداخت، رزرو موجودی، و اعلان فروشنده پس از پرداخت', async (t) => {
+  it('ثبت سفارش، رزرو، رسید تصویری و تأیید دستی فروشنده', async (t) => {
     if (!databaseReady) return t.skip('no db');
     process.env.PUBLIC_API_URL = 'https://api.test.local';
     await setOwnerChat('777');
     const chatId = await joinedChat(9201);
 
     // شروع سفارش با دکمه
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, `ord:${seed.secondVariantId}`) as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, `ord:${seed.secondVariantId}`) as never);
     assert.match(String(sends('9201').at(-1)?.body.text), /چند عدد/);
 
     // تعداد
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:q:2') as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'flow:q:2') as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'cart:checkout'));
     assert.match(String(sends('9201').at(-1)?.body.text), /نام و نام خانوادگی/);
 
     // نام و موبایل
@@ -369,9 +392,9 @@ describe('سفارش کامل در بات', () => {
     assert.match(String(sends('9201').at(-1)?.body.text), /استان/, 'بعد از موبایل باید لیست استان بیاید');
 
     // استان و شهر با دکمه
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:prov:تهران') as never);
+    await telegram.handleUpdate(update(uid(), chatId, 'تهران') as never);
     assert.match(String(sends('9201').at(-1)?.body.text), /شهر در استان تهران/);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:city:تهران') as never);
+    await telegram.handleUpdate(update(uid(), chatId, 'تهران') as never);
 
     // نشانی: خیابان، کوچه، پلاک، واحد، کد پستی
     await telegram.handleUpdate(update(uid(), chatId, 'خیابان ولیعصر') as never);
@@ -381,20 +404,25 @@ describe('سفارش کامل در بات', () => {
     await telegram.handleUpdate(update(uid(), chatId, '۱۲۳۴۵۶۷۸۹۰') as never);
     assert.match(String(sends('9201').at(-1)?.body.text), /پیش‌فاکتور/);
 
-    // تأیید → سفارش + لینک پرداخت
-    const confirmed = await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:confirm') as never);
+    // تأیید → سفارش و کارت فروشگاه
+    const confirmed = await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'flow:confirm') as never);
     assert.equal(confirmed.status === 'handled' && confirmed.kind, 'order_created');
 
     const payMessage = sends('9201').at(-1)!;
-    const markup = payMessage.body.reply_markup as { inline_keyboard: { url: string }[][] };
-    const payUrl = markup.inline_keyboard[0][0].url;
-    assert.match(payUrl, /^https:\/\/api\.test\.local\/payments\/sandbox\/sbx_/);
+    const markup = payMessage.body.reply_markup as { inline_keyboard: { text:string;copy_text?:{text:string} }[][] };
+    const buttons = markup.inline_keyboard.flat();
+    assert.deepEqual(buttons.map(b=>b.text),['ارسال رسید','کپی مبلغ','کپی شماره کارت']);
+    assert.equal(buttons[1].copy_text?.text,'1280000');
+    assert.equal(buttons[2].copy_text?.text,'1234567890123456');
+    assert.ok(captured.some(call=>call.method==='deleteMessage'));
 
     const order = await prisma.order.findFirst({ where: { shopId: seed.shopId }, orderBy: { createdAt: 'desc' }, include: { items: true } });
     assert.ok(order, 'سفارش باید ثبت شده باشد');
     assert.equal(order!.status, 'AWAITING_PAYMENT');
     assert.equal(order!.total, 640000 * 2);
     assert.equal(order!.items[0].quantity, 2);
+    assert.equal(order!.items[0].spec, 'سایز ۳۸، رنگ کرم، جنس کتان');
+    assert.match(String(payMessage.body.text), /جنس کتان/);
     // نشانی ساختیافته ذخیره شده و یک‌خطی‌اش هم ساخته شده
     assert.equal(order!.province, 'تهران');
     assert.equal(order!.city, 'تهران');
@@ -408,28 +436,38 @@ describe('سفارش کامل در بات', () => {
     const variant = await prisma.variant.findUniqueOrThrow({ where: { id: seed.secondVariantId } });
     assert.equal(variant.stock, 0);
 
-    // پرداخت در درگاه آزمایشی
-    const authority = order!.paymentAuthority!;
-    reset();
-    const paid = await payments.confirmSandbox(authority, true);
-    assert.equal(paid.ok, true);
-
-    const after = await prisma.order.findUniqueOrThrow({ where: { id: order!.id } });
-    assert.equal(after.status, 'PAID');
-    assert.ok(after.paidAt);
-    assert.ok(after.paymentRefId.length > 0);
-
-    // اعلان‌ها: به مشتری و به فروشنده
-    await new Promise(done => setTimeout(done, 50));
-    assert.ok(sends('9201').some(entry => String(entry.body.text).includes('پرداخت شما تأیید شد')));
-    assert.ok(sends('777').some(entry => String(entry.body.text).includes('سفارش پرداخت‌شده')), 'فروشنده باید اعلان بگیرد');
-
-    // idempotent: پرداخت دوباره اعلان و تغییر وضعیت تکرار نمی‌کند
-    reset();
-    const again = await payments.confirmSandbox(authority, true);
-    assert.equal(again.ok, true);
-    assert.equal(again.ok && again.already, true);
-    assert.equal(sends().length, 0, 'پرداخت تکراری نباید پیام تکراری بفرستد');
+    const scope = { shopId:seed.shopId, chatId:String(chatId) };
+    const rows = await prisma.chatMessage.findMany({where:scope,orderBy:{createdAt:'asc'}});
+    assert.deepEqual(rows.map(row=>[row.author,row.orderId]),[['customer',order.id],['bot',order.id]]);
+    assert.ok(rows.every(row=>row.text.includes(order.code)));
+    await telegram.handleUpdate(await callbackUpdate(uid(),chatId,'pay:receipt:'+order.id));
+    const text = await telegram.handleUpdate(update(uid(),chatId,'رسید متنی'));
+    assert.equal(text.status==='handled' && text.kind,'receipt_photo_required');
+    assert.equal(await prisma.paymentReceipt.count({where:{orderId:order.id}}),0);
+    const { ReceiptsService } = await import('../src/orders/receipts.service');
+    const { mkdtemp, rm } = await import('node:fs/promises');
+    const previous = process.env.RECEIPT_STORAGE_DIR;
+    const dir = await mkdtemp('/tmp/receipt-test-');
+    process.env.RECEIPT_STORAGE_DIR = dir;
+    try {
+      const receipts = new ReceiptsService(prisma as never,{record(){}} as never,{completeVision:async()=>null} as never);
+      Object.assign(telegram,{moduleRef:{get:()=>receipts}});
+      const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lE8AAAAASUVORK5CYII=','base64');
+      await assert.rejects(receipts.submitReceipt(seed.shopId,order.id,{buffer:Buffer.from('text'),mimeType:'image/png'}));
+      const result = await telegram.handleMessengerPhoto(String(chatId),{buffer:image,mimeType:'image/png'});
+      assert.equal(result.status==='handled' && result.kind,'receipt_needs_review');
+      const pending = await prisma.order.findUniqueOrThrow({where:{id:order.id}});
+      assert.equal(pending.status,'NEEDS_REVIEW');
+      const receipt = await prisma.paymentReceipt.findFirstOrThrow({where:{orderId:order.id}});
+      assert.ok(sends('777').some(call=>String(call.body.text).includes(order.code)));
+      await receipts.review(seed.shopId,seed.userId,receipt.id,'CONFIRMED');
+      await assert.rejects(receipts.review(seed.shopId,seed.userId,receipt.id,'REJECTED'));
+      assert.equal((await prisma.order.findUniqueOrThrow({where:{id:order.id}})).status,'PAID');
+      assert.equal(await prisma.chatMessage.count({where:scope}),2);
+    } finally {
+      if(previous===undefined) delete process.env.RECEIPT_STORAGE_DIR; else process.env.RECEIPT_STORAGE_DIR=previous;
+      await rm(dir,{recursive:true,force:true});
+    }
   });
 
   it('موجودی ناکافی → سفارش ثبت نمی‌شود و مشتری پیام روشن می‌گیرد', async (t) => {
@@ -437,8 +475,11 @@ describe('سفارش کامل در بات', () => {
     process.env.PUBLIC_API_URL = 'https://api.test.local';
     const chatId = await joinedChat(9202);
 
-    // موجودی مانتو کتان ۰ شده (تست قبل)؛ دکمه‌ی سفارش دیگر نباید موجود باشد
-    const result = await telegram.handleUpdate(callbackUpdate(uid(), chatId, `ord:${seed.secondVariantId}`) as never);
+    // Simulate the last item selling between rendering the choice and clicking it.
+    await prisma.variant.update({where:{id:seed.secondVariantId},data:{stock:1}});
+    const click = await callbackUpdate(uid(),chatId,'ord:'+seed.secondVariantId);
+    await prisma.variant.update({where:{id:seed.secondVariantId},data:{stock:0}});
+    const result = await telegram.handleUpdate(click);
     assert.equal(result.status === 'handled' && result.kind, 'out_of_stock');
     assert.match(String(sends('9202').at(-1)?.body.text), /موجود نیست/);
   });
@@ -446,8 +487,8 @@ describe('سفارش کامل در بات', () => {
   it('لغو سفارش در میانه و /orders', async (t) => {
     if (!databaseReady) return t.skip('no db');
     const chatId = await joinedChat(9203);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, `ord:${seed.variantId}`) as never);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:cancel') as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, `ord:${seed.variantId}`) as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'flow:cancel') as never);
     assert.match(String(sends('9203').at(-1)?.body.text), /لغو شد/);
 
     const list = await telegram.handleUpdate(update(uid(), chatId, '/orders') as never);
@@ -555,18 +596,19 @@ describe('پیام فروشنده به مشتری', () => {
     process.env.PUBLIC_API_URL = 'https://api.test.local';
     const chatId = await joinedChat(9304);
     // ساخت یک سفارش واقعی برای گرفتن chatId
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, `ord:${seed.variantId}`) as never);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:q:1') as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, `ord:${seed.variantId}`) as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'flow:q:1') as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'cart:checkout'));
     await telegram.handleUpdate(update(uid(), chatId, 'سارا محمدی') as never);
     await telegram.handleUpdate(update(uid(), chatId, '09121234567') as never);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:prov:فارس') as never);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:city:شیراز') as never);
+    await telegram.handleUpdate(update(uid(), chatId, 'فارس') as never);
+    await telegram.handleUpdate(update(uid(), chatId, 'شیراز') as never);
     await telegram.handleUpdate(update(uid(), chatId, 'خیابان زند') as never);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:alley:none') as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'flow:alley:none') as never);
     await telegram.handleUpdate(update(uid(), chatId, '5') as never);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:unit:none') as never);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:postal:skip') as never);
-    await telegram.handleUpdate(callbackUpdate(uid(), chatId, 'flow:confirm') as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'flow:unit:none') as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'flow:postal:skip') as never);
+    await telegram.handleUpdate(await callbackUpdate(uid(), chatId, 'flow:confirm') as never);
 
     const order = await prisma.order.findFirst({ where: { shopId: seed.shopId, chatId: String(chatId) }, orderBy: { createdAt: 'desc' } });
     assert.ok(order, 'سفارش باید ساخته شده باشد');
@@ -786,7 +828,8 @@ describe('«اگر موجود شد خبرم کن» و ریپلای', () => {
     const askText = String(sends(String(chatId))[0].body.text);
     assert.match(askText, /تمام شده/);
     const keyboard = JSON.stringify(sends(String(chatId))[0].body.reply_markup);
-    assert.match(keyboard, new RegExp(`watch:${product.id}`));
+    assert.match(keyboard,/i:[a-f0-9]{12}:/);
+    assert.ok((await menu(Number(chatId))).actions.includes('watch:'+product.id));
 
     reset();
     const watch = await telegram.handleUpdate({
@@ -831,5 +874,88 @@ describe('«اگر موجود شد خبرم کن» و ریپلای', () => {
     });
     assert.equal(saved?.replyFrom, 'out');
     assert.match(String(saved?.replyText), /۹۰۰٬۰۰۰/);
+  });
+});
+
+describe('order context and direct customer replies', () => {
+  it('shipping and delivery show the original variants and quantities', async t => {
+    if (!databaseReady) return t.skip('no db');
+    const { OrdersService } = await import('../src/orders/orders.service');
+    const orders = new OrdersService(prisma as never, { record() {} } as never, telegram, realtimeStub, {} as never, {} as never);
+    const shopId = seed.shopId;
+    const chatId = String(await joinedChat(9541));
+    const order = await prisma.order.create({ data: {
+      shopId, chatId, code: 'FY-' + uid(), total: 24000, status: 'PAID',
+      items: { create: [
+        { shopId, title: 'پتو', spec: 'سایز دونفره، رنگ آبی', quantity: 2, price: 6000 },
+        { shopId, title: 'مانتو', spec: 'سایز ۴۲، رنگ مشکی، جنس کتان', quantity: 1, price: 12000 },
+      ] },
+    } });
+    for (const status of ['SHIPPED', 'COMPLETED'] as const) {
+      reset();
+      await orders.setStatus(shopId, order.id, status);
+      for (let i=0; i<50 && !sends(chatId).length; i++) await new Promise(resolve => setTimeout(resolve,10));
+      const message = String(sends(chatId)[0]?.body.text);
+      assert.ok(message.includes(order.code));
+      for (const expected of ['پتو', '۲ عدد', 'سایز دونفره', 'رنگ آبی', 'مانتو', '۱ عدد', 'سایز ۴۲', 'رنگ مشکی', 'جنس کتان']) {
+        assert.ok(message.includes(expected), message);
+      }
+    }
+  });
+
+  it('recognizes a legacy seller quote but leaves a normal bot reply alone', async t => {
+    if (!databaseReady) return t.skip('no db');
+    await setOwnerChat('777');
+    const chatId = await joinedChat(9543);
+    const scope = { shopId: seed.shopId, chatId: String(chatId), direction: 'out' };
+    const original = 'پنجشنبه براتون می‌فرستم.';
+    await prisma.chatMessage.create({ data: { ...scope, author: 'seller', text: original } });
+    const answer = (quote: string) => {
+      const input = update(uid(), chatId, 'ساعت کاری فروشگاه چیه؟');
+      return telegram.handleUpdate({ ...input, message: { ...input.message,
+        reply_to_message: { message_id: 987, from: { id: 42, is_bot: true }, text: quote } } });
+    };
+    reset();
+    const direct = await answer('💬 پاسخ فروشنده\n↩️ سؤالم\n' + original);
+    assert.equal(direct.status === 'handled' && direct.kind, 'direct_seller_reply');
+    assert.equal(sends('777').length, 1);
+    reset();
+    await answer('💬 پاسخ فروشنده\nپنجشنبه');
+    assert.equal(sends('777').length, 0);
+    assert.match(String(sends(String(chatId))[0].body.text), /۹ تا ۱۸/);
+  });
+
+  it('a reply to the panel seller goes only to the owner and the pending thread', async t => {
+    if (!databaseReady) return t.skip('no db');
+    const { ChatService } = await import('../src/chat/chat.service');
+    const chat = new ChatService(prisma as never, { record() {} } as never, telegram, realtimeStub);
+    const chatId = await joinedChat(9542);
+    await setOwnerChat('777');
+    reset();
+    const sent = await chat.reply(seed.shopId, seed.userId, String(chatId), 'چه ساعتی برای شما مناسب است؟');
+    assert.ok(sent.ok);
+    const sellerMid = captured.findIndex(c => String(c.body.chat_id) === String(chatId)) + 1;
+    const body = 'ساعت پنج <امروز> & فردا';
+    const input = update(uid(), chatId, body);
+    const event = { ...input, message: { ...input.message,
+      reply_to_message: { message_id: sellerMid, from: { id: 42, is_bot: true } } } };
+    reset();
+    await telegram.handleUpdate(event);
+    assert.deepEqual(sends(String(chatId)).map(s=>s.body.text), ['پیام شما برای فروشنده ارسال شد.']);
+    assert.equal(sends('777').length,1);
+    const notice = String(sends('777')[0].body.text);
+    assert.match(notice,/پنج &lt;امروز&gt; &amp; فردا/);
+    assert.match(notice,/چه ساعتی/);
+    assert.match(notice,/#گفتگو [a-f0-9]{8}/);
+    const saved = await prisma.chatMessage.findMany({where:{shopId:seed.shopId,chatId:String(chatId)},orderBy:{createdAt:'asc'}});
+    assert.deepEqual(saved.map(m=>m.author),['seller','customer']);
+    assert.equal(saved[1].replyToId, sent.message.id);
+    assert.equal(saved[1].replyText, sent.message.text);
+    assert.equal(saved[1].text, body);
+    assert.equal((await chat.conversations(seed.shopId)).items.find(c=>c.chatId===String(chatId))?.pending,true);
+    await telegram.handleUpdate(event);
+    assert.equal(sends('777').length,1);
+    await telegram.handleUpdate(sellerReplyUpdate(uid(),notice,'فردا هماهنگ شد.'));
+    assert.match(String(sends(String(chatId)).at(-1)?.body.text),/فردا هماهنگ شد/);
   });
 });

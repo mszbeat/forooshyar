@@ -1,5 +1,6 @@
 'use client';
 
+import { clearDrafts } from './drafts';
 import { API_BASE } from './api';
 
 /**
@@ -17,7 +18,7 @@ export const adminToken = {
     return window.localStorage.getItem(ADMIN_TOKEN_KEY);
   },
   set(token: string) { window.localStorage.setItem(ADMIN_TOKEN_KEY, token); },
-  clear() { window.localStorage.removeItem(ADMIN_TOKEN_KEY); },
+  clear() { clearDrafts('admin'); window.localStorage.removeItem(ADMIN_TOKEN_KEY); },
 };
 
 export class AdminError extends Error {
@@ -53,7 +54,7 @@ async function call<T>(path: string, options: { method?: string; body?: unknown;
   let payload: unknown = null;
   if (text) { try { payload = JSON.parse(text); } catch { payload = text; } }
   if (!response.ok) {
-    if (response.status === 401 && auth && typeof window !== 'undefined') {
+    if (response.status === 401 && auth && path !== '/admin/auth/password' && typeof window !== 'undefined') {
       adminToken.clear();
       if (!window.location.pathname.startsWith('/admin/login')) window.location.assign('/admin/login');
     }
@@ -170,7 +171,7 @@ export type DatabaseProbe =
 export const adminApi = {
   login: (email: string, password: string) =>
     call<{ accessToken: string; expiresIn: number; admin: AdminIdentity; mustChangePassword: boolean }>('/admin/auth/login', { method: 'POST', body: { email, password }, auth: false }),
-  me: () => call<AdminIdentity>('/admin/auth/me'),
+  me: () => call<AdminIdentity & {mustChangePassword?:boolean}>('/admin/auth/me'),
   changePassword: (current: string, next: string) =>
     call<{ ok: true }>('/admin/auth/password', { method: 'POST', body: { current, next } }),
 
@@ -196,12 +197,7 @@ export const adminApi = {
     call<AiProbe>('/admin/diagnostics/ai', { method: 'POST', body: draft ?? {} }),
   /** فهرست مدل‌ها؛ با `refresh` کش سرور هم دور زده می‌شود. */
   aiModels: (input: { provider?: string; baseUrl?: string; apiKey?: string; refresh?: boolean }) => {
-    const params = new URLSearchParams();
-    if (input.provider) params.set('provider', input.provider);
-    if (input.baseUrl) params.set('baseUrl', input.baseUrl);
-    if (input.apiKey) params.set('apiKey', input.apiKey);
-    if (input.refresh) params.set('refresh', '1');
-    return call<AiModelList>(`/admin/ai/models?${params.toString()}`);
+    return call<AiModelList>('/admin/ai/models', { method: 'POST', body: { ...input, refresh: input.refresh ? '1' : '0' } });
   },
   probeTelegram: () => call<TelegramProbe>('/admin/diagnostics/telegram', { method: 'POST', body: {} }),
   probeDatabase: (url?: string) => call<DatabaseProbe>('/admin/diagnostics/database', { method: 'POST', body: url ? { url } : {} }),

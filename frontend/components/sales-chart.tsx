@@ -19,9 +19,22 @@ export function SalesChart({ series, metric }: { series: Summary['sales']['serie
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => setHovered(null), 220);
   };
-  const W = 760, H = 270, left = 58, right = 14, top = 18, bottom = 42;
-  const innerW = W - left - right, innerH = H - top - bottom;
-  const values = series.map(point => metric === 'revenue' ? point.revenue : point.units);
+  const [W, setWidth] = useState(640);
+  useLayoutEffect(() => {
+    const svg = chartRef.current?.querySelector('svg');
+    if (!svg) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(240, entry.contentRect.width)));
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
+  const H = 238,
+    left = W < 500 ? 24 : 105,
+    right = 30,
+    top = 18,
+    bottom = 42;
+  const innerW = W - left - right,
+    innerH = H - top - bottom;
+  const values = series.map((point) => (metric === 'revenue' ? point.revenue : point.units));
   const max = Math.max(1, ...values);
   const points = series.map((point, index) => ({
     x: series.length < 2 ? W / 2 : left + (index / (series.length - 1)) * innerW,
@@ -73,13 +86,21 @@ export function SalesChart({ series, metric }: { series: Summary['sales']['serie
       }, '')
     : '';
   const baseline = top + innerH;
-  const area = points.length ? `${line} L ${points.at(-1)!.x} ${baseline} L ${points[0].x} ${baseline} Z` : '';
-  const tickLabel = (ratio: number) => metric === 'revenue'
-    ? tomanShort(Math.round(max * ratio))
-    : faNum(Math.round(max * ratio));
+  const area = points.length
+    ? `${line} L ${points.at(-1)!.x} ${baseline} L ${points[0].x} ${baseline} Z`
+    : '';
+  const tickLabel = (ratio: number) =>
+    metric === 'revenue' ? tomanShort(Math.round(max * ratio)) : faNum(Math.round(max * ratio));
 
   return (
-    <div ref={chartRef} className="sales-chart" role="group" aria-label={metric === 'revenue' ? 'نمودار تعاملی درآمد فروش روزانه' : 'نمودار تعاملی تعداد فروش روزانه'}>
+    <div
+      ref={chartRef}
+      className="sales-chart"
+      role="group"
+      aria-label={
+        metric === 'revenue' ? 'نمودار تعاملی درآمد فروش روزانه' : 'نمودار تعاملی تعداد فروش روزانه'
+      }
+    >
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
         <defs>
           <linearGradient id="sales-area" x1="0" x2="0" y1="0" y2="1">
@@ -92,39 +113,90 @@ export function SalesChart({ series, metric }: { series: Summary['sales']['serie
           </linearGradient>
           <filter id="sales-glow" x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="4" result="blur" />
-            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
           </filter>
         </defs>
-        {[0, .25, .5, .75, 1].map(ratio => {
+        {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
           const y = top + innerH * (1 - ratio);
-          return <g key={ratio}>
-            <line x1={left} x2={W - right} y1={y} y2={y} className="sales-gridline" />
-            <text x={left - 10} y={y + 4} textAnchor="end" className="sales-axis-label">{tickLabel(ratio)}</text>
-          </g>;
+          return (
+            <g key={ratio}>
+              <line x1={left} x2={W - right} y1={y} y2={y} className="sales-gridline" />
+              {W >= 500 && (
+                <text direction="ltr" x={left - 10} y={y + 4} textAnchor="end" className="sales-axis-label">
+                  {tickLabel(ratio)}
+                </text>
+              )}
+            </g>
+          );
         })}
-        {area && <path d={area} fill="url(#sales-area)" />}
-        {line && <path d={line} fill="none" stroke="url(#sales-line)" strokeWidth="3" strokeLinecap="round" filter="url(#sales-glow)" />}
+        {area && <path key={`area-${metric}`} className="sales-fill" d={area} fill="url(#sales-area)" />}
+        {line && (
+          <path
+            key={metric}
+            className="sales-trace"
+            pathLength={1}
+            d={line}
+            fill="none"
+            stroke="url(#sales-line)"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+        )}
         {points.map(({ x, y, point, value }, index) => (
           <g key={point.date}>
             <title>{`${faWeekday(point.date)} · ${metric === 'revenue' ? tomanShort(point.revenue) + ' تومان' : faNum(point.units) + ' قلم'} · ${faNum(point.units)} قلم`}</title>
-            <circle cx={x} cy={y} r="16" fill="transparent" className="sales-hover-target" tabIndex={0} role="button"
+            <circle
+              cx={x}
+              cy={y}
+              r="16"
+              fill="transparent"
+              className="sales-hover-target"
+              tabIndex={0}
+              role="button"
               aria-label={`${faWeekday(point.date)}: ${metric === 'revenue' ? tomanShort(point.revenue) + ' تومان' : faNum(point.units) + ' قلم'}, ${faNum(point.units)} قلم`}
-              onPointerEnter={() => showPoint(index)} onPointerLeave={hidePoint}
-              onFocus={() => showPoint(index)} onBlur={hidePoint} />
+              onPointerEnter={() => showPoint(index)}
+              onPointerLeave={hidePoint}
+              onClick={() => showPoint(index)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') showPoint(index);
+                if (e.key === 'Escape') hidePoint();
+              }}
+              onFocus={() => showPoint(index)}
+              onBlur={hidePoint}
+            />
             <circle cx={x} cy={y} r={hovered === index ? 8 : 7} className="sales-point-halo" />
             <circle cx={x} cy={y} r={hovered === index ? 4.5 : 3.5} className="sales-point" />
-            <text x={x} y={H - 13} textAnchor="middle" className="sales-axis-label sales-x-label">{faWeekday(point.date)}</text>
+            {(W >= 500 || index % 2 === 0) && (
+              <text x={x} y={H - 13} textAnchor="middle" className="sales-axis-label sales-x-label">
+                {faWeekday(point.date)}
+              </text>
+            )}
           </g>
         ))}
       </svg>
       {hovered !== null && points[hovered] && (
-        <div ref={tooltipRef} className="sales-chart-tooltip" style={{ left: '50%', top: '50%' }} aria-live="polite">
+        <div
+          ref={tooltipRef}
+          className="sales-chart-tooltip"
+          style={{ left: '50%', top: '50%' }}
+          aria-live="polite"
+        >
           <b>{faWeekday(points[hovered].point.date)}</b>
-          <span>{metric === 'revenue' ? `${tomanShort(points[hovered].point.revenue)} تومان` : `${faNum(points[hovered].point.units)} قلم`}</span>
+          <span>
+            {metric === 'revenue'
+              ? `${tomanShort(points[hovered].point.revenue)} تومان`
+              : `${faNum(points[hovered].point.units)} قلم`}
+          </span>
           <small>{faNum(points[hovered].point.units)} قلم فروش</small>
         </div>
       )}
-      <div className="sales-chart-legend"><i /> {metric === 'revenue' ? 'درآمد فروش' : 'تعداد اقلام فروخته‌شده'} <span>{metric === 'revenue' ? 'تومان' : 'قلم'}</span></div>
+      <div className="sales-chart-legend">
+        <i /> {metric === 'revenue' ? 'درآمد فروش' : 'تعداد اقلام فروخته‌شده'}{' '}
+        <span>{metric === 'revenue' ? 'تومان' : 'قلم'}</span>
+      </div>
     </div>
   );
 }

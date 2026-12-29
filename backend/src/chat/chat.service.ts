@@ -3,7 +3,7 @@ import { PrismaService } from '../database/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
 import { AuditService } from '../logging/audit.service';
 import { TelegramService } from '../telegram/telegram.service';
-import { BaleAdapter, RubikaAdapter } from '../channels/channel-adapters';
+import { PAID_ORDER_STATUSES } from '../orders/status';
 
 /**
  * شماره‌ی مستعار پایدار برای یک گفتگو.
@@ -87,9 +87,9 @@ export class ChatService {
 
     // آخرین پیام هر چت: یک کوئری برای همه، نه N کوئری در حلقه.
     const messages = await this.db.chatMessage.findMany({
-      where: { shopId, chatId: { in: chatIds } },
+      where: { shopId, chatId: { in: chatIds }, NOT: { text: { startsWith: '[button] ' } } },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, chatId: true, direction: true, text: true, createdAt: true },
+      select: { id: true, chatId: true, direction: true, author:true, text: true, createdAt: true },
     });
     const lastByChat = new Map<string, (typeof messages)[number]>();
     const counts = new Map<string, number>();
@@ -118,9 +118,9 @@ export class ChatService {
         platform: row.chatId.startsWith('ig:') ? 'INSTAGRAM' : row.chatId.startsWith('bale:') ? 'BALE' : row.chatId.startsWith('rubika:') ? 'RUBIKA' : 'TELEGRAM',
         humanTakeover: row.humanTakeover,
         lastReplySource: row.lastReplySource,
-        messageCount: counts.get(row.chatId) ?? row.messageCount,
+        messageCount: counts.get(row.chatId) ?? 0,
         lastMessage: last ? { id: last.id, text: last.text.slice(0, 120), direction: last.direction, at: last.createdAt.toISOString() } : null,
-        pending: last?.direction === 'in',
+        pending: last?.direction === 'in' || (row.lastReplySource === 'handoff' && last?.author === 'bot'),
         orders: order?._count._all ?? 0,
         spent: order?._sum.total ?? 0,
         lastSeenAt: row.lastSeenAt.toISOString(),
@@ -145,8 +145,8 @@ export class ChatService {
 
     const [messages, orders] = await Promise.all([
       this.db.chatMessage.findMany({
-        where: { shopId, chatId },
-        orderBy: { createdAt: 'asc' },
+        where: { shopId, chatId, NOT: { text: { startsWith: '[button] ' } } },
+        orderBy: { createdAt: 'desc' },
         take,
         select: {
           id: true, direction: true, author: true, text: true, createdAt: true,
@@ -173,34 +173,20 @@ export class ChatService {
         lastSeenAt: conversation.lastSeenAt.toISOString(),
         createdAt: conversation.createdAt.toISOString(),
       },
-      messages: messages.map(message => ({
+      messages: messages.reverse().map(message => ({
         id: message.id,
         direction: message.direction === 'in' ? 'in' : 'out',
         // نویسنده: مشتری، بات یا فروشنده. پنل با همین، حباب و برچسب را می‌چیند.
         author: message.author,
         text: message.text,
         at: message.createdAt.toISOString(),
+        replyToId: message.replyToId,
         replyText: message.replyText,
         replyFrom: message.replyFrom,
         orderId: message.orderId,
       })),
       orders: orders.map(order => ({ ...order, createdAt: order.createdAt.toISOString() })),
     };
-  }
-
-  /** ارسال پیام به مشتری با باتِ همان کانال (پیشوند chatId مشخص می‌کند). */
-  private async sendByChannel(chatId: string, text: string): Promise<boolean> {
-    if (chatId.startsWith('bale:')) {
-      const result = await new BaleAdapter((process.env.BALE_BOT_TOKEN ?? '').trim())
-        .send({ chatId: chatId.slice('bale:'.length), text });
-      return result.ok;
-    }
-    if (chatId.startsWith('rubika:')) {
-      const result = await new RubikaAdapter((process.env.RUBIKA_BOT_TOKEN ?? '').trim())
-        .send({ chatId: chatId.slice('rubika:'.length), text });
-      return result.ok;
-    }
-    return this.telegram.sendTo(chatId, text);
   }
 
   /**
@@ -215,12 +201,12 @@ export class ChatService {
     const conversation = await this.db.telegramConversation.findFirst({ where: { shopId, chatId } });
     if (!conversation) throw new NotFoundException('این گفتگو پیدا نشد.');
 
-    const sent = await this.sendByChannel(chatId, text);
-    if (!sent) {
-      return { ok: false as const, error: 'ارسال نشد؛ اتصال تلگرام را بررسی کنید.' };
+    const delivery = await this.telegram.sendSellerText(shopId, chatId, text);
+    if (!delivery.ok) {
+      return { ok: false as const, error: 'پیام ارسال نشد. اتصال کانال فروشگاه را بررسی کنید.' };
     }
     const message = await this.db.chatMessage.create({
-      data: { shopId, chatId, direction: 'out', author: 'seller', text },
+      data: { shopId, chatId, direction: 'out', author: 'seller', text, providerMessageIds: delivery.ids },
       select: { id: true, direction: true, text: true, createdAt: true },
     });
     this.realtime.emitShop(shopId, 'chat', { chatId, messageId: message.id, author: 'seller' });
@@ -279,18 +265,17 @@ export class ChatService {
       }),
       this.db.chatMessage.groupBy({
         by: ['chatId'],
-        where: { shopId, chatId: { in: chatIds } },
+        where: { shopId, chatId: { in: chatIds }, NOT: { text: { startsWith: '[button] ' } } },
         _count: { _all: true },
       }),
     ]);
 
-    const paid = new Set(['PAID', 'SHIPPED', 'COMPLETED']);
     const stat = new Map<string, { orders: number; paid: number; value: number; last: string }>();
     for (const order of orders) {
       if (!order.chatId) continue;
       const current = stat.get(order.chatId) ?? { orders: 0, paid: 0, value: 0, last: '' };
       current.orders += 1;
-      if (paid.has(order.status)) {
+      if (PAID_ORDER_STATUSES.includes(order.status)) {
         current.paid += 1;
         current.value += order.total;
       }

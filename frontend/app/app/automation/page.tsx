@@ -12,7 +12,7 @@ import { AutomationSection } from '@/components/automation-section';
  */
 export default function AutomationPage() {
   return (
-    <div className="stack">
+    <div className="stack automation-workspace">
       <PageHeader
         eyebrow="اتوماسیون"
         title="اتوماسیون کامنت به دایرکت"

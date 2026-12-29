@@ -1,0 +1,428 @@
+/* Compact workspace foundations. The selected palette and device mode are independent. */
+html[data-theme] {
+  --font: 'Vazirmatn', sans-serif;
+  --font-display: var(--font);
+  --fs-base: 14px;
+  --fs-sm: 13px;
+  --fs-xs: 12px;
+  --fs-lg: 17px;
+  --fs-md: 15px;
+  --fs-section: 22px;
+  --space-unit: 4px;
+  --panel-gap: 16px;
+  --control-radius: 12px;
+  --panel-radius: 18px;
+  --panel-shadow: 0 6px 22px -16px color-mix(in srgb, var(--ink) 25%, transparent);
+  --surface-motion: 180ms var(--settle);
+  --line: color-mix(in srgb, var(--ink) 13%, var(--surface));
+  --line-strong: color-mix(in srgb, var(--ink) 25%, var(--surface));
+  --ink-4: color-mix(in srgb, var(--ink) 72%, var(--surface));
+  --brand-ink: var(--ink);
+  --sidebar-fill: var(--surface);
+  --night: var(--bg);
+  --night-2: var(--surface);
+  --night-ink: var(--ink);
+  --night-ink-2: var(--ink-2);
+}
+html[data-theme='light'] {
+  --danger: #a4273a;
+  --success: #076643;
+  --amber: #865108;
+  --info: #155b8a;
+}
+html[data-theme] body {
+  font: 400 14px/1.75 var(--font);
+  color: var(--ink);
+  background: var(--bg);
+}
+html[data-theme] .btn {
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: var(--control-radius);
+  box-shadow: none;
+}
+html[data-theme] :is(.avatar-brand, .bubble-out) {
+  color: var(--site-on-primary);
+}
+html[data-theme] .btn-primary {
+  border-color: transparent;
+  background: var(--site-primary);
+  color: var(--site-on-primary);
+}
+html[data-theme] :is(.input, .select, .textarea) {
+  font-size: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--control-radius);
+}
+html[data-theme] .btn-outline {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+html[data-theme] .btn-outline:hover {
+  background: var(--brand-50);
+  color: var(--brand);
+}
+html[data-theme] .shell :is(.sidebar, .topbar, .fy-bottom),
+html[data-theme] .adm-shell :is(.adm-side, .adm-top) {
+  background: var(--sidebar-fill);
+  color: var(--ink);
+  box-shadow: none;
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+html[data-theme] .shell :is(.nav-item, .topbar-user, .fy-bottom a, .fy-bottom button) {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+html[data-theme] .shell :is(.nav-item.active, .nav-item:hover, .fy-bottom [aria-current='page']) {
+  color: var(--brand);
+  background: var(--brand-50);
+  border-color: transparent;
+}
+html[data-theme] .shell .sidebar-foot {
+  border-color: var(--line);
+  padding-block: 6px 0;
+}
+html[data-theme] .shell .sidebar-foot .nav-item {
+  min-height: 44px;
+  margin: 0;
+  gap: 10px;
+}
+html[data-theme] .shell .nav-label {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.theme-picker {
+  position: relative;
+}
+.shell .theme-picker button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  width: 100%;
+  font: inherit;
+  text-align: start;
+}
+.theme-current {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.theme-picker [aria-expanded='true'] .theme-current svg {
+  transform: rotate(180deg);
+}
+#theme-options {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: calc(100% + 5px);
+  width: max(100%, 178px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 5px;
+  background: var(--surface);
+  box-shadow: 0 10px 32px #0002;
+  z-index: 10;
+}
+#theme-options button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 11px;
+  color: var(--ink);
+  min-height: 44px;
+}
+#theme-options button[aria-pressed='true'],
+#theme-options button:hover {
+  color: var(--brand);
+  background: var(--brand-50);
+}
+#theme-options svg:nth-child(2) {
+  margin-inline-start: auto;
+}
+html[data-theme] :is(.fy-dash, .appearance-workspace) {
+  gap: var(--panel-gap);
+}
+html[data-theme] :is(.fy-dash, .appearance-workspace) .card {
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+  backdrop-filter: none;
+}
+html[data-theme] .fy-dash :is(.card-head, .card-foot, .list-row) {
+  padding: 12px 16px;
+}
+html[data-theme] .fy-dash .card-body {
+  padding: 16px;
+}
+html[data-theme] .fy-dash :is(.fy-metrics, .split, .split-even) {
+  gap: var(--panel-gap);
+}
+html[data-theme] .fy-dash .fy-title h1,
+.appearance-workspace .appearance-heading h2 {
+  font-size: 22px;
+  color: var(--ink);
+  margin: 0 0 4px;
+  line-height: 1.55;
+}
+html[data-theme] .fy-dash .fy-metrics a {
+  font-size: 14px;
+  padding: 16px;
+  transition:
+    border-color var(--surface-motion),
+    transform var(--surface-motion);
+}
+html[data-theme] .fy-dash .fy-metrics a:hover {
+  border-color: var(--brand);
+}
+html[data-theme] .fy-dash .fy-metrics a b {
+  font-size: 23px;
+}
+html[data-theme] .fy-dash .fy-metrics i {
+  color: var(--brand);
+  background: var(--brand-50);
+  border: none;
+  box-shadow: none;
+}
+html[data-theme] .fy-dash .fy-metrics a small {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+html[data-theme] .fy-dash .card-title {
+  font-size: 16px;
+}
+html[data-theme] .fy-dash .chart-switch {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+html[data-theme] .fy-dash .chart-switch button.on {
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: var(--panel-shadow);
+}
+.palette-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.palette-options button,
+.mode-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: var(--control-radius);
+  min-height: 44px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color var(--surface-motion);
+}
+.palette-options button {
+  min-height: 62px;
+  padding: 8px;
+}
+.swatch-pair {
+  display: flex;
+  align-items: center;
+}
+.swatch-pair i {
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.swatch-pair i + i {
+  margin-inline-start: -6px;
+}
+.palette-options button[aria-pressed='true'],
+.mode-tabs button[aria-pressed='true'] {
+  background: var(--brand-50);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+.palette-options button:hover,
+.mode-tabs button:hover {
+  border-color: var(--brand);
+}
+.mode-tabs {
+  display: flex;
+  gap: 4px;
+}
+.mode-tabs button {
+  padding: 4px 11px;
+  font-size: 13px;
+  gap: 5px;
+}
+.appearance-workspace :is(.appearance-preview-card, .appearance-editor) {
+  padding: 18px;
+  gap: 7px;
+  min-width: 0;
+}
+.appearance-workspace .appearance-color {
+  padding-block: 6px;
+  cursor: auto;
+}
+.appearance-workspace .appearance-color input {
+  min-height: 44px;
+}
+.appearance-workspace .appearance-hex {
+  width: 102px;
+  font-size: 15px;
+}
+.appearance-workspace .appearance-hex[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.appearance-workspace .appearance-panel-title {
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+.appearance-workspace .appearance-panel-title h3 {
+  font-size: 16px;
+}
+.appearance-workspace .appearance-sample {
+  padding: 16px;
+  gap: 14px;
+  min-height: 0;
+}
+.appearance-sample h3,
+.appearance-sample small {
+  color: inherit;
+}
+.appearance-sample .sample-action {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.appearance-heading p,
+.palette-save span {
+  color: var(--ink-3);
+}
+.palette-save {
+  position: sticky;
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+.palette-save span {
+  margin-inline-end: auto;
+  padding-inline-start: 8px;
+  font-size: 13px;
+}
+@media (min-width: 901px) {
+  .shell:not(.collapsed) .sidebar {
+    width: 226px;
+    flex-basis: 226px;
+  }
+  .shell .fy-dash {
+    max-width: 1320px;
+    margin-inline: auto;
+  }
+}
+@media (max-width: 1050px) {
+  .appearance-workspace .appearance-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .palette-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  html[data-theme] .shell .fy-bottom :is(button, a) {
+    font-size: 12px;
+  }
+  html[data-theme] :is(input:not([type='color']), textarea, select, .input, .textarea, .select) {
+    font-size: 16px;
+  }
+  html[data-theme] .fy-dash {
+    --panel-gap: 12px;
+  }
+  .shell .theme-picker .theme-current {
+    display: flex;
+  }
+}
+@media (max-width: 600px) {
+  .appearance-workspace :is(.appearance-preview-card, .appearance-editor) {
+    padding: 12px;
+  }
+  .palette-options button {
+    font-size: 13px;
+    min-height: 50px;
+    gap: 6px;
+  }
+  .palette-save {
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 7px;
+    justify-content: space-between;
+  }
+  .palette-save span {
+    font-size: 12px;
+    flex-basis: 100%;
+  }
+  .palette-save .btn {
+    padding: 7px;
+    font-size: 13px;
+    flex: 1;
+  }
+  .appearance-color small {
+    display: none;
+  }
+  .appearance-color-value {
+    gap: 5px;
+  }
+  .appearance-workspace .appearance-sample {
+    padding: 10px;
+  }
+  .appearance-sample .sample-overview h3 {
+    font-size: 14px;
+  }
+  .appearance-workspace .appearance-panel-title h3 {
+    font-size: 14px;
+  }
+  html[data-theme] .fy-dash .fy-metrics a {
+    padding: 12px;
+  }
+  html[data-theme] .fy-dash .fy-metrics a b {
+    font-size: 19px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #theme-options:not([hidden]) {
+    animation: theme-enter 160ms var(--settle);
+  }
+  @keyframes theme-enter {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  body *,
+  body *::before,
+  body *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

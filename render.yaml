@@ -133,7 +133,7 @@ services:
         sync: false
       # دامنهٔ فرانت‌اند برای بازگشت از پرداخت اشتراک.
       - key: FRONTEND_URL
-        sync: false
+        value: https://forooshyar-lac.vercel.app
       # --- پرداخت: docs/ORDERS.md ---------------------------------------------
       # مرچنت‌آیدی زرین‌پال. خالی = درگاه آزمایشی داخلی (بدون جابه‌جایی پول).
       - key: ZARINPAL_MERCHANT_ID

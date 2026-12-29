@@ -42,7 +42,7 @@ export class AuthService {
       });
       if (normalizedPhone) {
         // پیامک خوش‌آمد نباید ثبت‌نام را خراب کند؛ fire-and-forget.
-        void this.sms.send(normalizedPhone, `به فروش‌یار خوش آمدید، ${shopName}! فروشگاه شما ساخته شد. برای شروع، کاتالوگ را کامل کنید.`, 'welcome', user.shop!.id).catch(() => undefined);
+        void this.sms.send(normalizedPhone, `به سلورا خوش آمدید، ${shopName}! فروشگاه شما ساخته شد. برای شروع، کاتالوگ را کامل کنید.`, 'welcome', user.shop!.id).catch(() => undefined);
       }
       return this.token(user.id, user.shop!.id);
     } catch (error) {

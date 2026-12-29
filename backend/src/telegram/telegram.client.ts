@@ -1,3 +1,4 @@
+import { readImage } from '../channels/channel-adapters';
 /**
  * کلاینت کم‌ضخامت Bot API تلگرام.
  *
@@ -22,7 +23,7 @@ export type TelegramConfig = {
 };
 
 export type ReplyMarkup =
-  | { inline_keyboard: { text: string; callback_data?: string; url?: string }[][] }
+  | { inline_keyboard: { text: string; callback_data?: string; url?: string; copy_text?: { text: string } }[][] }
   /** کیبورد پایین صفحه‌ی چت: دکمه‌های عملیات اصلی بات، همیشه در دسترس. */
   | { keyboard: { text: string }[][]; resize_keyboard: true; is_persistent: true; input_field_placeholder?: string }
   | { remove_keyboard: true }
@@ -63,6 +64,20 @@ export class TelegramClient {
 
   async sendMessage(payload: SendMessagePayload): Promise<TelegramApiResult<{ message_id: number }>> {
     return this.call<{ message_id: number }>('sendMessage', payload);
+  }
+
+  async editMessageText(payload: SendMessagePayload & { message_id: number }): Promise<TelegramApiResult<unknown>> {
+    return this.call('editMessageText',payload);
+  }
+  async downloadPhoto(fileId: string) {
+    const file = await this.call<{ file_path?: string }>('getFile', { file_id: fileId });
+    const path = file.ok && file.result?.file_path;
+    if (!path || !/^[\w./-]+$/.test(path) || path.includes('..')) throw new Error('Invalid file path');
+    return readImage(`${this.config.baseUrl}/file/bot${this.config.token}/${path}`);
+  }
+
+  async deleteMessage(chatId:string,messageId:number):Promise<TelegramApiResult<true>>{
+    return this.call('deleteMessage',{chat_id:chatId,message_id:messageId});
   }
 
   async setWebhook(url: string, secretToken: string): Promise<TelegramApiResult<true>> {

@@ -1,3 +1,4 @@
+import { variantSpec } from '../catalog/variant-combinations';
 import { normalizePersian, type FreshShop } from '../fresh/fresh';
 import { discover, productCodeOf, productTokens, suggest, totalStock, variantsFor, type CatalogProduct } from '../catalog/discovery';
 import { escapeHtml } from './order-flow';
@@ -7,7 +8,7 @@ import {
 } from './understanding';
 
 /** دکمه‌ی inline تلگرام؛ یا callback (data) یا لینک (url) — نه هر دو. */
-export type BotButton = { text: string; data?: string; url?: string };
+export type BotButton = { text: string; data?: string; url?: string; copyText?: string };
 
 export type BotReply = {
   text: string;
@@ -26,13 +27,9 @@ export type BotReply = {
   pageInfo?: { page: number; pages: number; total: number };
 };
 
-export type BrainShop = FreshShop & { name: string; returns?: string };
+export type BrainShop = FreshShop & { name: string; returns?: string; tone?: string };
 
 const toman = (value: number) => `${value.toLocaleString('fa-IR')} تومان`;
-
-function specOf(variant: { size: string; color: string }): string {
-  return [variant.size ? `سایز ${variant.size}` : '', variant.color ? `رنگ ${variant.color}` : ''].filter(Boolean).join('، ');
-}
 
 function productLine(product: CatalogProduct, index: number): string {
   const inStock = variantsFor(product);
@@ -79,7 +76,7 @@ function numeral(index: number): string {
 export function orderButtons(product: CatalogProduct): BotButton[][] {
   const available = variantsFor(product).slice(0, 5);
   return available.map(variant => [{
-    text: `🛒 سفارش · ${specOf(variant) || 'بدون سایز'} · ${variant.price.toLocaleString('fa-IR')} تومان`,
+    text: `🛒 سفارش · ${variantSpec(variant) || 'بدون سایز'} · ${variant.price.toLocaleString('fa-IR')} تومان`,
     data: `ord:${variant.id}`,
   }]);
 }
@@ -112,7 +109,7 @@ export function describeProduct(product: CatalogProduct, query: string): BotRepl
 
   if ((askedSize || askedColor) && matching.length === 0) {
     const available = product.variants
-      .map(variant => [variant.size ? `سایز ${variant.size}` : '', variant.color ? `رنگ ${variant.color}` : ''].filter(Boolean).join(' / '))
+      .map(variantSpec)
       .filter(Boolean);
     return {
       kind: 'clarify',
@@ -135,14 +132,14 @@ export function describeProduct(product: CatalogProduct, query: string): BotRepl
     askedSize || askedColor ? '<b>گزینه‌های منطبق</b>' : '<b>موجودی و قیمت</b>',
   ];
   for (const variant of targets.slice(0, 8)) {
-    const spec = specOf(variant) || 'بدون سایز/رنگ';
+    const spec = variantSpec(variant) || 'بدون سایز/رنگ';
     const stock = variant.stock > 0 ? `✅ ${variant.stock.toLocaleString('fa-IR')} عدد` : '❌ ناموجود';
     lines.push(`• ${escapeHtml(spec)} — <b>${toman(variant.price)}</b> · ${stock}`);
   }
   const choices = orderButtons(product);
   if (wantsPrice || wantsStock) {
     lines.push('', choices.length
-      ? '👇 برای ثبت سفارش یکی از گزینه‌های موجود را انتخاب کنید.'
+      ? 'اگر دوست داشتید سفارش بدید، گزینهٔ موردنظرتون رو انتخاب کنید.'
       : '😔 فعلاً هیچ‌کدام از گزینه‌های این محصول موجود نیست. برای اینکه هنگام شارژ خبرتان کنیم، «خبرم کن» بنویسید.');
   }
 
@@ -246,8 +243,8 @@ export function clarifyProducts(products: CatalogProduct[], query: string, page 
       slice.map((product, index) => productLine(product, offset + index)).join('\n\n'),
       '',
       products.length > 1
-        ? '👇 یکی را از دکمه‌های زیر انتخاب کنید، یا نام دقیق/کد محصول را بفرستید.'
-        : '👇 برای دیدن سایز/رنگ و ثبت سفارش، دکمه‌ی زیر را بزنید.',
+        ? 'کدوم مدل مدنظرتونه؟ از گزینه‌های زیر انتخاب کنید یا نام دقیق محصول رو بفرستید.'
+        : 'برای دیدن رنگ، سایز و ثبت سفارش روی محصول بزنید.',
     ].join('\n'),
     buttons,
     listQuery: query.trim(),
@@ -283,8 +280,8 @@ export function askClarify(shop: BrainShop, products: CatalogProduct[], round: n
     products: products.length > 0,
   });
   const opener = round === 0
-    ? '🤔 مطمئن نشدم دقیقاً چه چیزی می‌خواهید.'
-    : '🙂 هنوز مطمئن نشدم منظورتون چیه.';
+    ? 'می‌شه کمی دقیق‌تر بفرمایید دنبال چی هستید؟'
+    : 'ببخشید، هنوز متوجه منظورتون نشدم.';
   return {
     kind: 'clarify',
     reason: `unclear_${round + 1}`,

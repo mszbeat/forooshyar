@@ -1,0 +1,289 @@
+/* One short response per interaction. Accent and ink follow the admin palette. */
+:root {
+  --hit: 44px;
+  --press: 90ms;
+  --settle: cubic-bezier(.2,.8,.24,1);
+  --spring: var(--settle);
+}
+@supports (transition-timing-function:linear(0,1)) {
+  /* Damped unit step, sampled at equal intervals. Applied to carriers only. */
+  :root { --spring: linear(0.0, 0.0961, 0.2938, 0.5045, 0.6854, 0.8218, 0.9146, 0.9717, 1.0027, 1.0164, 1.0199, 1.0181, 1.0142, 1.01, 1.0064, 1.0036, 1); }
+}
+body :is(button, summary, .btn, [role=button], .nav-item, .adm-nav-item, .switch-target),
+body :is(.fy-nav, .fy-bottom, .footer-grid, .footer-bottom, .authx-links, .conv-thread-orders, .fy-setup, .adm-bar) a {
+  min-block-size:var(--hit);
+  min-inline-size:var(--hit);
+  touch-action:manipulation;
+}
+body :is(.fy-nav, .footer-grid, .footer-bottom, .authx-links) a:not(.btn):not(.footer-contact) {
+  display:inline-flex; align-items:center; justify-content:center;
+}
+body .input-reveal, body .btn.btn-icon, body .shell .segmented button,
+body .shell .chip-btn, body .shell .chart-switch button, body .fy-header .fy-actions .nav-start,
+body .adm-shell .craft-command-trigger, body .authx .authx-form .authx-submit {
+  min-width:var(--hit); min-height:var(--hit)!important;
+}
+body a:is(.plan-detail-back,.notif-link) {
+  display:inline-flex; align-items:center; min-height:var(--hit); min-width:var(--hit);
+}
+body .switch-target { justify-content:center; }
+.switch-target:has(:disabled) { cursor:wait; }
+.switch-target .switch-input:checked { box-shadow:inset 0 0 0 1px var(--line); }
+body .switch-input::after {
+  content:""; position:absolute; inset:3px auto auto 3px; width:16px; height:16px; border-radius:50%;
+  background:var(--ink); transform:translateX(0);
+}
+body .switch-input:checked::after { transform:translateX(16px); background:var(--site-on-accent); }
+body :is(button, a, summary, [tabindex],input,textarea,select):focus-visible {
+  outline:2px solid var(--site-accent); outline-offset:3px;
+}
+body :is(button,a,summary) { -webkit-tap-highlight-color: var(--brand-200); }
+body :is(button,a,summary):active:not(:disabled) { opacity:.78; }
+body .btn[aria-busy=true],body [aria-busy=true] button:disabled { cursor:progress; }
+body :is(.btn,button,.nav-item,.adm-nav-item) { scroll-margin-block:96px; }
+body :is(.input:not([type=hidden]),.select) { min-height:44px; }
+body .authx-check { min-block-size:44px; }
+body .authx-check a { display:inline-flex; align-items:center; min-height:44px; }
+body .authx-check > span { line-height:1.55; }
+body .authx .input-reveal { inset-inline:2px auto; }
+body .authx-links { gap:8px; }
+body .authx .authx-tabs { position:relative; isolation:isolate; }
+.authx-tabs::before {
+  content:'';position:absolute;inset:4px 4px 4px auto;z-index:-1;
+  width:calc(50% - 4px);border-radius:14px;background:var(--grad);
+}
+.authx-tabs:has([aria-selected=true]:last-child)::before { transform:translateX(-100%); }
+body .authx .authx-tabs [aria-selected=true] { color:var(--site-on-primary); background:transparent; box-shadow:none; }
+body .authx-tabs button:focus-visible { outline-offset:-3px; outline-color:currentColor; }
+body .authx .authx-head .ux-progress { margin:6px 0 0; height:4px; }
+body .adm-form .ctl-switch { grid-template-columns:44px 1fr; }
+body .adm-row .ctl { min-width:0; }
+body .adm-row .key,body .adm-row .hint { overflow-wrap:anywhere; }
+.advanced-settings { border-top:1px solid var(--line); background:var(--craft-well); }
+.advanced-settings summary { padding:14px 18px; font-size:.94rem; font-weight:650; cursor:pointer; }
+.advanced-settings summary span { color:var(--ink-3); font-weight:400; margin-inline-start:8px; font-size:.85rem; }
+.advanced-settings[open] summary { color:var(--site-accent); }
+.route-loading { width:min(94%,900px); margin:28px auto; padding:16px; }
+a:has(>.navigation-pending) {position:relative;cursor:progress;}
+.navigation-pending {
+  position:absolute; inset:auto 12% 1px; border-radius:4px;
+  height:3px; background:currentColor; pointer-events:none; transform-origin:right;
+}
+.ux-progress {
+  display:block; appearance:none; border:none; inline-size:100%; height:6px;
+  accent-color:var(--site-accent); background:var(--surface-3); border-radius:20px; overflow:hidden;
+}
+.ux-progress::-webkit-progress-bar { background:var(--surface-3); }
+.ux-progress::-webkit-progress-value { background:var(--site-accent); border-radius:20px; }
+.ux-progress::-moz-progress-bar { background:var(--site-accent); }
+.ux-steps {
+  display:flex; gap:clamp(8px,2vw,22px); align-items:center; list-style:none; margin:4px 0 22px;
+  padding:0; font-size:clamp(.8rem,2.4vw,.95rem); color:var(--ink-3);
+}
+.ux-steps li {display:flex; align-items:center; gap:6px;}
+.ux-steps li:not(:last-child)::after {
+  content:""; height:1px; width:clamp(14px,4vw,70px); margin-inline-start:8px; background:var(--line-strong);
+}
+.ux-steps [data-done=true] {color:var(--site-accent)}
+.ux-steps [data-done=true]::after {background:var(--brand-200)!important}
+.ux-steps [aria-current] { color:var(--ink); font-weight:750; }
+.plan-restored { margin-block:0 12px; font-size:.85rem; color:var(--ink-2); }
+.ux-complete, .fy-setup a[aria-current=step] {
+  background:var(--brand-50); color:var(--ink); border-radius:14px;
+}
+.ux-complete {
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 16px;
+  border:1px solid var(--brand-200); line-height:1.85;
+}
+.ux-complete svg, .ux-finish > svg, .fy-setup a[aria-current] small { color:var(--site-accent); }
+.ux-complete a { display:inline-flex; align-items:center; min-height:44px; margin-inline-start:auto; color:var(--site-accent); }
+.ux-finish { display:grid; justify-items:center; gap:16px; text-align:center; padding:clamp(24px,6vw,72px); }
+.ux-finish h1 { font-size:clamp(1.3rem,4vw,2rem); }
+.ux-finish .row { flex-wrap:wrap; justify-content:center; }
+.ticket-connection,.chat-sending,.ux-complete { font-size:.88rem; }
+.support-attachment summary { display:flex; align-items:center; cursor:pointer; }
+.support-center .chat-line p,.conv-msgs .msg-bubble p { overflow-wrap:anywhere; white-space:pre-wrap; }
+.support-center .chat-compose:focus-within { border-color:var(--site-accent); }
+body .support-center:has(.chat-compose) .support-head-actions .btn-primary { background:var(--surface-2);color:var(--ink);border-color:var(--line-strong); }
+body .fy .fy-sphere { background:radial-gradient(circle at 30% 23%,var(--ink),var(--site-accent) 48%,var(--site-surface));box-shadow:none; }
+/* Radius 48 on a 100-unit square follows the 91% dashed ring. Rotate
+   the whole square so the head and its fading trail never separate. */
+.order-path {
+  position:absolute;
+  inline-size:calc(91% / .96);
+  aspect-ratio:1;
+  pointer-events:none;
+  color:var(--site-accent);
+  transform-origin:center;
+  transform:rotate(-.16turn);
+}
+.fy .fy-art :is(.fy-ring,.fy-sphere,.fy-telegram,.fy-float),.fy .fy-chat>div,body .fy-welcome img { animation:none; }
+.fy .fy-art { pointer-events:none; }
+.fy-how article > svg { display:block; margin-inline:auto; }
+.fy .fy-options { position:relative; isolation:isolate; }
+.fy .fy-options[data-aligned]::before {
+  content:''; position:absolute; left:0; top:0; z-index:-1; pointer-events:none;
+  width:var(--topic-width); height:var(--topic-height); border-radius:999px;
+  transform:translate(var(--topic-x),var(--topic-y)); border:1px solid var(--site-accent); background:var(--brand-50);
+}
+.fy .fy-options[data-aligned] .btn[aria-pressed=true] {
+  border-color:transparent; background:transparent; color:var(--site-accent); box-shadow:none;
+}
+.fy .fy-options .btn { font-weight:650; }
+.fy .fy-chat > div { min-height:292px; }
+.fy .fy-chat p { text-align:start; }
+.home-footer:not([data-in-view]) .footer-halo * {animation-play-state:paused!important;}
+.silk-ambient[data-renderer=static] {background:radial-gradient(ellipse at 75% 15%,var(--surface),var(--site-bg));}
+@media (max-width:760px) {
+  body .fy-header .fy-nav {gap:6px;}
+  body .fy-nav .fy-actions {gap:6px;}
+  body .fy .fy-menu {width:44px;padding-inline:0;}
+  body .fy-nav .fy-actions a:not(.btn) { font-size:.9rem; }
+  body .adm-save-dock { bottom:max(10px,env(safe-area-inset-bottom)); gap:6px; padding:10px; }
+  body .adm-save-dock .txt { font-size:.86rem; }
+  .ux-steps {justify-content:space-between; gap:4px;}
+  .ux-steps li {gap:4px;}
+  .ux-steps li:not(:last-child)::after {display:none;}
+  body .fy-options { justify-content:center; gap:6px; }
+  body .fy-options .btn { padding-inline:9px; font-size:.82rem; }
+  body .ticket-chat .ticket-chat-head, body .conv-thread-head { flex-wrap:wrap; }
+  .conv-thread-id { min-width:0; }
+  body .support-reply,body .conv-compose { padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+  body .adm-row .ctl-switch { grid-template-columns:44px auto; }
+  .fy .fy-chat > div { min-height:306px; }
+  body .plan-summary { scroll-margin-block:95px; }
+  body .plan-summary .btn-primary {min-height:50px;}
+  body .plan-opt .plan-extra button {min-width:44px;}
+  body .plan-extra { flex-wrap:wrap; }
+  body .product-row-actions,.segment,.segmented { flex-wrap:wrap; }
+  .fy .fy-art :is(.fy-float,.fy-telegram) { backdrop-filter:none; -webkit-backdrop-filter:none; }
+}
+@media (max-width:360px) {
+  .fy-header .fy-word .sellora-name { font-size:1.1rem; }
+  body .fy-nav .fy-actions a.btn {font-size:.8rem; padding-inline:8px;}
+  body .fy-nav .fy-actions {gap:2px;}
+  body .authx .authx-check { font-size:.78rem; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  body .btn,body .chip-btn,.plan-month,.fy .fy-options .btn {
+    transition:background-color .15s, color .15s, border-color .15s, transform .24s var(--spring);
+  }
+  body .btn:active:not(:disabled),body .chip-btn:active,.plan-month:active {
+    transform:scale(.977); transition:transform var(--press) ease-out;
+  }
+  .authx-tabs::before,body .switch-input::after { transition:transform .26s var(--spring); }
+  .fy .fy-options[data-aligned]::before {transition:transform .27s var(--spring),width .21s var(--settle),height .21s var(--settle);}
+  .navigation-pending {animation:nav-progress 1s var(--settle) both;}
+  .ux-progress::-webkit-progress-value { transition: width .22s var(--settle); }
+  .fy .fy-art[data-seen] .insta {animation:arrive-from-channel .36s var(--spring) both;}
+  .fy .fy-art[data-seen] .order-path { animation:order-orbit 7.2s linear infinite; }
+  .fy .fy-art[data-seen] .fy-telegram { animation:channel-land .38s .16s var(--spring) backwards; }
+  .fy .fy-art[data-seen] .order { animation:order-confirm .35s .36s var(--spring) backwards; }
+  .fy .fy-art[data-seen] .order em { animation:verify .3s .54s var(--spring) backwards; }
+  .fy .fy-art:not([data-in-view]) * {animation-play-state:paused!important;}
+  .fy-channels[data-seen] > div img { animation:channel-land .32s var(--spring) backwards; }
+  .fy-channels[data-seen] > div:nth-of-type(2) img { animation-delay:50ms; }
+  .fy-channels[data-seen] > div:nth-of-type(3) img { animation-delay:100ms; }
+  .fy-channels[data-seen] > div:nth-of-type(4) img { animation-delay:150ms; }
+  .sellora-upgrade[data-seen] .upgrade-emblem svg { animation:crown-in .46s var(--spring) backwards; }
+  .upgrade-action { position:relative; overflow:hidden; }
+  .upgrade-action::after {
+    content:""; position:absolute; inset:-10% 0; pointer-events:none;
+    background:linear-gradient(110deg, transparent 30%, color-mix(in srgb,var(--ink) 35%,transparent), transparent 70%);
+    transform:translateX(110%);
+  }
+  .upgrade-action:is(:hover,:focus-visible)::after { transition:transform .48s ease-out; transform:translateX(-110%); }
+  .upgrade-action:active { transform:scale(.97); transition-duration:var(--press); }
+  .fy-demo[data-seen] .fy-chat p:first-child { animation:ask .2s var(--settle) backwards; }
+  .fy-demo[data-seen] .fy-chat p+p { animation:reply .26s 55ms var(--settle) backwards; }
+  .fy-demo[data-seen] .fy-chat div small { animation:verify .2s 120ms var(--settle) backwards; }
+  .fy-how[data-seen] article svg, .ux-complete svg, .ux-finish>svg { animation:verify .32s var(--spring) backwards; }
+  .fy-how article:nth-child(2) svg {animation-delay:125ms;}
+  .fy-how article:nth-child(3) svg {animation-delay:250ms;}
+  @media (min-width:821px) {
+    .fy-how article { position:relative; }
+    .fy-how[data-seen] article:not(:last-child)::after {
+      content:""; position:absolute; inset-block-start:28px; inset-inline-start:calc(50% + 32px);
+      width:calc(100% - 34px); height:1px; pointer-events:none;
+      background:linear-gradient(to left,var(--line),var(--site-accent),var(--line));
+      transform-origin:right; animation:step-link .27s var(--settle) backwards;
+    }
+    .fy-how[data-seen] article:nth-child(2)::after {animation-delay:125ms;}
+  }
+  #plans[data-seen] .plan-grid[aria-busy=false] .plan-card {
+    animation:panel-open .3s var(--spring) backwards;
+  }
+  #plans[data-seen] .plan-grid[aria-busy=false] .plan-card:nth-child(2) { animation-delay:50ms; }
+  #plans[data-seen] .plan-grid[aria-busy=false] .plan-card:nth-child(n+3) { animation-delay:100ms; }
+  .fy .fy-faq summary svg { transition:transform .26s var(--spring); }
+  .fy .fy-faq details[open] p { animation:expand-answer .2s var(--settle) backwards; }
+
+  /* Feedback stays local to the changed control or latest message. */
+  .badge[data-updated], .probe-result.ok .probe-result-ico, .fy-bottom [aria-current=page] svg,
+  .adm-nav-item[aria-current=page] > svg, .nav-item.active .nav-icon {
+    animation:status-settle .3s var(--spring) backwards;
+  }
+  .probe-result { animation:panel-open .2s var(--settle) backwards; }
+  .segmented [role=tab] { transition:background-color .15s, border-color .15s, scale .2s var(--spring); }
+  .segmented [role=tab]:active { scale:.965; transition-duration:var(--press); }
+  .conv-msgs .msg:nth-last-child(1 of .msg) .msg-bubble,
+  .support-center .chat-message-group:nth-last-child(1 of .chat-message-group) .support-message {
+    animation:message-in .22s var(--spring) backwards;
+    transform-origin:bottom center;
+  }
+  :is(.overlay,.adm-overlay) .modal { animation:panel-open .23s var(--settle) backwards; }
+  .plan-summary-total dd:not(:empty) { font-variant-numeric:tabular-nums; }
+  .fy .plan-card-ico {transition:transform .28s var(--spring);}
+  .fy .plan-card:is(:focus-visible,:hover) .plan-card-ico { transform:translateY(-3px) rotate(5deg); }
+}
+@keyframes arrive-from-channel {from{translate:8px -8px; opacity:.5}}
+@keyframes order-orbit {from{transform:rotate(-.16turn)}to{transform:rotate(-1.16turn)}}
+@keyframes channel-land {from{translate:0 6px;rotate:-7deg;scale:.88;opacity:.65}}
+@keyframes crown-in {from{translate:0 5px;rotate:12deg;scale:.82}}
+@keyframes step-link {from{transform:scaleX(0)}}
+@keyframes expand-answer {from{translate:0 -4px;opacity:.6}}
+@keyframes status-settle {from{scale:.86;translate:0 3px}}
+@keyframes message-in {from{translate:0 5px;scale:.985;opacity:.72}}
+@keyframes order-confirm {from{translate:0 6px;opacity:.84}to{translate:0 0;opacity:1}}
+@keyframes verify {from{scale:.91;opacity:.4}}
+@keyframes ask {from{translate:8px 0;opacity:.45}}
+@keyframes reply {from{translate:-10px 3px;opacity:.45}}
+@keyframes panel-open {from{translate:0 7px;opacity:.82}}
+@keyframes nav-progress {from{transform:scaleX(.2)}to{transform:scaleX(.9)}}
+@media (prefers-reduced-motion:reduce) {
+  html:focus-within,html,body,body *,body *::before,body *::after {
+    scroll-behavior:auto!important; transition:none!important; animation:none!important;
+  }
+  body .btn:active:not(:disabled) {transform:none;}
+}
+
+/* Preserve a scroll cue above the fixed registration actions. */
+body .authx.register .authx-fields {
+  padding-block-end: 22px;
+  scroll-padding-block-end: 22px;
+  mask-image: linear-gradient(black calc(100% - 16px), transparent);
+}
+body .plan-opt :is(.plan-month-range, label.row),
+body .item-fulfillment label, body .shell .tag-options button { min-block-size:var(--hit); }
+body .plan-opt .plan-month.active { color:var(--site-on-primary); }
+body .plan-summary {scroll-margin-block-start:104px}
+body .jump-to-summary {display:none;}
+@media (min-width:901px) {
+  body .plan-detail-side {top:110px;}
+}
+@media (max-width:900px) {
+  body .jump-to-summary {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    position:sticky; bottom:max(10px,env(safe-area-inset-bottom)); z-index:2;
+    margin-top:16px; padding:10px 12px; min-height:50px; border-radius:16px;
+    background:var(--site-surface); border:1px solid var(--brand-200);
+    font-size:.9rem; color:var(--ink); box-shadow:var(--sh-sm);
+  }
+  .jump-to-summary span { display:inline-flex; align-items:center; gap:5px; color:var(--site-accent); }
+  .plan-opt :is(button,input) {scroll-margin-block-end:90px}
+}
+@media (max-width:540px) {
+  body .shell .product-row-actions .product-stock-total {flex:1 1 100%; display:flex; gap:6px; justify-content:flex-start;}
+  body .shell .product-row-actions .btn.btn-icon {flex:0 0 44px;}
+  body .shell .product-row-actions .btn {padding-inline:7px;}
+}

@@ -82,7 +82,7 @@ export function FloatingMascot() {
   if (collapsed) {
     return (
       <div className="floating-mascot floating-mascot-collapsed">
-        <button type="button" className="floating-mascot-open" onClick={toggle} aria-label="نمایش ماسکات فروش‌یار">
+        <button type="button" className="floating-mascot-open" onClick={toggle} aria-label="نمایش ماسکات سلورا">
           <BrandMascot size={30} animated={false} />
         </button>
       </div>
@@ -92,7 +92,7 @@ export function FloatingMascot() {
   return (
     <div ref={wrapRef} className="floating-mascot" aria-hidden={false}>
       {bubble && <div className="floating-mascot-bubble" role="status">{bubble}</div>}
-      <button type="button" className="floating-mascot-main" onClick={toggle} aria-label="جمع‌کردن ماسکات فروش‌یار" title="جمع‌کردن">
+      <button type="button" className="floating-mascot-main" onClick={toggle} aria-label="جمع‌کردن ماسکات سلورا" title="جمع‌کردن">
         <BrandMascot size={84} animated={!reduced} />
       </button>
     </div>

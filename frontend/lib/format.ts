@@ -49,7 +49,7 @@ export const faDate = (input: string | Date): string => {
   const date = typeof input === 'string' ? new Date(input) : input;
   if (Number.isNaN(date.getTime())) return '—';
   const { year, month, day } = toJalali(date);
-  return `${faNum(day)} ${MONTHS[month - 1]} ${faNum(year)}`;
+  return `${faNum(day)} ${MONTHS[month - 1]} ${year.toLocaleString("fa-IR", { useGrouping: false })}`;
 };
 
 /** ۵ آبان ۱۴۰۵ · ۱۴:۰۳ */

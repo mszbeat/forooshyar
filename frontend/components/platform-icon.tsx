@@ -3,7 +3,7 @@
 type Platform = 'INSTAGRAM' | 'TELEGRAM' | 'BALE' | 'RUBIKA';
 
 const ICONS: Record<Platform, string> = {
-  INSTAGRAM: '/icons/instagram.jpg',
+  INSTAGRAM: '/icons/instagram.svg',
   TELEGRAM: '/icons/telegram.svg',
   BALE: '/icons/bale.jpg',
   RUBIKA: '/icons/rubika.png',

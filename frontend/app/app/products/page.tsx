@@ -4,13 +4,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, ApiError, type Product, type Variant } from '@/lib/api';
 import { faDateTime, faNum, relativeTime, statusOfStock, toman, variantLabel } from '@/lib/format';
+import { useAuth } from '@/lib/auth';
+import { readDraft, saveDraft } from '@/lib/drafts';
 import { useRealtime } from '@/lib/realtime';
 import { EmptyState, Field, Modal, PageHeader, Segmented, SkeletonBlock, Spinner, Switch, useToast } from '@/components/ui';
 import {
   IconAlertCircle, IconBox, IconChevronDown, IconClock, IconEdit, IconMinus,
   IconPackage, IconPlus, IconRefresh, IconSearch, IconTag, IconTrash, IconUpload,
 } from '@/components/icons';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
+import { Layers, CalendarDays } from 'lucide-react';
+import { ProductFields, numericInput, readProduct, normalizeLabel, type ItemKind } from '@/components/product-fields';
 
 type Filter = 'all' | 'attention' | 'inactive' | 'services';
 
@@ -19,6 +23,7 @@ const REASONS: Record<string, string> = { sale: 'فروش', restock: 'شارژ �
 export default function ProductsPage() {
   const toast = useToast();
   const [products, setProducts] = useState<Product[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -26,8 +31,39 @@ export default function ProductsPage() {
   const [flash, setFlash] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const [newOpen, setNewOpen] = useState(false);
-  const [variantFor, setVariantFor] = useState<Product | null>(null);
+  const { shop } = useAuth();
+  const draftKey = shop ? 'seller.' + shop.id + '.new-product' : '';
+  const [newOpen, setDialogOpen] = useState(false);
+  const [initialProduct, setInitialProduct] = useState<ReturnType<typeof readProduct>>();
+  const [kind, setKind] = useState<ItemKind>('PRODUCT');
+  function setNewOpen(open: boolean) {
+    if (open) {
+      let initial;
+      try {
+        const saved = draftKey && readDraft(draftKey);
+        if (saved) {
+          const values = new FormData();
+          new URLSearchParams(saved).forEach((value,key) => values.set(key,value));
+          initial = readProduct(values);
+        }
+      } catch { /* A damaged draft must not block a new product. */ }
+      setInitialProduct(initial);
+      setKind(initial?.type ?? 'PRODUCT');
+    }
+    setDialogOpen(open);
+  }
+  function saveProductDraft(form: HTMLFormElement) {
+    if (!draftKey || busyId === 'new') return;
+    // Buttons update the controlled category/type in this turn. Read after React commits.
+    queueMicrotask(() => {
+      if (!form.isConnected) return;
+      const fields = new URLSearchParams();
+      new FormData(form).forEach((value, key) => {
+        if (typeof value === 'string') fields.set(key, value);
+      });
+      saveDraft(draftKey, fields.toString());
+    });
+  }
   const [attributesFor, setAttributesFor] = useState<Product | null>(null);
   const [bulkFor, setBulkFor] = useState<Product | null>(null);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
@@ -46,11 +82,11 @@ export default function ProductsPage() {
     }
   }, [toast]);
 
-    // رخداد زنده: هر تغییر سمت سرور (سفارش، پیام، موجودی، محصول) همین‌جا
+  // رخداد زنده: هر تغییر سمت سرور (سفارش، پیام، موجودی، محصول) همین‌جا
   // بدون رفرش بازخوانی می‌شود. فعل و انفعال پنل با خودش هم بی‌ضرر است.
   useRealtime(['product', 'stock'], () => { void load(); });
 
-useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -62,7 +98,7 @@ useEffect(() => { void load(); }, [load]);
       setExpanded(product);
       setFlash(product);
       window.setTimeout(() => {
-        document.getElementById(`product-${product}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        document.getElementById(`product-${product}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       }, 120);
     }
   }, []);
@@ -80,15 +116,14 @@ useEffect(() => { void load(); }, [load]);
     const max = Math.max(...prices);
     return min === max ? toman(min) : `${faNum(min)} تا ${faNum(max)} تومان`;
   };
-  const needsAttention = (product: Product) => product.variants.some(variant => variant.active && variant.stock <= 3);
+  const needsAttention = (product: Product) => product.type !== 'SERVICE' && product.variants.some(variant => variant.active && variant.stock <= 3);
 
   const visible = useMemo(() => {
-    const term = query.trim().toLowerCase();
+    const term = normalizeLabel(query);
     return products.filter(product => {
-      const matchQuery = !term
-        || product.title.toLowerCase().includes(term)
-        || product.category.toLowerCase().includes(term)
-        || product.variants.some(variant => (variant.sku ?? '').toLowerCase().includes(term) || variant.color.includes(term) || variant.size.includes(term));
+      const matchQuery = !term || [product.title, product.code, product.category,
+        ...product.variants.flatMap(v => [v.sku,v.color,v.size, ...Object.values(v.optionsJson??{})])]
+        .some(value => normalizeLabel(value??'').includes(term));
       if (!matchQuery) return false;
       if (filter === 'attention') return product.active && needsAttention(product);
       if (filter === 'inactive') return !product.active;
@@ -97,12 +132,13 @@ useEffect(() => { void load(); }, [load]);
     });
   }, [products, query, filter]);
 
+  const physical = useMemo(() => products.filter(p => p.type !== 'SERVICE'), [products]);
   const totals = useMemo(() => ({
     products: products.filter(product => product.active).length,
-    variants: products.reduce((sum, product) => sum + product.variants.filter(variant => variant.active).length, 0),
-    stock: products.reduce((sum, product) => sum + stockOf(product), 0),
-    value: products.reduce((sum, product) => sum + product.variants.filter(variant => variant.active).reduce((inner, variant) => inner + variant.price * variant.stock, 0), 0),
-  }), [products]);
+    variants: physical.reduce((sum, product) => sum + product.variants.filter(variant => variant.active).length, 0),
+    stock: physical.reduce((sum, product) => sum + stockOf(product), 0),
+    value: physical.reduce((sum, product) => sum + product.variants.filter(variant => variant.active).reduce((inner, variant) => inner + variant.price * variant.stock, 0), 0),
+  }), [products, physical]);
 
   async function run(id: string, action: () => Promise<unknown>, success?: string) {
     setBusyId(id);
@@ -124,56 +160,28 @@ useEffect(() => { void load(); }, [load]);
   async function submitProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const title = String(data.get('title') ?? '').trim();
-    const type = String(data.get('type') ?? 'PRODUCT') === 'SERVICE' ? 'SERVICE' as const : 'PRODUCT' as const;
-    const num = (key: string) => {
-      const raw = String(data.get(key) ?? '').trim();
-      return raw === '' ? null : Number(raw);
-    };
-    const body = {
-      title,
-      code: String(data.get('code') ?? '').trim() || null,
-      category: String(data.get('category') ?? '').trim(),
-      description: String(data.get('description') ?? '').trim(),
-      type,
-      isShippable: type === 'SERVICE' ? false : String(data.get('isShippable') ?? '') === 'on',
-      defaultPrice: num('defaultPrice'),
-      defaultStock: type === 'SERVICE' ? null : num('defaultStock'),
-      compareAtPrice: num('compareAtPrice'),
-      serviceDurationMinutes: type === 'SERVICE' ? num('serviceDurationMinutes') : null,
-      serviceRequiresBooking: type === 'SERVICE' && String(data.get('serviceRequiresBooking') ?? '') === 'on',
-      serviceCapacity: type === 'SERVICE' ? num('serviceCapacity') : null,
-    };
-    const ok = await run('new', () => api.createProduct(body),
-      type === 'SERVICE' ? 'خدمت ساخته شد؛ قیمت و ظرفیت را تنظیم کنید.' : 'محصول ساخته شد؛ حالا ویژگی‌ها و واریانت‌ها را اضافه کنید.');
-    if (ok) { setNewOpen(false); }
+    const body = readProduct(data);
+    const variants = body.type === 'PRODUCT' &&
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'variants';
+    if (busyId === 'new') return;
+    if (!body.title) { toast.error('نام کالا یا خدمت را وارد کنید.'); return; }
+    await run('new', async () => {
+      const product = await api.createProduct(body);
+      if (draftKey) saveDraft(draftKey, "");
+      setNewOpen(false);
+      setQuery('');
+      setFilter('all');
+      setExpanded(product.id);
+      if (variants) setAttributesFor({ ...product, variants: product.variants ?? [] });
+    }, body.type === 'SERVICE' ? 'خدمت ثبت شد.' : 'محصول ثبت شد.');
   }
 
-  async function submitVariant(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!variantFor) return;
-    const data = new FormData(event.currentTarget);
-    const body = {
-      sku: String(data.get('sku') ?? '').trim() || undefined,
-      size: String(data.get('size') ?? '').trim(),
-      color: String(data.get('color') ?? '').trim(),
-      price: Number(data.get('price')),
-      stock: Number(data.get('stock')),
-    };
-    const ok = await run(variantFor.id, () => api.createVariant(variantFor.id, body), 'واریانت اضافه شد.');
-    if (ok) { setVariantFor(null); setExpanded(variantFor.id); }
-  }
 
   async function submitProductEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editProduct) return;
     const data = new FormData(event.currentTarget);
-    const ok = await run(editProduct.id, () => api.updateProduct(editProduct.id, {
-      title: String(data.get('title') ?? '').trim(),
-      code: String(data.get('code') ?? '').trim() || null,
-      category: String(data.get('category') ?? '').trim(),
-      description: String(data.get('description') ?? '').trim(),
-    }), 'محصول به‌روزرسانی شد.');
+    const ok = await run(editProduct.id, () => api.updateProduct(editProduct.id, readProduct(data)), 'تغییرات ذخیره شد.');
     if (ok) setEditProduct(null);
   }
 
@@ -186,7 +194,7 @@ useEffect(() => { void load(); }, [load]);
       size: String(data.get('size') ?? '').trim(),
       color: String(data.get('color') ?? '').trim(),
       price: Number(data.get('price')),
-    }), 'واریانت ویرایش شد.');
+    }), 'تنوع ویرایش شد.');
     if (ok) setEditVariant(null);
   }
 
@@ -197,7 +205,7 @@ useEffect(() => { void load(); }, [load]);
     const amount = Math.abs(Number(data.get('amount')));
     const direction = String(data.get('direction'));
     const delta = direction === 'out' ? -amount : amount;
-    const ok = await run(stockFor.variant.id, () => api.adjustStock(stockFor.variant.id, delta, direction === 'out' ? 'manual' : 'restock'),
+    const ok = await run(stockFor.variant.id, () => api.adjustStock(stockFor.variant.id, delta, direction === 'out' ? 'manual' : 'restock', data.get('allVariants') === 'on'),
       direction === 'out' ? 'کاهش موجودی ثبت شد.' : 'موجودی شارژ شد.');
     if (ok) setStockFor(null);
   }
@@ -211,7 +219,7 @@ useEffect(() => { void load(); }, [load]);
       <PageHeader
         eyebrow="کاتالوگ"
         title="محصولات و موجودی"
-        description={`${faNum(totals.products)} محصول فعال · ${faNum(totals.variants)} واریانت · ${faNum(totals.stock)} عدد موجودی · ارزش ${toman(totals.value)}`}
+        description={`${faNum(totals.products)} محصول فعال · ${faNum(totals.variants)} تنوع · ${faNum(totals.stock)} عدد موجودی · ارزش ${toman(totals.value)}`}
         actions={
           <>
             <Link href="/app/import" className="btn btn-outline"><IconUpload size={16} />ورود گروهی</Link>
@@ -239,8 +247,8 @@ useEffect(() => { void load(); }, [load]);
             { value: 'inactive', label: 'غیرفعال' },
           ]}
         />
-        <button className="btn btn-ghost btn-sm" onClick={() => void load()} disabled={loading}>
-          <IconClock size={14} />
+        <button className="btn btn-ghost btn-sm" onClick={() => {setRefreshing(true); void load().finally(() => setRefreshing(false));}} disabled={loading || refreshing} aria-busy={refreshing}>
+          {refreshing ? <Spinner size={14} /> : <IconClock size={14} />}
           به‌روزرسانی
         </button>
       </div>
@@ -255,9 +263,7 @@ useEffect(() => { void load(); }, [load]);
             description={products.length === 0
               ? 'اولین محصول را دستی اضافه کنید یا کل کاتالوگ را از فایل اکسل بارگذاری کنید.'
               : 'عبارت جستجو یا فیلتر را تغییر دهید.'}
-            action={products.length === 0
-              ? <div className="row" style={{ justifyContent: 'center' }}><button className="btn btn-primary" onClick={() => setNewOpen(true)}><IconPlus size={16} />محصول جدید</button><Link href="/app/import" className="btn btn-outline"><IconUpload size={16} />ورود از فایل</Link></div>
-              : undefined}
+            action={products.length ? <button className="btn btn-outline" onClick={()=>{setFilter("all");setQuery("")}}>پاک کردن فیلترها</button> : undefined}
           />
         </div>
       ) : (
@@ -265,6 +271,7 @@ useEffect(() => { void load(); }, [load]);
           {visible.map(product => {
             const activeVariants = product.variants.filter(variant => variant.active);
             const stock = stockOf(product);
+            const service = product.type === 'SERVICE';
             const isOpen = expanded === product.id;
             return (
               <article
@@ -284,7 +291,7 @@ useEffect(() => { void load(); }, [load]);
                   </button>
 
                   <span className="avatar avatar-brand" style={{ width: 32, height: 32 }}>
-                    <IconTag size={15} />
+                    {service?<CalendarDays size={16}/>:<IconTag size={15} />}
                   </span>
 
                   {/* نام و موجودی کنارِ هم؛ قبلاً بلوکِ نام تمام فضای خالی را
@@ -296,15 +303,17 @@ useEffect(() => { void load(); }, [load]);
                       <strong style={{ fontSize: 'var(--fs-md)', fontWeight: 500 }}>{product.title}</strong>
                     </div>
                     <div className="small muted product-meta">
-                      {product.category || 'بدون دسته'} · {faNum(activeVariants.length)} واریانت
-                      {activeVariants.length > 0 && ` · ${priceRange(activeVariants)}`}
+                      {product.category || 'بدون دسته'}{!service && ' · ' + faNum(activeVariants.length) + ' تنوع'}
+                      {service && product.defaultPrice!=null && ' · ' + toman(product.defaultPrice)}
+                      {service && product.serviceDurationMinutes ? ' · ' + faNum(product.serviceDurationMinutes) + ' دقیقه' : null}
+                      {!service && activeVariants.length > 0 && ` · ${priceRange(activeVariants)}`}
                       {product.type === 'SERVICE' && <span className="badge b-blue product-status">خدمت</span>}
                       {!product.active && <span className="badge b-gray product-status">غیرفعال</span>}
-                      {product.active && stock === 0 && <span className="badge b-red product-status">ناموجود</span>}
-                      {product.active && stock > 0 && needsAttention(product) && <span className="badge b-amber product-status">موجودی کم</span>}
+                      {!service && product.active && stock === 0 && <span className="badge b-red product-status">ناموجود</span>}
+                      {!service && product.active && stock > 0 && needsAttention(product) && <span className="badge b-amber product-status">موجودی کم</span>}
                       {(product.postLinks?.length ?? 0) > 0 && <span className="badge b-blue product-status">لینک به پست</span>}
                     </div>
-                    {activeVariants.length > 0 && (
+                    {!service && activeVariants.length > 0 && (
                       <div className="row product-pills" style={{ gap: 5, marginTop: 6 }}>
                         {activeVariants.slice(0, 5).map(variant => (
                           <span key={variant.id} className="badge b-gray" style={{ fontWeight: 500 }}>
@@ -319,19 +328,17 @@ useEffect(() => { void load(); }, [load]);
                   <div className="row-spacer" />
 
                   <div className="row product-row-actions" style={{ gap: 6 }}>
-                    <div className="row-stat product-stock-total" aria-label={`موجودی کل ${faNum(stock)} عدد`}>
+                    {!service && <div className="row-stat product-stock-total" aria-label={`موجودی کل ${faNum(stock)} عدد`}>
                       <span className="row-stat-num">{faNum(stock)}</span>
                       <span className="small muted">عدد</span>
-                    </div>
+                    </div>}
                     <button className="btn btn-outline btn-sm" onClick={() => setEditProduct(product)} disabled={busyId === product.id}>
                       <IconEdit size={14} />ویرایش
                     </button>
-                    <button className="btn btn-soft btn-sm" onClick={() => setVariantFor(product)} disabled={busyId === product.id}>
-                      <IconPlus size={14} />سایز / رنگ
-                    </button>
+                    {!service && <>
                     <button className="btn btn-outline btn-sm" onClick={() => setAttributesFor(product)} disabled={busyId === product.id}>
-                      <IconTag size={14} />واریانت از ویژگی‌ها
-                    </button>
+                      <Layers size={15} />ساخت واریانت
+                    </button></>}
                     {product.active ? (
                       <button
                         className="btn btn-ghost btn-sm btn-icon" style={{ color: 'var(--danger)' }}
@@ -355,12 +362,17 @@ useEffect(() => { void load(); }, [load]);
                   </div>
                 </div>
 
-                {isOpen && (
+                {isOpen && service && <div className="card-foot service-info">
+                  <span>{product.description || 'بدون توضیح'}</span>
+                  <span>{product.serviceRequiresBooking ? 'با رزرو' : 'بدون نیاز به رزرو'}</span>
+                  {product.serviceRequiresBooking && product.serviceCapacity ? <span>ظرفیت هر نوبت {faNum(product.serviceCapacity)} نفر</span> : null}
+                </div>}
+                {isOpen && !service && (
                   <div className="table-wrap" style={{ borderTop: '1px solid var(--line)' }}>
                     <table className="table">
                       <thead>
                         <tr>
-                          <th>واریانت</th>
+                          <th>تنوع</th>
                           <th>کد کالا</th>
                           <th>قیمت</th>
                           <th>موجودی</th>
@@ -373,7 +385,7 @@ useEffect(() => { void load(); }, [load]);
                           <tr>
                             <td colSpan={6}>
                               <div className="small muted" style={{ padding: '10px 0' }}>
-                                هیچ واریانت فعالی ندارد. با دکمه «سایز / رنگ» اولین واریانت را اضافه کنید.
+                                هیچ تنوع فعالی ندارد. با دکمه «ساخت واریانت» اولین تنوع را اضافه کنید.
                               </div>
                             </td>
                           </tr>
@@ -410,7 +422,7 @@ useEffect(() => { void load(); }, [load]);
                                   </button>
                                   <button
                                     className="btn btn-outline btn-sm btn-icon" disabled={busy}
-                                    onClick={() => setEditVariant({ product, variant })} aria-label="ویرایش واریانت" title="ویرایش قیمت و مشخصات"
+                                    onClick={() => setEditVariant({ product, variant })} aria-label="ویرایش تنوع" title="ویرایش قیمت و مشخصات"
                                   >
                                     <IconEdit size={14} />
                                   </button>
@@ -423,7 +435,7 @@ useEffect(() => { void load(); }, [load]);
                                   <button
                                     className="btn btn-ghost btn-sm btn-icon" disabled={busy}
                                     onClick={() => setConfirmArchive({ kind: 'variant', product, variant })}
-                                    aria-label="غیرفعال‌سازی واریانت" title="غیرفعال‌سازی"
+                                    aria-label="غیرفعال‌سازی تنوع" title="غیرفعال‌سازی"
                                     style={{ color: 'var(--danger)' }}
                                   >
                                     <IconTrash size={14} />
@@ -435,33 +447,10 @@ useEffect(() => { void load(); }, [load]);
                         })}
                       </tbody>
                     </table>
-                    <div className="card-foot row-between" style={{ borderTop: '1px solid var(--line)' }}>
-                      <span className="row" style={{ gap: 6 }}>
-                        <span className="small muted">{product.description || 'بدون توضیح'}</span>
-                        {activeVariants.length > 1 && (
-                          <button className="btn btn-ghost btn-sm" onClick={() => setBulkFor(product)} disabled={busyId === product.id}>
-                            <IconEdit size={13} />عملیات گروهی
-                          </button>
-                        )}
-                      </span>
-                      {product.active ? (
-                        <button
-                          className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }}
-                          onClick={() => setConfirmArchive({ kind: 'product', product })}
-                        >
-                          <IconTrash size={14} />غیرفعال‌سازی محصول
-                        </button>
-                      ) : (
-                        <button
-                          className="btn btn-primary btn-sm"
-                          onClick={() => void run(product.id, () => api.updateProduct(product.id, { active: true }), 'محصول دوباره فعال شد.')}
-                          disabled={busyId === product.id}
-                        >
-                          {busyId === product.id ? <Spinner size={13} /> : <IconRefresh size={14} />}
-                          فعال‌سازی محصول
-                        </button>
-                      )}
-                    </div>
+                    {(product.description || activeVariants.length > 1) && <div className="card-foot row-between">
+                      {product.description && <span className="small muted">{product.description}</span>}
+                      {activeVariants.length > 1 && <button className="btn btn-ghost btn-sm" onClick={() => setBulkFor(product)} disabled={busyId === product.id}><IconEdit size={13} />عملیات گروهی</button>}
+                    </div>}
                   </div>
                 )}
               </article>
@@ -472,107 +461,63 @@ useEffect(() => { void load(); }, [load]);
 
       {/* ------------------------------------------------------------- modals */}
 
-      <Modal
-        open={newOpen} onClose={() => setNewOpen(false)} title="محصول جدید"
-        description="نام محصول را وارد کنید؛ سایز، رنگ و موجودی را در قدم بعد اضافه می‌کنید."
-        footer={<><button className="btn btn-ghost" onClick={() => setNewOpen(false)}>انصراف</button><button className="btn btn-primary" form="new-product" disabled={busyId === 'new'}>{busyId === 'new' && <Spinner size={14} />}ساخت محصول</button></>}
+      <Modal open={newOpen} onClose={() => busyId !== "new" && setNewOpen(false)} size="lg"
+        title={kind === 'SERVICE' ? 'خدمت جدید' : 'محصول جدید'}
+        footer={<div className="product-actions">
+          <button type="button" className="btn btn-ghost" disabled={busyId==='new'} onClick={()=>setNewOpen(false)}>بستن</button>
+          <button className={kind==='PRODUCT'?'btn btn-outline':'btn btn-primary'} form="new-product" value="save" disabled={busyId==='new'}>
+            {busyId==='new' && <Spinner size={14}/>}{kind==='SERVICE'?'ثبت خدمت':'ثبت محصول'}
+          </button>
+          {kind==='PRODUCT' && <button className="btn btn-primary" form="new-product" value="variants" disabled={busyId==='new'}>
+            <Layers size={17}/>ثبت و ساخت واریانت
+          </button>}
+        </div>}
       >
-        <form id="new-product" onSubmit={submitProduct} style={{ display: 'grid', gap: 14 }}>
-          <Field label="نام محصول" required htmlFor="title">
-            <input id="title" name="title" className="input" required maxLength={200} placeholder="مثلاً مانتو کتان تابستانه" autoFocus />
-          </Field>
-          <Field label="کد محصول" htmlFor="code" hint="اختیاری — برای ایمپورت گروهی و SKU خودکار استفاده می‌شود.">
-            <input id="code" name="code" className="input input-ltr" maxLength={100} placeholder="SHOE-001" />
-          </Field>
-          <Field label="نوع" htmlFor="type" hint="خدمت‌ها موجودی و ارسال ندارند؛ قیمت و ظرفیت دارند.">
-            <select id="type" name="type" className="input" defaultValue="PRODUCT">
-              <option value="PRODUCT">کالای فیزیکی</option>
-              <option value="SERVICE">خدمت</option>
-            </select>
-          </Field>
-          <Field label="دسته‌بندی" htmlFor="category" hint="اختیاری — برای جستجو و فیلتر مفید است.">
-            <input id="category" name="category" className="input" maxLength={200} placeholder="مانتو، شال، کیف…" />
-          </Field>
-          <Field label="توضیح" htmlFor="description">
-            <textarea id="description" name="description" className="textarea" maxLength={2000} placeholder="جنس، برش، نکات نگهداری…" />
-          </Field>
-          <div className="grid g-2">
-            <Field label="قیمت پیش‌فرض (تومان)" htmlFor="defaultPrice" hint="در «تولید ترکیب» در همه‌ی واریانت‌ها پیش‌پر می‌شود.">
-              <input id="defaultPrice" name="defaultPrice" type="number" min={0} max={2147483647} className="input input-ltr" placeholder="890000" />
-            </Field>
-            <Field label="موجودی پیش‌فرض" htmlFor="defaultStock">
-              <input id="defaultStock" name="defaultStock" type="number" min={0} max={2147483647} className="input input-ltr" placeholder="10" />
-            </Field>
-          </div>
-          <div className="grid g-2">
-            <Field label="قیمت قبل از تخفیف (تومان)" htmlFor="compareAtPrice">
-              <input id="compareAtPrice" name="compareAtPrice" type="number" min={0} max={2147483647} className="input input-ltr" placeholder="اختیاری" />
-            </Field>
-            <Field label="مدت خدمت (دقیقه)" htmlFor="serviceDurationMinutes" hint="فقط برای خدمت.">
-              <input id="serviceDurationMinutes" name="serviceDurationMinutes" type="number" min={1} max={100000} className="input input-ltr" placeholder="60" />
-            </Field>
-          </div>
-          <div className="row" style={{ gap: 16, flexWrap: 'wrap' }}>
-            <label className="row" style={{ gap: 6 }}>
-              <input type="checkbox" name="isShippable" defaultChecked />
-              <span className="small">قابل ارسال است</span>
-            </label>
-            <label className="row" style={{ gap: 6 }}>
-              <input type="checkbox" name="serviceRequiresBooking" />
-              <span className="small">نیاز به نوبت/رزرو دارد</span>
-            </label>
-          </div>
-          <Field label="ظرفیت هر نوبت" htmlFor="serviceCapacity" hint="فقط برای خدمتِ رزروی.">
-            <input id="serviceCapacity" name="serviceCapacity" type="number" min={1} max={100000} className="input input-ltr" placeholder="5" />
-          </Field>
+        {initialProduct && <div className="row-between plan-restored" role="status">
+          پیش‌نویس بازیابی شد
+          <button type="button" className="btn btn-ghost" disabled={busyId==='new'} onClick={()=>{
+            if(draftKey) saveDraft(draftKey, '');
+            setInitialProduct(undefined);
+            setKind('PRODUCT');
+          }}>شروع از ابتدا</button>
+        </div>}
+        <form id="new-product" onSubmit={submitProduct} className="product-fields" inert={busyId==='new'}
+          onChange={event => saveProductDraft(event.currentTarget)}
+          onClick={event => { if ((event.target as Element).closest('button')) saveProductDraft(event.currentTarget); }}>
+          <ProductFields key={initialProduct?'restored':'empty'} draft={initialProduct} products={products} kind={kind} changeKind={setKind}/>
         </form>
       </Modal>
 
-      <Modal
-        open={Boolean(variantFor)} onClose={() => setVariantFor(null)}
-        title={`افزودن سایز / رنگ`} description={variantFor?.title}
-        footer={<><button className="btn btn-ghost" onClick={() => setVariantFor(null)}>انصراف</button><button className="btn btn-primary" form="new-variant" disabled={busyId === variantFor?.id}>{busyId === variantFor?.id && <Spinner size={14} />}ثبت واریانت</button></>}
-      >
-        <form id="new-variant" onSubmit={submitVariant} style={{ display: 'grid', gap: 14 }}>
-          <div className="grid g-2">
-            <Field label="سایز" htmlFor="size"><input id="size" name="size" className="input" maxLength={200} placeholder="M / ۳۸ / Free" /></Field>
-            <Field label="رنگ" htmlFor="color"><input id="color" name="color" className="input" maxLength={200} placeholder="مشکی، کرم…" /></Field>
-          </div>
-          <div className="grid g-2">
-            <Field label="قیمت (تومان)" required htmlFor="price"><input id="price" name="price" type="number" min={0} max={2147483647} className="input input-ltr" required placeholder="890000" /></Field>
-            <Field label="موجودی اولیه" required htmlFor="stock"><input id="stock" name="stock" type="number" min={0} max={2147483647} className="input input-ltr" required defaultValue={0} /></Field>
-          </div>
-          <Field label="کد کالا (SKU)" htmlFor="sku" hint="اختیاری و در هر فروشگاه یکتا است.">
-            <input id="sku" name="sku" className="input input-ltr" maxLength={200} placeholder="MN-KTN-M-KRM" />
-          </Field>
-        </form>
-      </Modal>
+
 
       <Modal
-        open={Boolean(editProduct)} onClose={() => setEditProduct(null)} title="ویرایش محصول"
+        open={Boolean(editProduct)} size="lg" onClose={() => setEditProduct(null)} title={editProduct?.type === 'SERVICE' ? 'ویرایش خدمت' : 'ویرایش محصول'}
         footer={<><button className="btn btn-ghost" onClick={() => setEditProduct(null)}>انصراف</button><button className="btn btn-primary" form="edit-product" disabled={busyId === editProduct?.id}>{busyId === editProduct?.id && <Spinner size={14} />}ذخیره تغییرات</button></>}
       >
         {editProduct && (
-          <form id="edit-product" onSubmit={submitProductEdit} style={{ display: 'grid', gap: 14 }}>
-            <Field label="نام محصول" required htmlFor="ep-title">
-              <input id="ep-title" name="title" className="input" required maxLength={200} defaultValue={editProduct.title} />
-            </Field>
-            <Field label="کد محصول" htmlFor="ep-code">
-              <input id="ep-code" name="code" className="input input-ltr" maxLength={100} defaultValue={editProduct.code ?? ''} />
-            </Field>
+          <form id="edit-product" onSubmit={submitProductEdit} className="product-fields">
+            <ProductFields key={editProduct.id} products={products} item={editProduct} kind={editProduct.type??'PRODUCT'}/>
             <PostLinks productId={editProduct.id} />
-            <Field label="دسته‌بندی" htmlFor="ep-category">
-              <input id="ep-category" name="category" className="input" maxLength={200} defaultValue={editProduct.category} />
-            </Field>
-            <Field label="توضیح" htmlFor="ep-desc">
-              <textarea id="ep-desc" name="description" className="textarea" maxLength={2000} defaultValue={editProduct.description} />
-            </Field>
             <div className="row-between" style={{ borderTop: '1px solid var(--line)', paddingTop: 14 }}>
               <Switch
-                label="محصول فعال باشد" checked={editProduct.active}
+                label={editProduct.type==='SERVICE'?'خدمت فعال باشد':'محصول فعال باشد'} checked={editProduct.active}
+                disabled={busyId === editProduct.id}
                 onChange={async next => {
-                  await run(editProduct.id, () => api.updateProduct(editProduct.id, { active: next }), next ? 'محصول فعال شد.' : 'محصول غیرفعال شد.');
-                  setEditProduct(current => (current ? { ...current, active: next } : current));
+                  const { id, active } = editProduct;
+                  if (busyId) return;
+                  // Only the switch is speculative. Keep server totals until confirmed.
+                  setBusyId(id);
+                  setEditProduct({ ...editProduct, active: next });
+                  try {
+                    await api.updateProduct(id, { active: next });
+                    setProducts(rows => rows.map(row => row.id === id ? { ...row, active: next } : row));
+                    toast.success(next ? 'محصول فعال شد.' : 'محصول غیرفعال شد.');
+                  } catch (problem) {
+                    setEditProduct(current => current?.id === id ? { ...current, active } : current);
+                    toast.error('تغییر وضعیت ذخیره نشد', problem instanceof ApiError ? problem.message : undefined);
+                  } finally {
+                    setBusyId(null);
+                  }
                 }}
               />
             </div>
@@ -581,14 +526,14 @@ useEffect(() => { void load(); }, [load]);
       </Modal>
 
       <Modal
-        open={Boolean(editVariant)} onClose={() => setEditVariant(null)} title="ویرایش واریانت"
+        open={Boolean(editVariant)} onClose={() => setEditVariant(null)} title="ویرایش تنوع"
         description={editVariant ? `${editVariant.product.title} — ${variantLabel(editVariant.variant)}` : undefined}
         footer={<><button className="btn btn-ghost" onClick={() => setEditVariant(null)}>انصراف</button><button className="btn btn-primary" form="edit-variant" disabled={busyId === editVariant?.variant.id}>{busyId === editVariant?.variant.id && <Spinner size={14} />}ذخیره</button></>}
       >
         {editVariant && (
           <form id="edit-variant" onSubmit={submitVariantEdit} style={{ display: 'grid', gap: 14 }}>
             <Field label="قیمت (تومان)" required htmlFor="ev-price">
-              <input id="ev-price" name="price" type="number" min={0} max={2147483647} className="input input-ltr" required defaultValue={editVariant.variant.price} />
+              <input id="ev-price" name="price" type="text" inputMode="numeric" onInput={numericInput} maxLength={24} min={0} max={2147483647} className="input input-ltr" required defaultValue={editVariant.variant.price} />
             </Field>
             <div className="grid g-2">
               <Field label="سایز" htmlFor="ev-size"><input id="ev-size" name="size" className="input" maxLength={200} defaultValue={editVariant.variant.size} /></Field>
@@ -613,8 +558,9 @@ useEffect(() => { void load(); }, [load]);
             </select>
           </Field>
           <Field label="تعداد" required htmlFor="amount" hint="هر تغییر همراه با دلیل در دفتر گردش ثبت می‌شود.">
-            <input id="amount" name="amount" type="number" min={1} max={2147483647} className="input input-ltr" required defaultValue={1} />
+            <input id="amount" name="amount" type="text" inputMode="numeric" onInput={numericInput} maxLength={24} min={1} max={2147483647} className="input input-ltr" required defaultValue={1} />
           </Field>
+          {stockFor && stockFor.product.variants.filter(v=>v.active).length > 1 && <label className="row"><input type="checkbox" name="allVariants"/> اعمال همین تغییر به همه واریانت‌های فعال محصول</label>}
         </form>
       </Modal>
 
@@ -622,7 +568,7 @@ useEffect(() => { void load(); }, [load]);
         <AttributesModal
           product={attributesFor}
           onClose={() => setAttributesFor(null)}
-          onSaved={() => { setAttributesFor(null); void load(); }}
+          onSaved={() => { setExpanded(attributesFor.id); setAttributesFor(null); void load(); }}
         />
       )}
 
@@ -643,7 +589,7 @@ useEffect(() => { void load(); }, [load]);
 
       <Modal
         open={Boolean(confirmArchive)} onClose={() => setConfirmArchive(null)}
-        title={confirmArchive?.kind === 'product' ? 'غیرفعال‌سازی محصول' : 'غیرفعال‌سازی واریانت'}
+        title={confirmArchive?.kind === 'product' ? 'غیرفعال‌سازی محصول' : 'غیرفعال‌سازی تنوع'}
         description="این عملیات داده‌ها را حذف نمی‌کند؛ فقط از پاسخ‌های خودکار و فهرست فروش کنار می‌رود."
         footer={
           <>
@@ -656,7 +602,7 @@ useEffect(() => { void load(); }, [load]);
                 const variant = target.variant;
                 setConfirmArchive(null);
                 if (target.kind === 'product') await run(target.product.id, () => api.archiveProduct(target.product.id), 'محصول غیرفعال شد.');
-                else if (variant) await run(variant.id, () => api.archiveVariant(variant.id), 'واریانت غیرفعال شد.');
+                else if (variant) await run(variant.id, () => api.archiveVariant(variant.id), 'تنوع غیرفعال شد.');
               }}
             >
               <IconTrash size={15} />
@@ -670,7 +616,7 @@ useEffect(() => { void load(); }, [load]);
           <span>
             {confirmArchive?.kind === 'product'
               ? `محصول «${confirmArchive.product.title}» غیرفعال می‌شود و دیگر در پاسخ‌های خودکار استفاده نخواهد شد.`
-              : `واریانت «${confirmArchive?.variant ? variantLabel(confirmArchive.variant) : ''}» غیرفعال می‌شود.`}
+              : `تنوع «${confirmArchive?.variant ? variantLabel(confirmArchive.variant) : ''}» غیرفعال می‌شود.`}
           </span>
         </div>
       </Modal>
@@ -691,7 +637,7 @@ function comboKeyOf(options: Record<string, string>): string {
 function AttributesModal({ product, onClose, onSaved }: { product: Product; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const [drafts, setDrafts] = useState<AttrDraft[]>(() =>
-    (product.attributes ?? []).map(attr => ({ name: attr.name, values: attr.values.map(v => v.value) })),
+    !product.attributes?.length ? [{ name:'رنگ',values:[] }, { name:'سایز',values:[] }] : product.attributes.map(attr => ({ name: attr.name, values: attr.values.map(v => v.value) })),
   );
   const [suggestions, setSuggestions] = useState<{ names: string[]; valuesByName: Record<string, string[]> } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -725,8 +671,9 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
   })();
 
   // ترکیب‌های مرتب: ضرب دکارتی ویژگی‌ها (مثل رنگ × سایز → مشکی/M، مشکی/L، آبی/M، آبی/L).
+  const totalCombos = cleaned.length ? cleaned.reduce((n,attr)=> n*attr.values.length,1) : 0;
   const preview = useMemo(() => {
-    if (cleaned.length === 0) return [] as Record<string, string>[];
+    if (!totalCombos || totalCombos>100) return [] as Record<string, string>[];
     let combos: Record<string, string>[] = [{}];
     for (const attr of cleaned) {
       const next: Record<string, string>[] = [];
@@ -738,6 +685,9 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
     return combos;
   }, [drafts]);
 
+  const existing = useMemo(() => new Map(product.variants
+    .filter(v=>v.active && v.optionsJson && Object.keys(v.optionsJson).length)
+    .map(v=>[comboKeyOf(v.optionsJson!),{price:v.price,stock:v.stock}])),[product.variants]);
   const defaultPrice = product.defaultPrice ?? 0;
   const defaultStock = product.defaultStock ?? 0;
 
@@ -745,12 +695,12 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
   const rows: DraftRow[] = useMemo(() => preview
     .map(combo => {
       const key = comboKeyOf(combo);
-      const edit = edits[key];
+      const edit = edits[key] ?? existing.get(key);
       return { key, options: combo, price: edit?.price ?? defaultPrice, stock: edit?.stock ?? defaultStock };
     })
-    .filter(row => !removed.has(row.key)), [preview, edits, removed, defaultPrice, defaultStock]);
+    .filter(row => !removed.has(row.key)), [preview, edits, removed, defaultPrice, defaultStock, existing]);
 
-  const totalCombos = preview.length;
+
 
   function updateDraft(index: number, patch: Partial<AttrDraft>) {
     setDrafts(current => current.map((draft, i) => (i === index ? { ...draft, ...patch } : draft)));
@@ -758,7 +708,7 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
 
   function updateRow(key: string, patch: { price?: number; stock?: number }) {
     setEdits(current => {
-      const base = current[key] ?? { price: defaultPrice, stock: defaultStock };
+      const base = current[key] ?? existing.get(key) ?? { price: defaultPrice, stock: defaultStock };
       return { ...current, [key]: { ...base, ...patch } };
     });
   }
@@ -770,10 +720,13 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
   /** ثبت دسته‌ای: ویژگی‌ها ذخیره می‌شوند و هر ردیف با قیمت/موجودیِ خودش ثبت می‌شود. */
   async function registerVariants() {
     if (cleaned.length === 0) { toast.error('حداقل یک ویژگی با حداقل یک مقدار لازم است.'); return; }
+    if (cleaned.some(attr=>attr.values.length>50 || attr.values.some(v=>v.length>200))) {
+      toast.error('برای هر ویژگی حداکثر ۵۰ مقدار با طول حداکثر ۲۰۰ حرف وارد کنید.');return;
+    }
     if (totalCombos > 100) { toast.error(`تعداد ترکیب‌ها (${faNum(totalCombos)}) از سقف ۱۰۰ گذشته است.`); return; }
-    if (rows.length === 0) { toast.error('همه‌ی ترکیب‌ها حذف شده‌اند؛ دست‌کم یک واریانت لازم است.'); return; }
-    if (rows.some(row => !Number.isInteger(row.price) || row.price < 0 || !Number.isInteger(row.stock) || row.stock < 0)) {
-      toast.error('قیمت و موجودی هر واریانت باید عدد صحیح نامنفی باشد.');
+    if (rows.length === 0) { toast.error('همه‌ی ترکیب‌ها حذف شده‌اند؛ دست‌کم یک تنوع لازم است.'); return; }
+    if (rows.some(row => !Number.isInteger(row.price) || row.price < 0 || !Number.isInteger(row.stock) || row.stock < 0 || row.price > 2147483647 || row.stock > 2147483647)) {
+      toast.error('قیمت و موجودی باید عدد صحیح بین صفر و ۲٬۱۴۷٬۴۸۳٬۶۴۷ باشد.');
       return;
     }
     setBusy(true);
@@ -782,10 +735,10 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
         attributes: cleaned,
         variants: rows.map(row => ({ options: row.options, price: row.price, stock: row.stock })),
       });
-      toast.success(`واریانت‌ها ثبت شدند: ${faNum(result.created)} جدید، ${faNum(result.updated)} به‌روز شد.`);
+      toast.success(`تنوع‌ها ثبت شدند: ${faNum(result.created)} جدید، ${faNum(result.updated)} به‌روز شد.`);
       onSaved();
     } catch (problem) {
-      toast.error('ثبت واریانت‌ها انجام نشد', problem instanceof ApiError ? problem.message : undefined);
+      toast.error('ثبت تنوع‌ها انجام نشد', problem instanceof ApiError ? problem.message : undefined);
     } finally {
       setBusy(false);
     }
@@ -793,27 +746,24 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
 
   return (
     <Modal
-      open onClose={onClose} size="wide" title="ساخت واریانت از ویژگی‌ها"
-      description={`${product.title} — ویژگی‌ها را بنویسید (مثل رنگ و سایز)؛ ترکیب‌ها به ترتیب ساخته می‌شوند و قیمت/موجودی هر کدام را می‌توانید جدا تغییر دهید.`}
+      open onClose={onClose} size="wide" title="ساخت واریانت"
+      description={`${product.title} · مقدارها را با ویرگول جدا کنید تا ترکیب‌ها ساخته شوند.`}
       footer={
         <>
           <button className="btn btn-ghost" onClick={onClose}>انصراف</button>
           <button className="btn btn-primary" onClick={() => void registerVariants()} disabled={busy || cleaned.length === 0 || totalCombos > 100 || rows.length === 0}>
-            {busy && <Spinner size={14} />}ثبت وارینت‌ها ({faNum(rows.length)})
+            {busy && <Spinner size={14} />}ثبت واریانت‌ها ({faNum(rows.length)})
           </button>
         </>
       }
     >
       <div className="stack">
-        <div className="small muted" style={{ lineHeight: 1.9 }}>
-          <strong>قدم ۱:</strong> هر ویژگی را با نام و مقدارهایش بنویسید. <strong>قدم ۲:</strong> ترکیب‌های مرتب را پایین ببینید و قیمت/موجودی هر کدام را در صورت نیاز تغییر دهید. <strong>قدم ۳:</strong> «ثبت وارینت‌ها» را بزنید.
-        </div>
         {drafts.map((draft, index) => (
-          <div key={index} className="card card-pad" style={{ display: 'grid', gap: 10 }}>
+          <div key={index} className="card card-pad attr-preview" style={{ display: 'grid', gap: 10 }}>
             <div className="row" style={{ gap: 8 }}>
               <input
                 className="input" style={{ maxWidth: 220 }} placeholder="نام ویژگی (رنگ، سایز، جنس…)"
-                value={draft.name} list={suggestions ? 'attr-names' : undefined}
+                value={draft.name} maxLength={200} list={suggestions ? 'attr-names' : undefined}
                 onChange={event => updateDraft(index, { name: event.target.value })}
                 aria-label={`نام ویژگی ${faNum(index + 1)}`}
               />
@@ -823,12 +773,12 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
             </div>
             <input
               className="input" placeholder="مقادیر را با کاما جدا کنید: مشکی، قهوه‌ای"
-              value={draft.values.join('، ')}
-              list={suggestions && draft.name ? 'attr-values' : undefined}
-              onChange={event => updateDraft(index, { values: event.target.value.split(/[،,]/).map(v => v.trim()) })}
+              value={draft.values.join('،')}
+              maxLength={2000}
+              onChange={event => updateDraft(index, { values: event.target.value.split(/[،,]/) })}
               aria-label={`مقادیر ویژگی ${draft.name || faNum(index + 1)}`}
             />
-            {suggestions && draft.name && suggestions.valuesByName[draft.name] && (
+            {suggestions && draft.name && Object.hasOwn(suggestions.valuesByName,draft.name) && (
               <div className="row" style={{ gap: 5, flexWrap: 'wrap' }}>
                 {suggestions.valuesByName[draft.name].map(value => (
                   <button key={value} type="button" className="badge b-gray" style={{ cursor: 'pointer' }} onClick={() => updateDraft(index, { values: [...new Set([...draft.values.filter(Boolean), value])] })}>
@@ -844,38 +794,38 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
             {suggestions.names.map(name => <option key={name} value={name} />)}
           </datalist>
         )}
-        <button className="btn btn-outline btn-sm" onClick={() => setDrafts(current => [...current, { name: '', values: [] }])}>
+        <button className="btn btn-outline btn-sm" disabled={drafts.length>=10} onClick={() => setDrafts(current => [...current, { name: '', values: [] }])}>
           <IconPlus size={14} />افزودن ویژگی
         </button>
 
         {cleaned.length > 0 && (
           <div className="card card-pad" style={{ display: 'grid', gap: 8 }}>
             <div className="row-between">
-              <strong style={{ fontSize: 'var(--fs-sm)' }}>پیش‌نویس واریانت‌ها ({faNum(rows.length)} واریانت)</strong>
+              <strong style={{ fontSize: 'var(--fs-sm)' }}>پیش‌نویس تنوع‌ها ({faNum(rows.length)} تنوع)</strong>
               <span className="small muted">پیش‌فرض قیمت و موجودی از محصول گرفته شده و برای هر ردیف قابل تغییر است</span>
             </div>
             <div style={{ display: 'grid', gap: 6, maxHeight: 260, overflowY: 'auto' }}>
               {rows.slice(0, 100).map(row => (
-                <div key={row.key} className="row" style={{ gap: 8, alignItems: 'center', borderBottom: '1px dashed var(--line)', paddingBottom: 6 }}>
+                <div key={row.key} className="row variant-line" style={{ gap: 8, alignItems: 'center', borderBottom: '1px dashed var(--line)', paddingBottom: 6 }}>
                   <span className="badge b-blue" style={{ fontWeight: 500, flex: '1 1 auto', minWidth: 0 }}>
                     {Object.entries(row.options).map(([k, v]) => `${k}: ${v}`).join(' · ')}
                   </span>
                   <label className="small muted" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     قیمت
                     <input
-                      className="input input-ltr" type="number" min={0} step={1} style={{ width: 110 }}
+                      className="input input-ltr" type="text" inputMode="numeric" onInput={numericInput} maxLength={24} min={0} max={2147483647} step={1} style={{ width: 110 }}
                       value={row.price}
                       onChange={event => updateRow(row.key, { price: Number(event.target.value) })}
-                      aria-label={`قیمت واریانت ${Object.values(row.options).join(' ')}`}
+                      aria-label={`قیمت تنوع ${Object.values(row.options).join(' ')}`}
                     />
                   </label>
                   <label className="small muted" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     موجودی
                     <input
-                      className="input input-ltr" type="number" min={0} step={1} style={{ width: 80 }}
+                      className="input input-ltr" type="text" inputMode="numeric" onInput={numericInput} maxLength={24} min={0} max={2147483647} step={1} style={{ width: 80 }}
                       value={row.stock}
                       onChange={event => updateRow(row.key, { stock: Number(event.target.value) })}
-                      aria-label={`موجودی واریانت ${Object.values(row.options).join(' ')}`}
+                      aria-label={`موجودی تنوع ${Object.values(row.options).join(' ')}`}
                     />
                   </label>
                   <button className="btn btn-ghost btn-sm" onClick={() => removeRow(row.key)} aria-label="حذف این ترکیب از پیش‌نویس">
@@ -895,7 +845,7 @@ function AttributesModal({ product, onClose, onSaved }: { product: Product; onCl
         )}
         <div className="alert alert-info">
           <IconAlertCircle />
-          <span>حداکثر ۱۰۰ واریانت ثبت می‌شود. ترکیب‌هایی که قبلاً ثبت شده‌اند با قیمت و موجودی همین پیش‌نویس به‌روز می‌شوند. همین ویژگی‌ها را می‌توانید از فایل اکسل هم وارد کنید (ستون‌های <span dir="ltr">attribute_N/value_N</span>).</span>
+          <span>حداکثر ۱۰۰ تنوع ثبت می‌شود. ترکیب‌هایی که قبلاً ثبت شده‌اند با قیمت و موجودی همین پیش‌نویس به‌روز می‌شوند. </span>
         </div>
       </div>
     </Modal>
@@ -973,7 +923,7 @@ function BulkModal({ product, onClose, onSaved }: { product: Product; onClose: (
     setBusy(true);
     try {
       const result = await api.bulkVariants(product.id, body);
-      toast.success(`${faNum(result.updated)} واریانت به‌روزرسانی شد.`);
+      toast.success(`${faNum(result.updated)} تنوع به‌روزرسانی شد.`);
       onSaved();
     } catch (problem) {
       toast.error('عملیات گروهی انجام نشد', problem instanceof ApiError ? problem.message : undefined);
@@ -984,13 +934,13 @@ function BulkModal({ product, onClose, onSaved }: { product: Product; onClose: (
 
   return (
     <Modal
-      open onClose={onClose} size="lg" title="عملیات گروهی روی واریانت‌ها"
-      description={`${product.title} — اگر واریانتی را انتخاب نکنید، روی همه اعمال می‌شود.`}
+      open onClose={onClose} size="lg" title="عملیات گروهی روی تنوع‌ها"
+      description={`${product.title} — اگر تنوعی را انتخاب نکنید، روی همه اعمال می‌شود.`}
       footer={
         <>
           <button className="btn btn-ghost" onClick={onClose}>انصراف</button>
           <button className="btn btn-primary" onClick={() => void apply()} disabled={busy}>
-            {busy && <Spinner size={14} />}اعمال روی {faNum(selected.size > 0 ? selected.size : variants.length)} واریانت
+            {busy && <Spinner size={14} />}اعمال روی {faNum(selected.size > 0 ? selected.size : variants.length)} تنوع
           </button>
         </>
       }
@@ -1060,7 +1010,7 @@ function MovementsModal({ target, onClose }: { target: { product: Product; varia
       {error && <div className="alert alert-error"><IconAlertCircle /><span>{error}</span></div>}
       {!rows && !error && <div className="stack">{<SkeletonBlock height={54} />}<SkeletonBlock height={54} /></div>}
       {rows && rows.length === 0 && (
-        <EmptyState icon={<IconClock />} title="گردشی ثبت نشده" description="هنوز هیچ تغییر موجودی برای این واریانت ثبت نشده است." />
+        <EmptyState icon={<IconClock />} title="گردشی ثبت نشده" description="هنوز هیچ تغییر موجودی برای این تنوع ثبت نشده است." />
       )}
       {rows && rows.length > 0 && (
         <div className="list" style={{ margin: '0 calc(-1 * var(--sp-5))' }}>

@@ -1,3 +1,4 @@
+import { localMobile } from '../common/local-input';
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
@@ -22,9 +23,8 @@ import { AuditService } from '../logging/audit.service';
  */
 
 export function normalizePhone(raw: string) {
-  const s = raw.trim().replace(/[\s()\-\u200c\u200f]/g, '');
-  if (/^09\d{9}$/u.test(s)) return `+98${s.slice(1)}`;
-  if (/^\+989\d{9}$/u.test(s)) return s;
+  const local = localMobile(raw);
+  if (local) return `+98${local.slice(1)}`;
   throw new Error('شماره موبایل معتبر نیست.');
 }
 
@@ -95,7 +95,7 @@ export class SmsService {
       return this.sendOtpViaTemplate(phone, code, category, shopId);
     }
     if (this.configured && this.senderNumber) {
-      return this.send(phone, `کد تأیید فروش‌یار: ${code}`, category, shopId);
+      return this.send(phone, `کد تأیید سلورا: ${code}`, category, shopId);
     }
     this.logger.log(`[MOCK SMS] ${category} ${this.mask(phone)}${process.env.NODE_ENV !== 'production' ? ` code=${code}` : ''}`);
     this.audit.record({ action: 'sms.mock_sent', entity: 'sms', shopId, meta: { category, phone: this.mask(phone) } });

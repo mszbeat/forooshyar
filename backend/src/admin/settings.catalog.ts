@@ -168,7 +168,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'TELEGRAM_TIMEOUT_MS', group: 'telegram', label: 'سقف زمان انتظار (میلی‌ثانیه)', kind: 'number', fallback: '10000', min: 1000, max: 60000 },
   {
     key: 'PUBLIC_API_URL', group: 'telegram', label: 'آدرس عمومی API', kind: 'url', optional: true,
-    placeholder: 'https://forooshyar-api.onrender.com',
+    placeholder: 'https://api.example.com',
     hint: 'برای ساختن نشانی webhook لازم است؛ اگر خالی باشد از هدرهای درخواست حدس زده می‌شود.',
   },
 
@@ -194,11 +194,11 @@ export const SETTINGS: SettingDef[] = [
   },
   {
     key: 'BALE_BOT_USERNAME', group: 'messengers', label: 'نام کاربری بات بله', kind: 'text', optional: true,
-    placeholder: 'forooshyar_bot', hint: 'برای ساختن لینک فروشگاه مشتریان (ble.ir/<username>?start=<code>).',
+    placeholder: 'your_bot_username', hint: 'برای ساختن لینک فروشگاه مشتریان (ble.ir/<username>?start=<code>).',
   },
   {
     key: 'RUBIKA_BOT_USERNAME', group: 'messengers', label: 'نام کاربری بات روبیکا', kind: 'text', optional: true,
-    placeholder: 'forooshyar_bot', hint: 'برای ساختن لینک فروشگاه مشتریان (rubika.ir/<username>?start=<code>).',
+    placeholder: 'your_bot_username', hint: 'برای ساختن لینک فروشگاه مشتریان (rubika.ir/<username>?start=<code>).',
   },
 
   // --------------------------------------------------------------------- پرداخت

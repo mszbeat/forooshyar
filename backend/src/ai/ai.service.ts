@@ -1,3 +1,4 @@
+import { normalizeModelBase, openRouterBase, probeFailure, textChatModel } from './text-model';
 import { Injectable, Logger } from '@nestjs/common';
 
 /**
@@ -25,10 +26,16 @@ import { Injectable, Logger } from '@nestjs/common';
 @Injectable()
 export class AiService {
   private readonly logger = new Logger('Ai');
-  private readonly failures = { count: 0, blockedUntil: 0 };
+  private readonly failures = { count: 0, blockedUntil: 0, route: '' };
+  private syncRoute() {
+    // A changed model/key must not inherit the previous model's open breaker.
+    const route = [this.provider, this.model, this.apiKey].join('\0');
+    if (this.failures.route !== route) Object.assign(this.failures, { route, count: 0, blockedUntil: 0 });
+  }
 
   get enabled(): boolean {
-    return this.flag() && Boolean(this.apiKey);
+    this.syncRoute();
+    return this.flag() && Boolean(this.apiKey) && textChatModel({ id: this.model });
   }
 
   get model(): string {
@@ -36,18 +43,19 @@ export class AiService {
   }
 
   get provider(): string {
-    return (process.env.AI_BASE_URL ?? 'https://api.openai.com/v1').trim();
+    return normalizeModelBase(process.env.AI_BASE_URL ?? 'https://api.openai.com/v1');
   }
 
   /** برای پنل: چه چیزی وصل است و آیا الان قابل استفاده است. */
   status() {
+    this.syncRoute();
     const breakerOpen = Date.now() < this.failures.blockedUntil;
     return {
       enabled: this.enabled,
       ready: this.enabled && !breakerOpen,
       model: this.model,
       provider: this.provider.replace(/\/+$/, ''),
-      reason: !this.flag()
+      reason: !textChatModel({id:this.model}) ? 'unsupported_text_model' : !this.flag()
         ? 'ai_disabled'
         : !this.apiKey
           ? 'missing_api_key'
@@ -83,6 +91,8 @@ export class AiService {
           model: this.model,
           temperature: options?.temperature ?? Number(process.env.AI_TEMPERATURE ?? 0.3),
           max_tokens: options?.maxTokens ?? Number(process.env.AI_MAX_OUTPUT_TOKENS ?? 400),
+          stream:false,
+          ...(openRouterBase(this.provider) ? {modalities:['text']} : {}),
           messages: [
             { role: 'system', content: system },
             { role: 'user', content: user },
@@ -93,7 +103,7 @@ export class AiService {
 
       if (!response.ok) {
         const body = await response.text().catch(() => '');
-        this.logger.warn(`مدل پاسخ نداد (${response.status}): ${body.slice(0, 160)}`);
+        this.logger.warn(`مدل پاسخ نداد (${response.status}): ${probeFailure(response.status, body)}`);
         this.trip();
         return null;
       }
@@ -162,7 +172,7 @@ export class AiService {
 
       if (!response.ok) {
         const body = await response.text().catch(() => '');
-        this.logger.warn(`مدل بینایی پاسخ نداد (${response.status}): ${body.slice(0, 160)}`);
+        this.logger.warn(`مدل بینایی پاسخ نداد (${response.status}): ${probeFailure(response.status, body)}`);
         this.trip();
         return null;
       }
@@ -200,8 +210,9 @@ export class AiService {
     // مقدارهای پیش‌نویس پنل (ذخیره‌نشده) هم آزمون می‌شوند تا ادمین مجبور نباشد
     // اول ذخیره کند و بعد بفهمد مدل یا کلید اشتباه است.
     const model = (overrides.model ?? this.model).trim();
-    const provider = (overrides.baseUrl ?? this.provider).trim();
-    const apiKey = (overrides.apiKey ?? this.apiKey).trim();
+    const provider = normalizeModelBase(overrides.baseUrl ?? this.provider);
+    const apiKey = (overrides.apiKey ?? (provider === this.provider ? this.apiKey : '')).trim();
+    if (!textChatModel({ id: model })) return { ok: false, latencyMs: 0, model, provider, status: 400, error: 'HTTP 400: این مدل برای گفت‌وگوی متنی مناسب نیست؛ یک مدل متنی انتخاب کنید.' };
     if (!apiKey) return { ok: false, latencyMs: 0, model, provider, error: 'کلید API تنظیم نشده است.' };
     const started = Date.now();
     try {
@@ -210,8 +221,9 @@ export class AiService {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({
           model,
-          temperature: 0,
-          max_tokens: 32,
+          max_tokens: 256,
+          stream: false,
+          ...(openRouterBase(provider) ? { modalities: ['text'] } : {}),
           messages: [
             { role: 'system', content: 'پاسخ را فقط با یک جمله‌ی کوتاه فارسی بده.' },
             { role: 'user', content: 'بگو: اتصال برقرار است.' },
@@ -222,13 +234,17 @@ export class AiService {
       const latencyMs = Date.now() - started;
       const raw = await response.text();
       if (!response.ok) {
-        return { ok: false, latencyMs, model, provider, status: response.status, error: `HTTP ${response.status}: ${raw.slice(0, 300)}` };
+        return { ok: false, latencyMs, model, provider, status: response.status, error: `HTTP ${response.status}: ${probeFailure(response.status, raw)}` };
       }
-      const data = JSON.parse(raw) as { choices?: { message?: { content?: string } }[] };
-      const sample = data.choices?.[0]?.message?.content?.trim() ?? '';
-      return { ok: Boolean(sample), latencyMs, model, provider, sample, ...(sample ? {} : { error: 'پاسخ خالی برگشت.' }) };
+      const data = JSON.parse(raw) as { error?: { code?: number; message?: string }; choices?: { message?: { content?: string }; finish_reason?: string }[] };
+      if (data.error) {
+        const status = Number(data.error.code) || 502;
+        return {ok:false, latencyMs, model, provider, status, error: `HTTP ${status}: ${probeFailure(status, raw)}`};
+      }
+      const sample = typeof data.choices?.[0]?.message?.content === 'string' ? data.choices[0].message.content.trim() : '';
+      return { ok: Boolean(sample), latencyMs, model, provider, sample, ...(sample ? {} : { error: 'مدل پاسخ متنی برنگرداند. ممکن است مدل استدلالی به بودجه بیشتری نیاز داشته باشد؛ مدل گفت‌وگویی دیگری را امتحان کنید.' }) };
     } catch (error) {
-      return { ok: false, latencyMs: Date.now() - started, model, provider, error: error instanceof Error ? error.message : 'خطای نامشخص' };
+      return { ok: false, latencyMs: Date.now() - started, model, provider, error: error instanceof Error && /Timeout|Abort/.test(error.name) ? 'زمان انتظار برای مدل تمام شد.' : 'ارتباط با درگاه برقرار نشد یا پاسخ نامعتبر بود.' };
     }
   }
 

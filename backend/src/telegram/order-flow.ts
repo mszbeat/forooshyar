@@ -1,3 +1,4 @@
+import { latinDigits, localMobile } from '../common/local-input';
 import { findCity, findProvince, PROVINCES, type Province } from '../geo/iran-geo';
 import type { BotButton, BotReply } from './brain';
 
@@ -62,6 +63,8 @@ export type OrderDraft = {
   items?: { title: string; spec: string; price: number; quantity: number }[];
   shippingCost?: number;
   total?: number;
+  discountCode?: string;
+  couponDiscount?: number;
   name?: string;
   phone?: string;
   province?: string;
@@ -92,27 +95,23 @@ const fa = (value: number) => value.toLocaleString('fa-IR');
 
 /** ارقام فارسی/عربی → لاتین، و یکدست‌کردن جداکننده‌ها. */
 export function toLatinDigits(input: string): string {
-  return input
-    .replace(/[۰-۹]/g, char => String(char.charCodeAt(0) - 1776))
-    .replace(/[٠-٩]/g, char => String(char.charCodeAt(0) - 1632))
-    .replace(/\s+/g, '');
+  return latinDigits(input).replace(/\s+/g, '');
 }
 
-/** موبایل ایرانی: ۰۹۱۲۳۴۵۶۷۸۹ / +98912… / 0098912… */
-export function normalizePhone(input: string): string | null {
-  let digits = toLatinDigits(input).replace(/[()-]/g, '');
-  if (digits.startsWith('+98')) digits = `0${digits.slice(3)}`;
-  else if (digits.startsWith('0098')) digits = `0${digits.slice(4)}`;
-  else if (digits.startsWith('98') && digits.length === 12) digits = `0${digits.slice(2)}`;
-  else if (digits.startsWith('9') && digits.length === 10) digits = `0${digits}`;
-  return /^09\d{9}$/.test(digits) ? digits : null;
-}
+export const normalizePhone = localMobile;
 
 /** کد پستی ایران ۱۰ رقم است و با صفر شروع نمی‌شود؛ خالی هم مجاز است. */
 export function normalizePostalCode(input: string): string | null {
   const digits = toLatinDigits(input).replace(/[^\d]/g, '');
   if (digits.length !== 10 || digits.startsWith('0')) return null;
   return digits;
+}
+
+export function normalizeRecipientName(input: string): string | null {
+  const name = input.normalize('NFC').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').trim().replace(/\s+/g, ' ');
+  if (name.length > 80 || !/^[\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC\u06C0\u06C1\u200C\u0654]+(?: [\u0621-\u063A\u0641-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC\u06C0\u06C1\u200C\u0654]+)+$/u.test(name)) return null;
+  if (name.split(' ').some(part => part.replace(/[‌ٔ]/g, '').length < 2)) return null;
+  return name;
 }
 
 export function startDraft(input: {
@@ -153,7 +152,7 @@ function quantityButtons(draft: OrderDraft): BotButton[][] {
   for (let index = 0; index < quick.length; index += 3) {
     rows.push(quick.slice(index, index + 3).map(value => ({ text: `${fa(value)} عدد`, data: `flow:q:${value}` })));
   }
-  rows.push([cancelButton]);
+  rows.push([{ text: '◀ بازگشت به محصول', data: `p:${draft.productId}` }, cancelButton]);
   return rows;
 }
 
@@ -164,7 +163,7 @@ function provinceButtons(page: number): { rows: BotButton[][]; pages: number } {
   const slice = PROVINCES.slice(current * PAGE_SIZE, current * PAGE_SIZE + PAGE_SIZE);
   const rows: BotButton[][] = slice.map(province => [{ text: province.name, data: `flow:prov:${province.name}` }]);
   rows.push(pagerRow(current, pages, 'flow:provpage'));
-  rows.push([cancelButton]);
+  rows.push([backButton, cancelButton]);
   return { rows, pages };
 }
 
@@ -255,10 +254,8 @@ export function promptFor(draft: OrderDraft, telegramName = ''): BotReply {
     case 'name':
       return {
         kind: 'order',
-        text: `${head}<b>نام و نام خانوادگی گیرنده</b>\nهمان‌طور که روی مرسوله می‌نویسند.`,
-        buttons: [telegramName
-          ? [{ text: `همان «${telegramName.slice(0, 24)}» تلگرام`, data: 'flow:name:self' }]
-          : [], navRow()].filter(row => row.length > 0),
+        text: `${head}<b>نام و نام خانوادگی گیرنده</b>\nلطفاً نام کامل گیرنده را به فارسی بنویسید؛ همین نام روی بستهٔ پستی چاپ می‌شود.\nمثلاً: علی رضایی`,
+        buttons: [navRow()],
         parseMode: 'HTML',
       };
     case 'phone':
@@ -365,21 +362,23 @@ export function promptFor(draft: OrderDraft, telegramName = ''): BotReply {
               ]),
           ...(draft.items?.length ? [`جمع کالاها: <b>${toman(draft.items.reduce((sum, item) => sum + item.price * item.quantity, 0))}</b>`] : []),
           ...(draft.shippingCost != null ? [`هزینه‌ی ارسال: <b>${toman(draft.shippingCost)}</b>`] : []),
-          ...(draft.total != null ? [`مبلغ نهایی: <b>${toman(draft.total)}</b>`] : []),
+          ...(draft.couponDiscount ? [`کد ${escapeHtml(draft.discountCode ?? '')} — تخفیف: <b>${toman(draft.couponDiscount)}</b>`] : []),
+          ...(draft.total != null ? [`مبلغ نهایی: <b>${toman(draft.total - (draft.couponDiscount ?? 0))}</b>`] : []),
+          'کد تخفیف دارید؟ کلمهٔ «کد» و بعد کد تخفیف را بفرستید. برای حذف، «حذف کد» را بفرستید.',
           '',
           `👤 ${escapeHtml(draft.name ?? '—')}`,
           `📱 ${escapeHtml(draft.phone ?? '—')}`,
           `📍 ${escapeHtml(fullAddress(draft))}`,
           draft.postalCode ? `📮 کد پستی: ${escapeHtml(draft.postalCode)}` : '📮 کد پستی: ندارد',
           '',
-          'اطلاعات درست است؟ با تأیید، لینک پرداخت برایتان می‌آید.',
+          'اطلاعات را بررسی کنید. بعد از تأیید، مشخصات کارت فروشگاه را می‌بینید.',
           '',
-          `${fa(1)}) تأیید و دریافت لینک پرداخت`,
+          `${fa(1)}) تأیید و ثبت سفارش`,
           `${fa(2)}) بازگشت و ویرایش`,
           `${fa(0)}) لغو سفارش`,
         ].join('\n'),
         buttons: [
-          [{ text: '✅ تأیید و دریافت لینک پرداخت', data: 'flow:confirm' }],
+          [{ text: '✅ تأیید و ثبت سفارش', data: 'flow:confirm' }],
           [backButton, cancelButton],
         ],
         parseMode: 'HTML',
@@ -551,13 +550,10 @@ export function applyInput(
   }
 
   if (draft.step === 'name') {
-    if (data === 'flow:name:self') {
-      const name = (input.telegramName ?? '').trim();
-      if (!name) return retry('نام تلگرام شما در دسترس نیست؛ نام گیرنده را بنویسید.');
-      return next({ name: name.slice(0, 80) }, 'phone');
-    }
-    if (text.length < 3) return retry('نام را کامل بنویسید.');
-    return next({ name: text.slice(0, 80) }, 'phone');
+    // A profile display name/username is not a postal recipient name.
+    const name = normalizeRecipientName(text);
+    if (!name) return retry('لطفاً نام و نام خانوادگی واقعی گیرنده را کامل و با حروف فارسی بنویسید (مثلاً علی رضایی).');
+    return next({ name }, 'phone');
   }
 
   if (draft.step === 'phone') {
@@ -598,15 +594,16 @@ export function applyInput(
   }
 
   if (draft.step === 'confirm') {
+    if (!normalizeRecipientName(draft.name ?? '')) return next({ name: undefined }, 'name');
     // حالت متنی (وب اینستاگرام): ۱ = تأیید، ۲ = بازگشت، ۰ = لغو.
     if (!data) {
       const latin = toLatinDigits(text);
-      if (latin === '1') return { kind: 'ready', draft, reply: { kind: 'order', text: 'در حال ساخت لینک پرداخت…' } };
+      if (latin === '1') return { kind: 'ready', draft, reply: { kind: 'order', text: 'در حال ثبت سفارش…' } };
       if (latin === '2') return goBack();
       if (latin === '0') return cancel();
     }
     if (data === 'flow:confirm' || /^(تأیید|تایید|بله|درسته|باشه|✅)$/u.test(text)) {
-      return { kind: 'ready', draft, reply: { kind: 'order', text: 'در حال ساخت لینک پرداخت…' } };
+      return { kind: 'ready', draft, reply: { kind: 'order', text: 'در حال ثبت سفارش…' } };
     }
     return retry('برای ادامه «۱» (تأیید) را بفرستید، دکمه‌ی «تأیید» را بزنید، یا «لغو» بنویسید.');
   }

@@ -101,18 +101,20 @@ before(async () => {
 
   const { InstagramService } = await import('../src/instagram/instagram.service');
   const { OrdersService } = await import('../src/orders/orders.service');
-  const { PaymentsService } = await import('../src/payments/payments.service');
+  const { ShopPaymentMethodsService } = await import('../src/payments/shop-payment-methods.service');
+  const { CartService } = await import('../src/orders/cart.service');
+  const paymentMethods = {activeForCustomer:async()=>[{id:'test',holderName:'نمونه',cardNumber:'1234567890123456'}]} as unknown as InstanceType<typeof ShopPaymentMethodsService>;
+  const cart = new CartService(prisma as never);
   const { TelegramService } = await import('../src/telegram/telegram.service');
   const { AiService } = await import('../src/ai/ai.service');
   const { AuditService } = await import('../src/logging/audit.service');
   const audit = new AuditService(prisma as never, false);
   // جایگزین سرویس رخداد زنده: در تست رفتار واقعی SSE لازم نیست، فقط نباید بترکد.
   const realtimeStub = { emitShop: () => undefined, emitAdmin: () => undefined } as never;
-const subscriptionStub = { status: async () => ({ active: true }), assertCanConnect: async () => undefined } as never;
-  const telegram = new TelegramService(prisma as never, audit, undefined as never, undefined as never, new AiService(), realtimeStub, subscriptionStub);
-  const orders = new OrdersService(prisma as never, audit, telegram, realtimeStub);
-  const payments = new PaymentsService(orders);
-  Object.assign(telegram as unknown as Record<string, unknown>, { orders, payments });
+const subscriptionStub = { botAccess: async () => ({ active: true }), assertCanConnect: async () => undefined } as never;
+  const telegram = new TelegramService(prisma as never, audit, undefined as never, paymentMethods, new AiService(), realtimeStub, subscriptionStub, cart, {} as never);
+  const orders = new OrdersService(prisma as never, audit, telegram, realtimeStub, {} as never, {} as never);
+  Object.assign(telegram, { orders });
 
   // اتصال حساب از اجرای قبلی آزاد می‌شود؛ وگرنه پیام‌ها به فروشگاه قدیمی
   // (که هنوز در دیتابیس تست است) می‌رود و تست بی‌دلیل قرمز می‌شود.
@@ -155,7 +157,7 @@ const subscriptionStub = { status: async () => ({ active: true }), assertCanConn
   // در حالت تک‌فروشگاهی، پیام حساب ناشناس به فروشگاه پیش‌فرض وصل می‌شود.
 
   seed = { shopId, variantId: product.variants[0].id, productId: product.id, channelCode };
-  service = new InstagramService(prisma as never, audit, realtimeStub, new AiService(), orders, payments, telegram, subscriptionStub);
+  service = new InstagramService(prisma as never, audit, realtimeStub, new AiService(), orders, paymentMethods, {processComment:async()=>undefined} as never, telegram, subscriptionStub, cart);
 });
 
 after(async () => {
@@ -499,7 +501,7 @@ describe('انتخاب محصول بدون دکمه (نسخه‌ی وب اینس
     const result = await service.handleWebhook(event({ text: code }));
     assert.equal(result.status, 'handled');
     assert.equal((result as { kind?: string }).kind, 'product_pick');
-    assert.equal(captured.length, 1);
+    assert.equal(captured.filter(item=>item.action==='send_message').length, 1);
   });
 
   it('«۱» بدون فهرست قبلی محصول باز نمی‌کند', async t => {
@@ -563,4 +565,31 @@ describe('سؤال قیمت در کامنت روی پست لینک‌شده', ()
     await service.handleWebhook(commentEvent('قیمت چنده', `unlinked_${Date.now()}`));
     assert.equal(captured.some(item => item.action === 'reply_comment'), false);
   });
+});
+
+it('a DM replying to a seller message bypasses the bot and quotes the seller in the panel', async t => {
+  if (!databaseReady) return t.skip('no db');
+  const { ChatService } = await import('../src/chat/chat.service');
+  const senderId = '178499923456789';
+  const chatId = 'ig:' + senderId;
+  await prisma.telegramConversation.create({ data: { shopId: seed.shopId, chatId, firstName: 'سارا' } });
+  const telegram = (service as any).telegram;
+  telegram.moduleRef = { get: () => service };
+  const notices: string[] = [];
+  t.mock.method(telegram, 'notifyOwner', async (_shop: string, text: string) => { notices.push(text); return true; });
+  const chat = new ChatService(prisma as never, { record() {} } as never, telegram, { emitShop() {} } as never);
+  reset();
+  const sent = await chat.reply(seed.shopId, 'test', chatId, 'فردا مناسب است؟');
+  assert.ok(sent.ok);
+  const target = await prisma.chatMessage.findUniqueOrThrow({ where: { id: sent.message.id } });
+  assert.match(target.providerMessageIds[0], /^mid_/);
+  const input = event({senderId, text:'بله ممنون'});
+  Object.assign(input.data.messaging[0].message as object, {reply_to: {mid:target.providerMessageIds[0]}});
+  await service.handleWebhook(input);
+  assert.equal(notices.length,1);
+  assert.match(notices[0], /بله ممنون/);
+  assert.equal(captured.filter(c=>c.action==='send_message').at(-1)?.body.message, 'پیام شما برای فروشنده ارسال شد.');
+  const thread = await chat.thread(seed.shopId,chatId);
+  assert.equal(thread.messages.at(-1)?.replyToId, target.id);
+  assert.equal(thread.messages.at(-1)?.replyText, target.text);
 });

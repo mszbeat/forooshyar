@@ -1,4 +1,4 @@
-import { request } from './api';
+import { API_BASE, request } from './api';
 
 /** پلن اشتراک — همان چیزی که API برمی‌گرداند (منبع حقیقت: دیتابیس). */
 export type Plan = {
@@ -108,8 +108,8 @@ export const plansApi = {
     const raw = await request<Partial<Plan> & { id: string; name: string }>(`/subscriptions/plans/${encodeURIComponent(slug)}`, { auth: false });
     return normalizePlan(raw);
   },
-  quote: (body: { planId: string; months: number; extraInstagram: number; discountCode?: string; orderSms?: boolean }) =>
-    request<Quote>('/subscriptions/quote', { method: 'POST', body, auth: false }),
+  quote: (body: { planId: string; months: number; extraInstagram: number; discountCode?: string; orderSms?: boolean }, signal?: AbortSignal) =>
+    request<Quote>('/subscriptions/quote', { method: 'POST', body, auth: false, signal }),
   checkout: (body: { planId: string; months: number; extraInstagram: number; discountCode?: string; orderSms?: boolean }) =>
     request<{ url: string; provider: string }>('/subscriptions/checkout', { method: 'POST', body }),
   status: () => request<SubscriptionStatus>('/subscriptions/status'),
@@ -127,3 +127,8 @@ export function durationDiscountPercent(months: number): number {
 }
 
 export const MONTH_CHIPS = [1, 3, 6, 12, 18];
+
+// The API may return a relative URL when the gateway is proxied through Next.
+export function checkoutDestination(url: string) {
+  return url.startsWith('/subscriptions/sandbox/') ? API_BASE + url : url;
+}

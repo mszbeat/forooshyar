@@ -1,0 +1,25 @@
+name: Sync main into develop
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sync-main-develop
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          fetch-depth: 0
+      - run: |
+          git config user.name "sellora-sync[bot]"
+          git config user.email "sellora-sync[bot]@users.noreply.github.com"
+          git fetch origin main develop
+          git merge --ff-only origin/develop
+          git merge --no-edit origin/main || { echo "::error::Merge conflict. Owner review required; no changes pushed."; exit 1; }
+          git push origin HEAD:develop

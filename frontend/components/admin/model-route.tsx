@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminApi, AdminError, type AiModel, type AiProvider } from '@/lib/admin';
-import { Spinner } from '@/components/ui';
+import { Spinner, useToast } from '@/components/ui';
 import { IconAlertCircle, IconCheck, IconChevronDown, IconRefresh, IconSearch, IconSparkles, IconX } from '@/components/icons';
 import { splitProviderError } from './probe';
 
@@ -37,6 +37,7 @@ type ProbeFailure = {
  *    بلند) در خود کارت جا نمی‌شد و روی کارت‌های همسایه می‌افتاد.
  */
 export function ModelRoute({ providers, draft, set }: ModelRouteProps) {
+  const toast = useToast();
   const baseUrl = (draft.AI_BASE_URL ?? '').trim();
   const model = (draft.AI_MODEL ?? '').trim();
 
@@ -122,10 +123,10 @@ export function ModelRoute({ providers, draft, set }: ModelRouteProps) {
   // مودال خطا بعد از ۵ ثانیه خودش می‌رود (و با Escape/کلیک هم بسته می‌شود).
   useEffect(() => {
     if (!failure) return;
-    const timer = setTimeout(() => setFailure(null), 5000);
+    // Keep diagnostic details visible until the admin dismisses them.
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setFailure(null); };
     document.addEventListener('keydown', onKey);
-    return () => { clearTimeout(timer); document.removeEventListener('keydown', onKey); };
+    return () => { document.removeEventListener('keydown', onKey); };
   }, [failure]);
 
   // زنده اگر مال همین میزبان باشد؛ وگرنه کاتالوگ.
@@ -171,8 +172,10 @@ export function ModelRoute({ providers, draft, set }: ModelRouteProps) {
       });
       if (probe.ok) {
         setSuccess({ latencyMs: probe.latencyMs, sample: probe.sample ?? '' });
+        toast.success('آزمون مدل موفق بود');
       } else {
         const split = splitProviderError(probe.error ?? '');
+        toast.error('آزمون مدل ناموفق بود');
         setFailure({
           headline: split.headline,
           detail: split.detail,
@@ -185,6 +188,7 @@ export function ModelRoute({ providers, draft, set }: ModelRouteProps) {
     } catch (problem) {
       const raw = problem instanceof AdminError ? problem.message : 'درخواست آزمون انجام نشد.';
       const split = splitProviderError(raw);
+      toast.error('آزمون مدل ناموفق بود');
       setFailure({ headline: split.headline, detail: split.detail, code: split.code, model, provider: baseUrl, latencyMs: 0 });
     } finally {
       setBusy(false);
