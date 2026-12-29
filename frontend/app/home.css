@@ -1,0 +1,605 @@
+/* Approved landing illustration and colour tints. The four core roles follow
+   the live admin selection, including custom HEX values. */
+.sellora-home {
+ --key:var(--site-accent);--on:var(--site-on-primary);--action:var(--site-primary);
+ --card:var(--surface);--sub:var(--ink-3);--rule:var(--line);
+ --paint:#bbddeb;--soft:#e3f1f6;--pen:#438ca9;--shine:#197b9e;
+ --filter:hue-rotate(38deg) saturate(1.55);
+ --shadow:color-mix(in srgb,var(--ink) 12%,transparent);
+ --ease:cubic-bezier(.2,.8,.2,1);
+ background:var(--bg);color:var(--ink);font:400 16px/1.8 var(--font);overflow-x:clip
+}
+[data-preset=jade] .sellora-home {--paint:#c2eddb;--soft:#e6f6ef;--pen:#269e77;--shine:#008e70;--filter:none}
+[data-preset=amber] .sellora-home {--paint:#fde19a;--soft:#fff3d0;--pen:#da9108;--shine:#fca407;--filter:hue-rotate(247deg) saturate(1.55)}
+[data-preset=coral] .sellora-home {--paint:#ffc4af;--soft:#ffe9df;--pen:#ed745f;--shine:#db4a38;--filter:hue-rotate(213deg) saturate(1.55)}
+html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
+ --soft:color-mix(in srgb,var(--key) 8%,var(--card));
+ --paint:color-mix(in srgb,var(--key) 28%,var(--card));
+ --pen:color-mix(in srgb,var(--key) 65%,var(--card));
+ --shine:var(--key);--shadow:#0003
+}
+
+.sellora-home *{box-sizing:border-box}
+.sellora-home h1,.sellora-home h2,.sellora-home h3,.sellora-home p{margin:0}
+.sellora-home header,.sellora-home section{overflow-x:clip}
+.sellora-home svg,.sellora-home img{display:block}
+.sellora-home svg{flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px}
+.sellora-home header,.sellora-home footer,.sellora-home .line,.sellora-home .home-brand,.sellora-home .enter,.sellora-home .go,.sellora-home .channels,.sellora-home .home-bubble,.sellora-home .chips,.sellora-home .userbar,.sellora-home .how,.sellora-home .pricehead,.sellora-home .col,.sellora-home .about{display:flex;align-items:center}
+.sellora-home .home-wrap{width:min(1192px,88%);margin:auto}
+.sellora-home header{height:94px;justify-content:space-between;border-bottom:1px solid var(--rule)}
+.sellora-home .home-brand{font-weight:800;font-size:30px;gap:8px;letter-spacing:-1.6px}
+.sellora-home .home-brand svg{width:44px;height:44px;stroke:none}
+.sellora-home .line{gap:41px;font-size:15px;font-weight:600}
+.sellora-home .enter{font-weight:700;font-size:15px;gap:11px;padding:0 20px;height:45px;border:1px solid var(--rule);border-radius:13px;background:var(--card)}
+.sellora-home .enter svg{width:19px;height:19px}
+.sellora-home .menu{display:none}
+.sellora-home .hero{overflow:visible;min-height:624px;display:grid;grid-template-columns:48% 52%;align-items:center;padding:47px 0 57px}
+.sellora-home .hero .copy{padding-right:7px}
+.sellora-home .tag{display:inline-flex;align-items:center;gap:9px;color:var(--key);font-weight:700;font-size:15px;margin-bottom:15px}
+.sellora-home .tag svg{width:21px;height:21px}
+.sellora-home h1{font-size:clamp(43px,4.27vw,64px);letter-spacing:-2.2px;font-weight:800;line-height:1.43}
+.sellora-home .tone{color:var(--key);display:inline-block;position:relative}
+.sellora-home .copy p{font-size:19px;line-height:1.95;color:var(--sub);margin:23px 0 25px;max-width:469px}
+.sellora-home .go{background:var(--key);color:var(--on);gap:25px;padding:0 24px;min-height:54px;border-radius:15px;width:fit-content;justify-content:center;font-weight:700;font-size:17px}
+.sellora-home .cta{display:flex;align-items:center;gap:20px}
+.sellora-home .terms{font-size:14px;line-height:1.92;color:var(--sub)}
+.sellora-home .terms b{color:var(--ink);font-weight:600}
+.sellora-home .channels{gap:21px;margin-top:35px}
+.sellora-home .channels span{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:500}
+.sellora-home .channels img{height:23px;width:23px;border-radius:7px}
+.sellora-home .art{width:100%;max-width:604px;aspect-ratio:1.17;position:relative;direction:ltr;justify-self:end;container-type:inline-size}
+.sellora-home .shape{position:absolute;left:2%;bottom:-1%;width:96%;height:100%;overflow:visible;stroke:none}
+.sellora-home .robot{width:79%;height:auto;position:absolute;left:10%;bottom:4%;clip-path:ellipse(68% 52% at 47% 45.5%)}
+.sellora-home .home-bubble{position:absolute;direction:rtl;border:1px solid color-mix(in srgb,var(--ink) 9%, transparent);background:var(--card);border-radius:3.5cqw;box-shadow:0 2cqw 6cqw -1.5cqw var(--shadow),0 0.3cqw 0.8cqw -.15cqw var(--shadow);padding:2.4cqw 2.8cqw;gap:2.1cqw;font-size:2.73cqw;font-weight:700;line-height:1.7;white-space:nowrap}
+.sellora-home .home-bubble img,.sellora-home .home-bubble .tick{width:6.7cqw;height:6.7cqw}
+.sellora-home .tick{display:grid;place-items:center;background:var(--soft);border-radius:50%;color:var(--key)}
+.sellora-home .tick svg{width:4.7cqw;height:4.7cqw;stroke-width:2}
+.sellora-home .home-bubble small{display:block;font-weight:400;font-size:2.32cqw;color:var(--sub)}
+.sellora-home .home-bubble small b{color:var(--key);font-weight:600}
+.sellora-home .demo{background:var(--soft);border-radius:34px;padding:53px 61px;display:grid;grid-template-columns:43% 51%;justify-content:space-between;align-items:center}
+.sellora-home h2{font-size:33px;letter-spacing:-1px;line-height:1.6}
+.sellora-home .demo h2{margin-bottom:5px}
+.sellora-home .demo p{color:var(--sub);font-size:16px}
+.sellora-home .chips{margin-top:24px;gap:8px;flex-wrap:wrap}
+.sellora-home .chips button{padding:10px 15px;min-height:44px;display:flex;align-items:center;font-size:14px;background:var(--card);color:var(--ink);border-radius:14px;font-weight:600}
+.sellora-home .chips button[aria-pressed=true]{background:var(--key);color:var(--on)}
+.sellora-home .home-chat{background:var(--card);border-radius:22px;padding:23px 27px 25px;box-shadow:0 6px 26px -18px var(--shadow)}
+.sellora-home .userbar{gap:10px;border-bottom:1px solid var(--rule);padding-bottom:14px;font-weight:700;font-size:15px}
+.sellora-home .userbar small{font-size:13px;color:var(--sub);margin-right:auto;font-weight:400}
+.sellora-home .home-avatar{display:grid;place-items:center;background:var(--soft);color:var(--key);height:34px;width:34px;border-radius:11px}
+.sellora-home .home-avatar svg{width:20px}
+.sellora-home .ask,.sellora-home .answer{padding:10px 15px;border-radius:15px;width:fit-content;font-size:15px;max-width:95%}
+.sellora-home .ask{background:var(--soft);margin-top:17px;border-bottom-right-radius:4px}
+.sellora-home .answer{background:var(--ink);color:var(--bg);margin:10px auto 0 0;border-bottom-left-radius:4px}
+.sellora-home .how{gap:16px;padding:56px 10px 62px;justify-content:space-between}
+.sellora-home .col{gap:15px}
+.sellora-home .col i{font-style:normal;color:var(--key);font-weight:700;font-size:21px;line-height:1}
+.sellora-home .col b{display:block;font-size:17px}
+.sellora-home .col small{font-size:14px;color:var(--sub)}
+.sellora-home .how>svg{color:var(--sub);opacity:.6}
+.sellora-home footer{padding:27px 0 34px;border-top:1px solid var(--rule);justify-content:space-between}
+.sellora-home .about{gap:24px;color:var(--sub);font-size:14px}
+.sellora-home footer .home-brand{font-size:23px}
+.sellora-home footer .home-brand svg{width:33px;height:33px}
+@media(max-width:1110px){
+.sellora-home .hero .copy{padding:0}
+.sellora-home .home-wrap{width:91%}
+.sellora-home .hero{grid-template-columns:48% 50%;justify-content:space-between;min-height:auto;padding:62px 0}
+.sellora-home .copy p{font-size:17px}
+.sellora-home .go{font-size:15px;gap:10px;padding:0 17px}
+.sellora-home .channels{gap:11px}
+.sellora-home .channels span{font-size:13px}
+.sellora-home .channels img{width:21px;height:21px}
+.sellora-home .cta{gap:12px}
+.sellora-home .demo{padding:36px 32px;grid-template-columns:44% 51%}
+.sellora-home .how{padding:44px 0}
+.sellora-home .line{gap:22px}
+.sellora-home .col{gap:10px}
+.sellora-home .col small{font-size:13px}
+.sellora-home .chips button{font-size:13px;padding:7px 10px}
+.sellora-home h2{font-size:27px}
+.sellora-home .col b{font-size:15px}}
+@media(max-width:880px){
+.sellora-home .line{display:none}
+.sellora-home .menu{display:grid;place-items:center;width:44px;height:44px;margin-right:-11px}
+.sellora-home .home-brand{font-size:26px;gap:5px}
+.sellora-home .home-brand svg{width:36px;height:36px}
+.sellora-home header{height:75px;gap:12px}
+.sellora-home header .home-brand{margin-left:auto}
+.sellora-home .enter{font-size:14px;padding:0 12px}
+.sellora-home .hero{display:flex;flex-direction:column;text-align:center;padding:39px 0 28px}
+.sellora-home .hero .copy{max-width:550px}
+.sellora-home .cta,.sellora-home .channels,.sellora-home .chips{justify-content:center}
+.sellora-home .art{margin-top:23px;max-width:480px}
+.sellora-home .tag{margin-bottom:10px}
+.sellora-home h1{font-size:48px}
+.sellora-home .copy p{font-size:17px;margin:17px auto 20px}
+.sellora-home .channels{margin-top:23px;gap:20px}
+.sellora-home .channels span{font-size:14px}
+.sellora-home .cta{gap:17px}
+.sellora-home .terms{text-align:right}
+.sellora-home .go{font-size:16px;padding:0 21px;min-height:50px;gap:17px}
+.sellora-home .demo{display:flex;flex-direction:column;text-align:center;padding:30px 24px;gap:21px}
+.sellora-home .chips{margin-top:15px}
+.sellora-home .chips button{padding:8px 14px}
+.sellora-home .home-chat{width:min(100%,495px);text-align:right}
+.sellora-home .how{flex-wrap:wrap;gap:16px}
+.sellora-home .how>svg{display:none}
+.sellora-home .pricehead{margin-bottom:8px}}
+@media(max-width:600px){
+.sellora-home .home-wrap{width:calc(100% - 38px)}
+.sellora-home header{height:68px;gap:5px}
+.sellora-home .home-brand{font-size:24px;gap:4px}
+.sellora-home .home-brand svg{width:34px;height:34px}
+.sellora-home .enter{height:44px;gap:6px;font-size:14px;padding:0 10px;border:0;background:none;margin-left:-9px}
+.sellora-home .enter svg{width:18px;height:18px}
+.sellora-home .hero{padding:30px 0 28px}
+.sellora-home .tag{font-size:13px;gap:6px;margin-bottom:10px}
+.sellora-home .tag svg{width:17px;height:17px}
+.sellora-home h1{font-size:clamp(30px,8.95vw,42px);letter-spacing:-1.1px;line-height:1.5}
+.sellora-home .copy p{max-width:395px;margin:14px auto 19px;font-size:15px;line-height:1.92}
+.sellora-home .go{width:100%;max-width:380px;gap:16px;min-height:49px;border-radius:13px}
+.sellora-home .go svg{width:21px}
+.sellora-home .cta{flex-direction:column;gap:7px}
+.sellora-home .terms{display:flex;align-items:center;gap:8px;font-size:12px}
+.sellora-home .terms b{font-weight:500;color:var(--sub)}
+.sellora-home .terms br{display:none}
+.sellora-home .terms:has(br) b:after{content:"";display:inline-block;vertical-align:middle;line-height:1;width:3px;height:3px;border-radius:100%;margin-right:8px;background:currentColor}
+.sellora-home .channels{margin-top:17px;gap:0;justify-content:space-between}
+.sellora-home .channels span{font-size:12px;gap:4px}
+.sellora-home .channels img{width:19px;height:19px;border-radius:5px}
+.sellora-home .art{margin-top:22px;width:100%;max-width:396px}
+.sellora-home .home-bubble{font-size:3.5cqw;padding:2.3cqw 2.65cqw;gap:1.8cqw;border-radius:3.5cqw}
+.sellora-home .home-bubble small{font-size:3.12cqw}
+.sellora-home .home-bubble .tick,.sellora-home .home-bubble img{width:7.8cqw;height:7.8cqw}
+.sellora-home .tick svg{width:5.6cqw;height:5.6cqw}
+.sellora-home .robot{left:5.3%;width:81%}
+.sellora-home .demo{border-radius:22px;padding:23px 12px 12px;gap:16px}
+.sellora-home .demo p{font-size:14px}
+.sellora-home .demo h2{font-size:22px}
+.sellora-home .chips{gap:5px;flex-wrap:nowrap}
+.sellora-home .chips button{font-size:12px;justify-content:center;padding:5px 9px;border-radius:11px;white-space:nowrap}
+.sellora-home .home-chat{padding:14px 12px;border-radius:15px}
+.sellora-home .userbar{font-size:14px;padding-bottom:10px}
+.sellora-home .userbar small{font-size:12px}
+.sellora-home .ask,.sellora-home .answer{padding:8px 10px;font-size:14px}
+.sellora-home .ask{margin-top:13px}
+.sellora-home .how{flex-direction:column;align-items:start;padding:32px 10px 36px;gap:21px}
+.sellora-home .col{gap:14px}
+.sellora-home .col b{font-size:16px}
+.sellora-home .col i{font-size:18px}
+.sellora-home h2{font-size:22px}
+.sellora-home .pricehead span{font-size:13px}
+.sellora-home footer{flex-direction:column;gap:17px;padding:24px 0}
+.sellora-home .about{font-size:13px;gap:20px;justify-content:center;flex-wrap:wrap}}
+.sellora-home a,.sellora-home button{color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sellora-home button{border:none;background:none;cursor:pointer;font:inherit;padding:0}
+.sellora-home button:focus-visible,.sellora-home a:focus-visible,.sellora-home summary:focus-visible,.sellora-home [tabindex="0"]:focus-visible{outline:3px solid var(--key);outline-offset:3px}
+.sellora-home [hidden]{display:none!important}
+.sellora-home .home-wrap{overflow:visible}
+.sellora-home header{position:relative;overflow:visible;z-index:6}
+.sellora-home .line a,.sellora-home .about a{display:flex;align-items:center;min-height:44px;position:relative}
+.sellora-home .line a:after,.sellora-home .about a:after{content:"";position:absolute;bottom:2px;inset-inline:0;height:2px;background:var(--key);transform:scaleX(0);transform-origin:right;transition:transform 170ms var(--ease)}
+.sellora-home .line a:is(:hover,:focus-visible):after,.sellora-home .about a:is(:hover,:focus-visible):after{transform:scaleX(1)}
+.sellora-home .hero{padding-block:51px 54px}
+.sellora-home .go,.sellora-home .chips button[aria-pressed=true]{background:var(--action);color:var(--on)}
+.sellora-home .go{gap:17px}
+.sellora-home .go svg{width:21px;height:21px}
+.sellora-home .enter,.sellora-home .go,.sellora-home .chips button,.sellora-home .tier,.sellora-home .learn,.sellora-home .tile,.sellora-home .compare,.sellora-home .qa svg,.sellora-home .channels span img,.sellora-home .go svg{transition:transform .19s var(--spring),color .15s,background-color .15s,border-color .17s,box-shadow .19s}
+.sellora-home .enter:active,.sellora-home .go:active,.sellora-home .chips button:active,.sellora-home .compare:active{transform:scale(.965)}
+.sellora-home .tag{gap:8px}
+.sellora-home .tag svg{width:20px;height:20px}
+.sellora-home .copy p{font-size:18px}
+.sellora-home .flight{width:100%;height:100%;position:absolute;inset:0;overflow:visible;stroke:none;pointer-events:none;z-index:2}
+.sellora-home #plane{transform-box:view-box}
+.sellora-home .shape{pointer-events:none}
+.sellora-home .robot{pointer-events:none;filter:var(--filter,none)}
+.sellora-home .home-bubble{z-index:3;transform-origin:center;box-shadow:0 12px 30px -8px var(--shadow),0 2px 6px -1px var(--shadow)}
+.sellora-home .tick{color:var(--key)}
+.sellora-home .chips{position:relative;isolation:isolate}
+.sellora-home .chips button{font-weight:600;cursor:pointer}
+.sellora-home .chips button[aria-pressed=true]{background:var(--action);color:var(--on)}
+.sellora-home .home-chat{min-height:219px}
+.sellora-home .answer{background:var(--ink);color:var(--bg)}
+.sellora-home .how .col i{font-weight:700}
+.sellora-home .how .col{position:relative}
+.sellora-home .how .col i{display:flex;align-items:center;justify-content:center;height:45px;width:45px;border-radius:14px;color:var(--key);background:var(--soft);font-size:17px;flex-shrink:0;transition:transform 210ms var(--spring)}
+.sellora-home .how .col i.lit{background:var(--action);color:var(--on)}
+.sellora-home .how>svg{opacity:.55}
+.sellora-home .tariffs{padding:49px 0 42px;border-block:1px solid var(--rule);overflow:visible}
+.sellora-home .pricehead{display:flex;align-items:center;justify-content:space-between;margin-bottom:25px;gap:8px}
+.sellora-home .pricehead button{font-size:15px;min-height:44px;display:inline-flex;align-items:center;gap:9px;color:var(--key);font-weight:700}
+.sellora-home .pricehead button svg{width:19px;height:19px}
+.sellora-home .compare{padding:0 16px;border-radius:13px;border:1px solid var(--rule);background:var(--card)}
+.sellora-home .tiers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:15px}
+.sellora-home .tier{--pad:clamp(15px,1.4vw,23px);display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;border:1px solid var(--rule);background:var(--card);border-radius:23px;padding:var(--pad);text-align:right;min-width:0;min-height:306px;box-shadow:0 3px 6px -5px var(--shadow);overflow:visible}
+.sellora-home .tier.pick{background:linear-gradient(180deg,var(--soft),var(--card) 70%);border-color:var(--key)}
+.sellora-home .tier-top{display:flex;gap:9px;align-items:center;justify-content:flex-start;font-size:18px;letter-spacing:-.3px}
+.sellora-home .tier-top b{font-weight:800}
+.sellora-home .tile{display:grid;place-items:center;width:39px;height:39px;border-radius:12px;background:var(--soft);color:var(--key)}
+.sellora-home .tile svg{width:23px;height:23px;overflow:visible}
+.sellora-home .pick .tile{background:var(--card)}
+.sellora-home .popular{font-size:12px;color:var(--key);font-weight:700;margin-inline-start:auto}
+.sellora-home .tier-price{display:block;color:var(--sub);font-size:14px;white-space:nowrap;margin:22px 0 14px;line-height:1.55}
+.sellora-home .tier-price strong{font-size:clamp(20px,1.61vw,25px);font-weight:800;color:var(--ink)}
+.sellora-home .benefits{display:grid;align-content:start;gap:7px;flex:1;padding:13px 0 20px;border-top:1px solid var(--rule);font-size:14px;color:var(--sub)}
+.sellora-home .benefits span{display:flex;gap:7px;align-items:center;line-height:1.9}
+.sellora-home .benefits svg{color:var(--key);width:16px;height:16px;stroke-width:2.1}
+.sellora-home .learn{display:grid;place-items:center;width:100%;height:44px;background:var(--soft);color:var(--key);border-radius:12px;font-size:14px;font-weight:700}
+.sellora-home .pick .learn{background:var(--action);color:var(--on)}
+.sellora-home .mobile-next,.sellora-home .mobile-price{display:none}
+.sellora-home .units{font-size:14px;color:var(--sub);margin-top:17px}
+.sellora-home .faqbox{width:min(850px,100%);margin:56px auto 80px;overflow:visible}
+.sellora-home .faqbox .pricehead{margin-bottom:18px}
+.sellora-home .qa{border-bottom:1px solid var(--rule)}
+.sellora-home .qa>button{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-block:15px;min-height:67px;width:100%;text-align:right;font-size:16px;font-weight:600;line-height:1.8}
+.sellora-home .qa svg{color:var(--key);width:21px;height:21px}
+.sellora-home .qa>button[aria-expanded=true]{color:var(--key)}
+.sellora-home .qa>button[aria-expanded=true] svg{transform:rotate(45deg)}
+.sellora-home .reply{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .19s var(--ease),opacity .16s}
+.sellora-home .reply>div{overflow:hidden}
+.sellora-home .reply p{font-size:15px;line-height:2;color:var(--sub);padding:0 0 19px;max-width:76ch;white-space:normal}
+.sellora-home .qa>button[aria-expanded=true]+.reply{grid-template-rows:1fr;opacity:1}
+.sellora-home .home-table{overflow:auto;overscroll-behavior:contain}
+.sellora-home table{border-collapse:separate;border-spacing:0;font-size:14px;width:100%;line-height:1.7;white-space:nowrap}
+.sellora-home td,.sellora-home th{padding:13px 10px;text-align:right;border-bottom:1px solid var(--rule)}
+.sellora-home th{background:var(--soft);color:var(--key)}
+.sellora-home th:first-child,.sellora-home td:first-child{position:sticky;inset-inline-start:0;background:var(--card);border-inline-end:1px solid var(--rule);font-weight:600}
+.sellora-home .comp-note{margin-top:14px}
+@media(min-width:881px) and (max-width:1140px){
+.sellora-home .tiers{gap:9px}
+.sellora-home .tier{--pad:12px;min-height:284px;border-radius:17px}
+.sellora-home .tile{width:31px;height:34px}
+.sellora-home .tile svg{width:20px;height:20px}
+.sellora-home .tier-top{gap:6px;font-size:16px}
+.sellora-home .tier-price strong{font-size:18px}
+.sellora-home .tier-price,.sellora-home .benefits span{font-size:13px}
+.sellora-home .benefits{gap:9px}
+.sellora-home .benefits span{gap:4px}
+.sellora-home .how .col i{width:32px;height:37px}
+.sellora-home .col{gap:8px}
+.sellora-home .channels{gap:11px}
+.sellora-home .channels span{font-size:13px}}
+@media(min-width:881px) and (max-width:975px){
+.sellora-home .tiers{grid-template-columns:repeat(6,1fr);gap:14px}
+.sellora-home .tier{grid-column:span 2;--pad:19px}
+.sellora-home .tier:nth-child(4),.sellora-home .tier:nth-child(5){grid-column:span 3}
+.sellora-home .copy p{font-size:16px}
+.sellora-home .tiers .benefits span{font-size:14px}}
+@media(hover:hover) and (pointer:fine){
+.sellora-home .tier:is(:hover,:focus-visible){transform:translateY(-4px);box-shadow:0 14px 26px -16px var(--shadow);border-color:var(--key)}
+.sellora-home .tier:is(:hover,:focus-visible) .tile{transform:rotate(-5deg) scale(1.05)}
+.sellora-home .go:hover{box-shadow:0 8px 17px -7px var(--shadow);transform:translateY(-2px)}
+.sellora-home .go:hover svg{transform:rotate(-7deg) translateY(-1px)}
+.sellora-home .channels span:hover img{transform:translateY(-3px) rotate(-5deg)}
+.sellora-home .compare:hover,.sellora-home .enter:hover,.sellora-home .chips button[aria-pressed=false]:hover{border-color:var(--key);color:var(--key);background:var(--soft)}
+.sellora-home .qa button:hover{color:var(--key)}
+}
+.sellora-home .tier:active{transform:scale(.984)}
+@media(max-width:880px){
+.sellora-home .hero{padding-block:36px 29px}
+.sellora-home .copy p{font-size:17px}
+.sellora-home .menu[aria-expanded=true]+.home-brand+.line{display:flex;position:absolute;top:calc(100% + 6px);right:0;left:0;padding:14px 19px;background:var(--card);box-shadow:0 10px 24px var(--shadow);border:1px solid var(--rule);flex-direction:column;gap:0;align-items:stretch;border-radius:18px}
+.sellora-home .how .col i{height:36px;width:36px;font-size:15px}
+.sellora-home .how{gap:14px}
+.sellora-home .tariffs{padding:31px 0 29px;border-bottom:0}
+.sellora-home .pricehead{margin-bottom:11px}
+.sellora-home .units{font-size:13px;margin-top:12px}
+.sellora-home .tier-top{font-size:16px}
+.sellora-home .tier-top b{font-weight:600}
+.sellora-home .tiers{display:block}
+.sellora-home .tiers .tier,.sellora-home .tiers .tier.pick{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;min-height:56px;width:100%;background:transparent;box-shadow:none;padding:0;border:none;border-bottom:1px solid var(--rule);border-radius:0}
+.sellora-home .tiers .tier:active{background:var(--soft)}
+.sellora-home .tier-price,.sellora-home .benefits,.sellora-home .learn,.sellora-home .popular,.sellora-home .tile{display:none}
+.sellora-home .mobile-next{display:inline-block;width:18px;height:18px;color:var(--key)}
+.sellora-home .mobile-price{display:block;margin-inline-start:auto;font-size:15px;color:var(--sub);font-weight:500}
+.sellora-home .faqbox{margin:8px auto 44px}
+.sellora-home .faqbox .pricehead{margin-bottom:9px}
+.sellora-home .qa>button{min-height:56px;font-size:15px}
+.sellora-home .compare{background:transparent;padding:0;border:0}
+}
+@media(max-width:600px){
+.sellora-home .hero{padding-block:25px 24px}
+.sellora-home .copy p{font-size:15px}
+.sellora-home .home-bubble.out{bottom:11%}
+.sellora-home .tag svg{width:17px;height:17px}
+.sellora-home .go{gap:12px}
+.sellora-home .go svg{height:19px;width:19px}
+.sellora-home .channels{gap:4px}
+.sellora-home .demo{padding:23px 10px 11px}
+.sellora-home .demo h2{margin-bottom:5px}
+.sellora-home .demo p{font-size:14px}
+.sellora-home .chips{gap:5px;margin:12px 0 0}
+.sellora-home .chips button{padding:6px 9px;font-size:12.5px;flex:0 1 auto}
+.sellora-home .home-chat{min-height:181px}
+.sellora-home .answer{line-height:1.85}
+.sellora-home .art{margin-top:25px}
+.sellora-home .how .col i{height:40px;width:40px;font-size:16px}
+.sellora-home .how{padding:29px 4px 33px;gap:23px}
+.sellora-home .col b{font-size:16px}
+.sellora-home .tariffs{padding:26px 0 24px}
+.sellora-home .pricehead button{font-size:13px;gap:6px}
+.sellora-home .pricehead button svg{width:16px}
+.sellora-home .pricehead{margin-bottom:6px}
+.sellora-home .tier-top{font-size:14px}
+.sellora-home .mobile-price{font-size:14px}
+.sellora-home .tiers .tier,.sellora-home .tiers .tier.pick{min-height:52px;gap:8px}
+.sellora-home .units{font-size:12px}
+.sellora-home .faqbox{margin:3px auto 37px}
+.sellora-home .faqbox .pricehead{margin-bottom:5px}
+.sellora-home .qa>button{font-size:14px;min-height:52px;gap:10px;padding-block:12px}
+.sellora-home .qa>button svg{width:18px;height:18px}
+.sellora-home .reply p{font-size:14px;padding-bottom:15px}
+.sellora-home footer .home-brand{min-height:44px}
+.sellora-home .about{gap:17px}
+}
+@media(max-width:355px){
+.sellora-home .home-wrap{width:calc(100% - 28px)}
+.sellora-home .channels span{font-size:12px}
+.sellora-home .channels img{width:17px;height:17px}
+.sellora-home .chips button{font-size:12px;padding:5px 6px}
+.sellora-home .demo h2,.sellora-home h2{font-size:20px}
+.sellora-home .how .col{gap:11px}
+.sellora-home .benefits{font-size:14px}
+.sellora-home .copy p{font-size:14px}
+.sellora-home .pricehead button{font-size:12px}}
+@media(prefers-reduced-motion:reduce){
+.sellora-home *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+.sellora-home .go:hover,.sellora-home .tier:hover,.sellora-home .channels span:hover img,.sellora-home .go:hover svg,.sellora-home .tier .tile,.sellora-home button:active{transform:none!important}}
+.sellora-home :where(main,section)[tabindex="-1"]:focus{outline:none}
+@media(min-width:881px){
+.sellora-home .hero{position:relative}
+.sellora-home .art{max-width:min(100%,604px)}
+}
+@media(max-width:600px){
+.sellora-home .mobile-next{min-width:18px}
+.sellora-home .faqbox{min-height:290px}
+}
+/* One natural scroll range. Nothing intercepts touch, wheel or keyboard. */
+.sellora-home .story{position:relative;overflow:visible}
+.sellora-home .story::after{content:'';display:block;height:var(--run,clamp(719px,122.08svh,1134px))}
+.sellora-home .pin{position:sticky;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-height:100svh;top:0}
+.sellora-home .pin header{height:clamp(72px,10svh,94px)}
+.sellora-home .pin .hero{min-height:0;flex:1;padding-block:clamp(18px,4svh,52px) clamp(6px,1.9svh,24px)}
+.sellora-home .hero .art{width:100%;aspect-ratio:1.13;max-width:min(100%,68svh * 1.13);direction:ltr;align-self:center;isolation:isolate}
+.sellora-home .art .home-bubble{border:1px solid var(--rule);background:var(--card);line-height:1.6;text-align:right;font-size:clamp(12px,2.95cqw,17px);padding:2.2cqw 3cqw;border-radius:3.3cqw;gap:1.6cqw;box-shadow:0 12px 28px -9px var(--shadow),0 3px 8px -4px var(--shadow);opacity:0;visibility:hidden;transform:translateY(6px) scale(.93);transition:transform 205ms var(--spring),opacity 140ms ease,visibility 140ms}
+.sellora-home .home-bubble small{font-size:clamp(11px,2.36cqw,14px);line-height:1.62}
+.sellora-home .art .home-bubble.on{opacity:1;visibility:visible;transform:none}
+.sellora-home .art .shape{width:90%;left:5%;height:90%;bottom:3%;opacity:.94}
+.sellora-home .art .robot{width:68.5%;left:15.75%;bottom:8%;clip-path:ellipse(68% 52% at 47% 45.5%);filter:var(--filter,none)}
+.sellora-home .art .flight{pointer-events:none;overflow:visible;z-index:4}
+.sellora-home .flight .dots{stroke:var(--key);stroke-width:2.4;stroke-dasharray:1.6 8.6;stroke-linecap:round;fill:none}
+.sellora-home .flight .passed{stroke-width:3}
+.sellora-home .art .incoming{right:0;top:25%;border-bottom-left-radius:1cqw;transform-origin:top left}
+.sellora-home .art .want{left:4%;top:60%;translate:0 -50%;border-top-right-radius:1cqw;transform-origin:top left}
+.sellora-home .art .sale,.sellora-home .art .bot-says{background:var(--ink);color:var(--bg);border:none;translate:-50% -50%}
+.sellora-home .art .bot-says{left:44%;top:10%;border-bottom-right-radius:1cqw;padding:1.85cqw 3.2cqw;transform-origin:top center}
+.sellora-home .art .sale{left:50%;top:92%;transform-origin:left center;min-width:32cqw;justify-content:center;border-top-left-radius:1cqw}
+.sellora-home .art :is(.sale,.bot-says) small{color:var(--paint)}
+.sellora-home .sale .tick{width:clamp(24px,6.6cqw,39px);height:auto;aspect-ratio:1;background:transparent;border:1.5px solid var(--paint);color:var(--ink)}
+.sellora-home .sale .tick svg{stroke-dasharray:24;stroke-dashoffset:24;stroke-width:2.6;transition:stroke-dashoffset 190ms var(--ease)}
+.sellora-home .complete .tick{background:var(--paint);animation:order-tick 245ms cubic-bezier(.16,.76,.35,1) both}
+.sellora-home .complete .tick svg{stroke-dashoffset:0}
+@keyframes order-tick{0%{transform:scale(.8) rotate(-10deg)}58%{transform:scale(1.17) rotate(4deg)}100%{transform:none}}
+.sellora-home .art:not(.complete) .done,.sellora-home .art.complete .waiting{display:none}
+.sellora-home .advance{margin:0 auto 10px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:500;min-height:44px;color:var(--sub)}
+.sellora-home .advance svg{width:18px;height:18px;color:var(--key);transition:transform 170ms var(--ease)}
+.sellora-home .advance:hover svg{transform:translateY(3px)}
+@media(min-width:881px){
+.sellora-home .demo{padding:clamp(28px,3vw,44px);grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);gap:22px}
+.sellora-home .demo .home-chat{padding-inline:clamp(18px,2vw,26px)}
+.sellora-home .demo .answer{max-width:100%;font-size:clamp(14px,1.38vw,15px)}
+.sellora-home .demo .chips{gap:7px}
+.sellora-home .demo .chips button{padding-inline:clamp(10px,1vw,15px)}
+}
+@media(min-width:881px) and (max-width:1010px){
+.sellora-home .demo{gap:14px;padding:24px 18px}
+.sellora-home .demo .home-chat{padding-inline:14px}
+.sellora-home .demo .chips{gap:4px}
+.sellora-home .demo .chips button{padding-inline:7px;font-size:13px}
+.sellora-home .answer{padding-inline:10px}
+}
+@media(max-width:880px){
+.sellora-home .pin header{height:62px}
+.sellora-home .pin .hero{justify-content:center;padding-block:15px 3px}
+.sellora-home .hero .art{max-width:min(95%,480px,48svh);margin-top:10px}
+.sellora-home .pin .tag{margin-bottom:5px}
+.sellora-home .pin .copy p{margin:9px auto 13px}
+.sellora-home .pin .channels{margin-top:12px}
+.sellora-home .pin .cta{gap:9px}
+.sellora-home .pin .go{min-height:46px}
+.sellora-home .advance{margin-bottom:2px}
+.sellora-home .home-chat{width:min(100%,570px)}
+.sellora-home .answer{max-width:100%}
+}
+@media(max-width:600px){
+.sellora-home .pin .hero{padding-block:12px 0}
+.sellora-home .pin .cta{gap:5px}
+.sellora-home .pin .copy p{font-size:14px;line-height:1.8}
+.sellora-home .pin .tag{font-size:12px}
+.sellora-home .hero .art{max-width:min(100%,420px,50svh)}
+.sellora-home .art .home-bubble{font-size:clamp(12px,3.55cqw,15px);gap:1.65cqw;line-height:1.55;padding:2.1cqw 2.8cqw}
+.sellora-home .art .home-bubble small{font-size:clamp(11px,3.1cqw,13px)}
+.sellora-home .art :is(.incoming,.want) img{width:5.7cqw;height:5.7cqw}
+.sellora-home .advance{font-size:12px}
+}
+@media(max-width:880px) and (max-height:765px){
+.sellora-home .pin .tag{display:none}
+.sellora-home .pin .hero{padding-top:8px}
+.sellora-home .pin header{height:53px}
+.sellora-home .pin h1{font-size:clamp(28px,8.5vw,36px);line-height:1.38}
+.sellora-home .pin .copy p{font-size:14px;line-height:1.65;margin:6px auto 9px}
+.sellora-home .pin .channels{margin-top:7px}
+.sellora-home .pin .hero .art{margin-top:6px;max-width:min(100%,42svh,390px);min-width:min(100%,304px)}
+}
+@media(max-height:520px) and (min-width:601px){
+.sellora-home .pin .hero{display:grid;grid-template-columns:49% 49%;text-align:right;padding-block:8px}
+.sellora-home .pin .channels,.sellora-home .pin .cta{justify-content:flex-start;gap:8px}
+.sellora-home .pin .cta .go{font-size:14px;padding-inline:10px}
+.sellora-home .pin header{height:52px}
+.sellora-home .pin .hero .art{max-width:min(100%,85svh);min-width:0}
+.sellora-home .pin .tag,.sellora-home .advance{display:none}
+.sellora-home .pin h1{font-size:31px}
+.sellora-home .pin .copy p{font-size:14px;line-height:1.7;margin:8px auto}
+.sellora-home .pin .channels{margin-top:10px}
+.sellora-home .pin .terms,.sellora-home .pin .channels span{font-size:12px}
+.sellora-home .pin .channels img{width:16px;height:16px}
+}
+.sellora-home #how{max-width:958px;margin:auto;display:grid;grid-template-columns:45% 55%;padding:clamp(54px,6.6vw,90px) 2%;align-items:start;gap:0}
+.sellora-home .setup-intro{padding-top:1px}
+.sellora-home #how .how{position:relative;display:grid;gap:62px;padding:0;justify-content:stretch;--node:44px}
+.sellora-home #how .col{gap:20px;align-items:flex-start}
+.sellora-home #how .col i{width:var(--node);height:var(--node);line-height:1;border:1px solid var(--rule);background:var(--bg);color:var(--sub);border-radius:50%;transition:background .16s ease,color .16s ease,transform .18s var(--spring)}
+.sellora-home #how .col.lit i{background:var(--action);color:var(--on);border-color:transparent;transform:scale(1.05)}
+.sellora-home .col>svg{margin-inline-start:auto;width:32px;height:32px;color:var(--sub);opacity:.54;margin-block:5px;transition:opacity .2s,transform .2s var(--spring)}
+.sellora-home .col.lit>svg{color:var(--key);opacity:1;transform:translateY(-3px)}
+.sellora-home #how b{font-size:19px}
+.sellora-home #how small{display:block;font-size:15px}
+.sellora-home .rail{position:absolute;inset-inline-start:calc(var(--node) / 2 - 1.5px);top:calc(var(--node) / 2);bottom:39px;background:var(--rule);width:3px}
+.sellora-home #fill{height:100%;background:var(--key);transform:scaleY(0);transform-origin:top}
+.sellora-home .units{margin:0}
+.sellora-home .tariffs .compare{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;color:var(--key);font-weight:600;font-size:15px;margin:26px auto 0}
+.sellora-home .compare svg{width:19px;height:19px}
+.sellora-home .compare svg:last-child{transition:transform .19s var(--ease)}
+.sellora-home .compare[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.sellora-home #comparison{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .22s var(--ease),opacity .16s}
+.sellora-home #comparison>div{min-width:0;overflow:hidden}
+.sellora-home .compare[aria-expanded=true]+#comparison{grid-template-rows:1fr;opacity:1}
+.sellora-home .home-table{margin:20px 2px 6px;max-width:100%;overscroll-behavior:auto;overscroll-behavior-inline:contain;border-radius:16px;border:1px solid var(--rule);background:var(--card)}
+.sellora-home .home-table:focus-visible{outline-offset:-3px}
+.sellora-home .home-table tbody th{color:var(--ink)}
+.sellora-home .home-table thead th{background:var(--soft)}
+.sellora-home .home-table td,.sellora-home .home-table th{text-align:center}
+.sellora-home .home-table th:first-child{text-align:right}
+.sellora-home .home-table tr:last-child>*{border-bottom:0}
+.sellora-home .home-table td:nth-child(3){color:var(--key);font-weight:700}
+.sellora-home .qa .reply>div{min-height:0}
+.sellora-home footer{display:block;background:var(--soft);border:0;padding:42px 0 15px}
+.sellora-home .contact-grid{display:grid;grid-template-columns:1.07fr 1.1fr 1fr;gap:24px;padding-bottom:24px}
+.sellora-home .contact-grid h3{font-size:17px;font-weight:700;line-height:44px}
+.sellora-home .contact-grid a{display:flex;gap:9px;align-items:center;min-height:44px;width:fit-content}
+.sellora-home .contact-grid a:not(.home-brand){color:var(--sub);font-size:15px}
+.sellora-home .contact-grid a:not(.home-brand):hover{color:var(--key);text-decoration:underline;text-underline-offset:5px}
+.sellora-home .contact-grid a:not(.home-brand) svg{width:19px;height:19px;color:var(--key)}
+.sellora-home .to-top svg{transform:rotate(180deg)}
+.sellora-home .fineprint{display:flex;align-items:center;justify-content:space-between;border-top:1px solid color-mix(in srgb,var(--key) 16%,transparent);padding-top:13px;color:var(--sub)}
+@media(max-width:880px){
+.sellora-home #how{display:block;width:min(100%,520px);padding:44px 4px}
+.sellora-home #how .how{gap:38px;margin-top:27px}
+.sellora-home .tariffs .compare{margin-top:13px;padding:0 12px}
+.sellora-home .tariffs .units{font-size:13px}
+.sellora-home .home-table{margin-top:10px}
+.sellora-home .contact-grid{grid-template-columns:1fr 1fr;gap:19px 10px}
+.sellora-home .contact-grid .identity{display:flex;justify-content:space-between;align-items:center;grid-column:1/-1}
+}
+@media(max-width:600px){
+.sellora-home #how{padding:36px 2px 44px}
+.sellora-home #how .how{--node:38px;gap:36px;margin-top:22px}
+.sellora-home #how .col{gap:13px}
+.sellora-home #how b{font-size:16px}
+.sellora-home #how small{font-size:13px}
+.sellora-home .col>svg{width:22px;height:22px}
+.sellora-home .rail{bottom:33px}
+.sellora-home .tariffs .units{font-size:12px}
+.sellora-home .tariffs .compare{font-size:14px}
+.sellora-home .home-table th,.sellora-home .home-table td{font-size:13px;padding:11px 9px}
+.sellora-home .home-table th:first-child{max-width:92px;white-space:normal;min-width:80px}
+.sellora-home footer{padding:20px 0 9px}
+.sellora-home .contact-grid{padding-bottom:20px;gap:11px 6px}
+.sellora-home .contact-grid h3{font-size:15px}
+.sellora-home .contact-grid a:not(.home-brand){font-size:13px;gap:5px;overflow-wrap:anywhere}
+.sellora-home .contact-grid a:not(.home-brand) svg{width:16px;height:16px}
+.sellora-home .fineprint{font-size:13px;padding-top:5px}
+}
+@media(max-width:355px){
+.sellora-home .contact-grid{grid-template-columns:1fr}
+.sellora-home .col>svg{display:none}}
+.sellora-home #contacts:not(:empty)+a{display:none}
+.sellora-home #contacts p{color:var(--sub);font-size:14px;line-height:2;margin-block:6px}
+.sellora-home .contact-block,.sellora-home #contacts,.sellora-home .contact-block a,.sellora-home .contact-block a span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.sellora-home #how .how .rail{bottom:auto}
+@media(min-width:881px){
+.sellora-home #how{grid-template-columns:45% 48%;column-gap:5%;padding-inline:6%}
+}
+@media(max-width:600px){
+.sellora-home .hero .art{margin-top:16px}
+}
+@media(max-width:600px) and (max-height:660px){
+.sellora-home .pin header{height:48px}
+.sellora-home .pin .hero{padding-block:3px}
+.sellora-home .pin .hero .art{width:min(100%,45svh);min-width:min(100%,258px);margin-top:10px}
+.sellora-home .pin .cta{gap:2px}
+.sellora-home .pin .terms{font-size:12px}
+.sellora-home .pin h1{font-size:28px;line-height:1.28}
+.sellora-home .pin .copy p{margin:4px 0 7px;line-height:1.6}
+.sellora-home .pin .channels{margin-top:5px}
+.sellora-home .pin .channels img{height:17px;width:17px}
+.sellora-home .art .home-bubble{padding:5px 7px}
+.sellora-home .art .sale .tick{width:20px}
+}
+@media(max-width:600px) and (max-height:575px){
+.sellora-home .pin .advance{position:absolute;bottom:2px;inset-inline:0;margin:auto;width:44px}
+.sellora-home .advance span{display:none}
+.sellora-home .pin .hero{padding-bottom:10px}
+.sellora-home .hero .art{margin-bottom:14px}
+}
+
+@container (max-width:415px){
+.sellora-home .art .incoming{right:-3%;top:25%;padding-inline:2cqw}
+.sellora-home .art .want{left:4%;padding-inline:2.1cqw}
+.sellora-home .art .bot-says{top:10%;padding:1.55cqw 3.6cqw}
+.sellora-home .art .robot{width:66%;left:17%}
+.sellora-home .art .sale{top:92%}
+.sellora-home .art .flight .dots{stroke-width:3.3}
+}
+@media(max-width:880px){
+.sellora-home .pin .hero .art{margin-top:clamp(12px,2.1svh,24px)}
+.sellora-home .art .sale{top:92%}
+}
+
+@container (max-width:295px){
+.sellora-home .art .incoming{right:-4%}
+.sellora-home .art .incoming img,.sellora-home .art .want img{width:5.7cqw;height:5.7cqw}
+.sellora-home .art .incoming small,.sellora-home .art .want small{display:none}
+.sellora-home .art .incoming{top:27%}
+}
+
+.sellora-home :is(header,footer) a {min-width:44px;min-height:44px}
+.sellora-home .home-brand svg {stroke:none}
+.sellora-home .home-brand {padding:0}
+.sellora-home .home-bubble small {font-size:max(12px,2.4cqw)}
+.sellora-home .chips button {min-height:44px}
+.sellora-home .go {min-height:46px}
+.sellora-home .home-table {overflow-x:auto}
+.sellora-home .home-table th {letter-spacing:normal}
+.sellora-home .home-table .feature-list {white-space:normal;min-width:155px}
+.sellora-home .tiers .tier-price {white-space:normal}
+.sellora-home .tier-price del {display:block;font-size:12px}
+.sellora-home .tiers-placeholder {min-height:210px;border-radius:20px;display:grid;place-items:center;background:var(--soft);gap:10px;align-content:center}
+.sellora-home .tiers-placeholder button {color:var(--key);font-weight:600}
+.sellora-home .mobile-answer {display:none}
+.sellora-home .home-footer .footer-contact-links {padding:0;gap:0}
+.sellora-home .home-footer .footer-contact-links :is(span,a) {color:var(--sub);align-items:center}
+.sellora-home .home-footer .footer-contact-links svg {margin:0}
+.sellora-home .home-footer .footer-contact-links li>span {min-height:44px}
+.sellora-home .art .sale .tick {color:var(--ink)}
+.sellora-home .art .flight {stroke:none}
+.sellora-home .shape {fill:none;stroke:none}
+@media(min-width:881px){
+ .sellora-home .tiers {grid-template-columns:repeat(auto-fit,minmax(min(149px,100%),1fr))}
+}
+@media(max-width:510px){
+ .sellora-home .mobile-answer {display:block}
+ .sellora-home .wide-answer {display:none}
+ .sellora-home .chips {flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:no-preference){
+ .sellora-home .answer {animation:reply-in .21s var(--settle)}
+ @keyframes reply-in {from {opacity:.5;transform:translate(-7px,3px)}}
+}
+@media(prefers-reduced-motion:reduce){
+ .sellora-home .pin {position:static;min-height:0}
+ .sellora-home .advance {display:none}
+ .sellora-home .pin .hero {padding-block-end:36px}
+ .sellora-home .story::after {display:none}
+}

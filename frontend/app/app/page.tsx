@@ -358,22 +358,13 @@ export default function DashboardPage() {
                     {toman(sales.week.revenue)}
                   </strong>
                 </span>
-                <Link
-                  href="/app/products"
-                  className="small"
-                  style={{ color: 'var(--brand)', fontWeight: 500 }}
-                >
-                  مدیریت موجودی
-                </Link>
               </div>
             </section>
 
             <section className="card fy-stock">
               <div className="card-head">
                 <div className="card-title">وضعیت انبار</div>
-                <Link href="/app/products" className="btn btn-soft btn-sm">
-                  محصولات
-                </Link>
+                <span className="small muted">{faNum(summary!.products.active)} محصول فعال</span>
               </div>
               <div className="card-body">
                 <InventoryDonut
@@ -570,7 +561,7 @@ function SubscriptionCard({
               </strong>
             </span>
           </div>
-          <Link href="/#plans" className="btn btn-primary btn-sm">
+          <Link href="/#plans" className="btn btn-outline btn-sm">
             {expired ? 'فعال‌سازی اشتراک' : 'تمدید / ارتقا'}
           </Link>
         </div>

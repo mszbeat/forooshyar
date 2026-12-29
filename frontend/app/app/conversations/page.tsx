@@ -384,7 +384,10 @@ export default function ConversationsPage() {
               </div>
 
               <form className="conv-compose" onSubmit={send}>
+                {/* Mount a fresh editor after the loading placeholder and for each recipient.
+                    Chromium can keep the previously disabled editing host read-only. */}
                 <textarea
+                  key={thread ? thread.conversation.chatId : 'pending'}
                   className="textarea conv-input" aria-label="پاسخ به مشتری" disabled={!thread || sending}
                   rows={2}
                   placeholder="پاسخ خود را بنویسید… (با همان بات برای مشتری می‌رود)"

@@ -1,310 +1,222 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import {
+  Sprout,
+  ShoppingBag,
+  Layers,
+  Crown,
+  Building2,
+  Check,
+  ChevronLeft,
+  ChevronDown,
+  Table2,
+} from 'lucide-react';
 import Link from '@/components/navigation-link';
 import { plansApi, type Plan } from '@/lib/plans';
-import { toman, faNum } from '@/lib/format';
-import {
-  IconArrowLeft,
-  IconCheckCircle,
-  IconCrown,
-  IconGift,
-  IconGraduationCap,
-  IconBolt,
-  IconLayers,
-  IconStore,
-} from '@/components/icons';
+import { faNum, toman } from '@/lib/format';
 
-const TRIAL_FEATURES = [
-  'مدیریت سفارش در پنل',
-  'پرسش و پاسخ فروشگاه',
-  'پاسخ خودکار از کاتالوگ زنده',
-  'بدون نیاز به کارت بانکی',
-];
-
-function discountPercent(plan: Plan): number {
-  if (!plan.listMonthlyPrice || plan.listMonthlyPrice <= plan.monthlyPrice) return 0;
-  return Math.round(((plan.listMonthlyPrice - plan.monthlyPrice) / plan.listMonthlyPrice) * 100);
+const limits = [
+  ['productLimit', 'تعداد محصول'],
+  ['monthlyMessageLimit', 'پاسخ ماهانه'],
+  ['dailyMessageLimit', 'پاسخ روزانه'],
+  ['instagramLimit', 'صفحهٔ اینستاگرام'],
+  ['telegramLimit', 'ربات تلگرام'],
+  ['automationLimit', 'اتوماسیون'],
+  ['smsLimit', 'پیامک ماهانه'],
+] as const;
+type Limit = (typeof limits)[number][0];
+function capacity(plan: Plan, key: Limit) {
+  if (plan.slug === 'custom') return 'توافقی';
+  const n = plan[key] ?? 0;
+  if (key === 'smsLimit') return faNum(n);
+  return n ? faNum(n) : 'نامحدود';
 }
-
-/** کارت پلن — کل کارت یک لینک است و با کیبورد هم قابل فعال‌سازی است. */
+function price(plan: Plan) {
+  if (plan.slug === 'free') return '۶ روز رایگان';
+  if (plan.slug === 'custom') return 'درخواست مشاوره';
+  return plan.monthlyPrice ? toman(plan.monthlyPrice) : 'رایگان';
+}
+const name = (plan: Plan) => (plan.slug === 'free' ? 'آزمایشی' : plan.name);
 function PlanCard({ plan }: { plan: Plan }) {
-  const PlanIcon = plan.slug === 'max' ? IconBolt : plan.slug === 'ultra' ? IconLayers : IconStore;
-  const discount = discountPercent(plan);
-
+  const { slug, isPopular, monthlyPrice, listMonthlyPrice } = plan;
+  const trial = slug === 'free',
+    custom = slug === 'custom';
+  const Icon = trial
+    ? Sprout
+    : custom
+      ? Building2
+      : slug === 'max'
+        ? Crown
+        : slug === 'ultra'
+          ? Layers
+          : ShoppingBag;
+  const href = trial
+    ? '/login?mode=register'
+    : custom
+      ? '/support?contact=1'
+      : '/plans/' + encodeURIComponent(slug);
+  const action = trial ? 'شروع رایگان' : custom ? 'درخواست مشاوره' : 'جزئیات طرح';
+  const benefits = custom
+    ? plan.features.slice(0, 3)
+    : [
+        capacity(plan, 'productLimit') + ' محصول',
+        capacity(plan, 'monthlyMessageLimit') + ' پاسخ در ماه',
+        !plan.instagramLimit && !plan.telegramLimit
+          ? 'اتصال نامحدود'
+          : capacity(plan, 'instagramLimit') + ' پیج و ' + capacity(plan, 'telegramLimit') + ' ربات',
+      ];
   return (
-    <Link
-      href={`/plans/${plan.slug}`}
-      className={`plan-card ${plan.isPopular ? 'plan-card-popular' : ''}`}
-      aria-label={`جزئیات پلن ${plan.name}`}
-    >
-      {plan.isPopular && <span className="plan-popular-badge">محبوب‌ترین</span>}
-      <span className="plan-card-ico">
-        <PlanIcon size={20} />
+    <Link href={href} className={'tier' + (isPopular ? ' pick' : '')}>
+      <span className="tier-top">
+        <span className="tile">
+          <Icon />
+        </span>
+        <b>{name(plan)}</b>
+        {isPopular && <span className="popular">محبوب</span>}
       </span>
-      <span className="plan-card-name">{plan.name}</span>
-      {plan.tagline && <span className="plan-card-tagline">{plan.tagline}</span>}
-      <span className="plan-card-price">
-        {plan.slug === 'custom' ? (
-          <b>تماس بگیرید</b>
-        ) : plan.monthlyPrice === 0 ? (
-          <b>رایگان</b>
-        ) : (
+      <span className="tier-price">
+        {!trial && !custom && listMonthlyPrice > monthlyPrice && <del>{toman(listMonthlyPrice)}</del>}
+        {trial ? (
           <>
-            {discount > 0 && (
-              <span className="plan-card-offer">
-                <del className="plan-card-list">{toman(plan.listMonthlyPrice)}</del>
-                <span className="plan-card-discount">{faNum(discount)}٪ تخفیف</span>
-              </span>
-            )}
-            <b>{toman(plan.monthlyPrice)}</b>
-            <small>/ ماه</small>
+            <strong>رایگان</strong> برای ۶ روز
           </>
+        ) : custom ? (
+          <strong>توافقی</strong>
+        ) : monthlyPrice ? (
+          <>
+            <strong>{faNum(monthlyPrice)}</strong> تومان
+          </>
+        ) : (
+          <strong>رایگان</strong>
         )}
       </span>
-      <span className="plan-card-limits">
-        {plan.instagramLimit ? faNum(plan.instagramLimit) + ' اینستاگرام' : 'اینستاگرام نامحدود'} ·{' '}
-        {plan.telegramLimit ? faNum(plan.telegramLimit) + ' تلگرام' : 'تلگرام نامحدود'}
+      <span className="mobile-price">{price(plan)}</span>
+      <span className="benefits">
+        {benefits.map((b, i) => (
+          <span key={i}>
+            <Check />
+            {b}
+          </span>
+        ))}
       </span>
-      <span className="plan-card-feats">
-        {(plan.features ?? [])
-          .filter((f) => !f.includes('پیج +') && !f.includes('پیج و بات نامحدود'))
-          .slice(0, 5)
-          .map((feature) => (
-            <span key={feature} className="plan-feat">
-              <IconCheckCircle size={15} className="plan-feat-ico" />
-              {feature}
-            </span>
-          ))}
-      </span>
-      <span className={`btn ${plan.isPopular ? 'btn-primary' : 'btn-outline'} btn-block plan-card-cta`}>
-        مشاهده جزئیات و خرید
-      </span>
+      <span className="learn">{action}</span>
+      <ChevronLeft className="mobile-next" />
     </Link>
   );
 }
-
+function Compare({ plans }: { plans: Plan[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        className="compare"
+        aria-expanded={open}
+        aria-controls="comparison"
+        onClick={() => setOpen(!open)}
+      >
+        <Table2 />
+        مقایسهٔ پلن‌ها
+        <ChevronDown />
+      </button>
+      <div id="comparison" inert={!open}>
+        <div>
+          <div className="home-table" tabIndex={0} role="region" aria-label="جدول مقایسهٔ پلن‌ها">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">امکانات</th>
+                  {plans.map((p) => (
+                    <th key={p.id} scope="col">
+                      {name(p)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {limits.map(([key, title]) => (
+                  <tr key={key}>
+                    <th scope="row">{title}</th>
+                    {plans.map((p) => (
+                      <td key={p.id}>{capacity(p, key)}</td>
+                    ))}
+                  </tr>
+                ))}
+                <tr>
+                  <th scope="row">هزینه</th>
+                  {plans.map((p) => (
+                    <td key={p.id}>{price(p)}</td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row">ویژگی‌ها</th>
+                  {plans.map((p) => (
+                    <td key={p.id} className="feature-list">
+                      {p.features.join('، ') || p.tagline || '—'}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
 export function LandingPlans() {
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [attempt, setAttempt] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [rows, setRows] = useState<Plan[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [compareOpen, setCompareOpen] = useState(false);
-
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    let active=true;
-    setLoading(true);setFailed(false);
+    let active = true;
     plansApi
       .list()
-      .then((rows) => {if(active)setPlans(rows.filter((p) => p.slug !== 'custom' && p.slug !== 'free'))})
-      .catch(() => { if(active)setFailed(true) })
-      .finally(()=>{if(active)setLoading(false)});
-    return ()=>{active=false};
+      .then((plans) => {
+        if (active) setRows(plans);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [attempt]);
-
-  const popular = plans.find((plan) => plan.isPopular) ?? plans[1] ?? plans[0];
-
   return (
-    <section className="sec alt" id="plans">
-      <div className="land-wrap">
-        <div className="sec-head center fx">
-          <span className="eyebrow">پلن‌های اشتراک</span>
-          <h2 className="sec-title">
-            پلنی متناسب با <span className="dim">فروشگاهتان</span>
-          </h2>
-          <p className="sec-lead">
-            با توجه به تعداد محصولات، پیام‌های روزانه و کانال‌های فروش، طرح مناسب را انتخاب کنید.
-          </p>
-        </div>
-
-        {failed && (
-          <p role="alert">
-            دریافت طرح‌های ماهانه ممکن نشد.{' '}
-            <button className="btn btn-outline" onClick={() => setAttempt(n=>n+1)}>
-              تلاش دوباره
-            </button>
-          </p>
-        )}
-        <div className="plan-grid" aria-busy={loading}>
-          {/* شروع رایگان */}
-          <Link
-            href="/login?mode=register"
-            className="plan-card"
-            aria-label="شروع رایگان"
-          >
-            <span className="plan-card-ico">
-              <IconGift size={20} />
-            </span>
-            <span className="plan-card-name">شروع رایگان</span>
-            <span className="plan-card-tagline">برای آشنایی با سلورا</span>
-            <span className="plan-card-price">
-              <b>رایگان</b>
-              <small>/ ۶ روز</small>
-            </span>
-            <span className="plan-card-limits">۱ اتصال اینستاگرام · ۱ اتصال تلگرام</span>
-            <span className="plan-card-feats">
-              {TRIAL_FEATURES.map((feature) => (
-                <span key={feature} className="plan-feat">
-                  <IconCheckCircle size={15} className="plan-feat-ico" />
-                  {feature}
-                </span>
-              ))}
-            </span>
-            <span className="btn btn-outline btn-block plan-card-cta">ساخت فروشگاه رایگان</span>
-          </Link>
-
-          {loading && <div role="status" aria-label="دریافت تعرفه‌ها" className="plan-card skeleton"/>}
-          {plans.map((plan) => (
-            <PlanCard key={plan.id} plan={plan} />
-          ))}
-
-          {/* پلن اختصاصی */}
-          <Link
-            href="/support"
-            className="plan-card"
-            aria-label="پلن اختصاصی"
-          >
-            <span className="plan-card-ico">
-              <IconCrown size={20} />
-            </span>
-            <span className="plan-card-name">اختصاصی</span>
-            <span className="plan-card-tagline">برای کسب‌وکارهای بزرگ و آژانس‌ها</span>
-            <span className="plan-card-price">
-              <b>تماس بگیرید</b>
-            </span>
-            <span className="plan-card-limits">سقف دلخواه · قرارداد اختصاصی</span>
-            <span className="plan-card-feats">
-              <span className="plan-feat">
-                <IconCheckCircle size={15} className="plan-feat-ico" />
-                سقف اتصال و پیام دلخواه
-              </span>
-              <span className="plan-feat">
-                <IconCheckCircle size={15} className="plan-feat-ico" />
-                راه‌اندازی اختصاصی دستیار
-              </span>
-              <span className="plan-feat">
-                <IconCheckCircle size={15} className="plan-feat-ico" />
-                مدیر حساب اختصاصی
-              </span>
-            </span>
-            <span className="btn btn-outline btn-block plan-card-cta">درخواست مشاوره</span>
-          </Link>
-        </div>
-
-        {plans.length > 0 && (
-          <div className="plan-compare fx" style={{ '--fx-delay': '120ms' } as React.CSSProperties}>
-            <button
-              type="button"
-              className="plan-compare-toggle"
-              aria-expanded={compareOpen}
-              onClick={() => setCompareOpen((open) => !open)}
-            >
-              <IconGraduationCap size={16} />
-              مقایسه کامل پلن‌ها
-              <span className={`plan-compare-arrow ${compareOpen ? 'open' : ''}`}>▾</span>
-            </button>
-            <div className={`plan-compare-body ${compareOpen ? 'open' : ''}`}>
-              <div className="plan-compare-scroll">
-                <table className="plan-compare-table">
-                  <thead>
-                    <tr>
-                      <th>امکان</th>
-                      {plans.map((plan) => (
-                        <th key={plan.id} className={plan.id === popular?.id ? 'is-popular' : ''}>
-                          {plan.name}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>اتصال اینستاگرام</td>
-                      {plans.map((plan) => (
-                        <td key={plan.id}>
-                          {plan.instagramLimit ? faNum(plan.instagramLimit) + ' پیج' : 'نامحدود'}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td>اتصال تلگرام</td>
-                      {plans.map((plan) => (
-                        <td key={plan.id}>
-                          {plan.telegramLimit ? faNum(plan.telegramLimit) + ' بات' : 'نامحدود'}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td>پاسخ هوش مصنوعی در ماه</td>
-                      {plans.map((plan) => (
-                        <td key={plan.id}>
-                          {plan.monthlyMessageLimit > 0
-                            ? plan.monthlyMessageLimit.toLocaleString('fa-IR')
-                            : 'نامحدود'}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td>پاسخ هوش مصنوعی در روز</td>
-                      {plans.map((plan) => (
-                        <td key={plan.id}>
-                          {(plan.dailyMessageLimit ?? 0) > 0
-                            ? (plan.dailyMessageLimit ?? 0).toLocaleString('fa-IR')
-                            : 'نامحدود'}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td>سقف محصول</td>
-                      {plans.map((plan) => (
-                        <td key={plan.id}>
-                          {plan.productLimit > 0 ? plan.productLimit.toLocaleString('fa-IR') : 'نامحدود'}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td>اتوماسیون</td>
-                      {plans.map((plan) => (
-                        <td key={plan.id}>
-                          {(plan.automationLimit ?? 0) > 0
-                            ? (plan.automationLimit ?? 0).toLocaleString('fa-IR')
-                            : 'نامحدود'}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td>پیامک ماهانه</td>
-                      {plans.map((plan) => (
-                        <td key={plan.id}>
-                          {(plan.smsLimit ?? 0) > 0
-                            ? (plan.smsLimit ?? 0).toLocaleString('fa-IR')
-                            : 'نامحدود'}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td>قیمت ماهانه</td>
-                      {plans.map((plan) => (
-                        <td key={plan.id}>
-                          {plan.slug === 'custom'
-                            ? 'تماس بگیرید'
-                            : plan.monthlyPrice === 0
-                              ? 'رایگان'
-                              : toman(plan.monthlyPrice)}
-                        </td>
-                      ))}
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        )}
-
-        <p className="plan-note fx" style={{ '--fx-delay': '160ms' } as React.CSSProperties}>
-          مدت اشتراک ۱ تا ۱۸ ماه قابل انتخاب است و هرچه بیشتر، تخفیف بیشتر. پس از پایان اشتراک، اتصال‌ها قفل
-          می‌شوند ولی داده‌های فروشگاه محفوظ می‌مانند.
-        </p>
+    <section className="tariffs" id="plans">
+      <div className="pricehead">
+        <h2>تعرفه‌ها</h2>
+        <p className="units">قیمت‌ها برای یک ماه است.</p>
       </div>
+      {rows?.length ? (
+        <>
+          <div className="tiers">
+            {rows.map((plan) => (
+              <PlanCard key={plan.id} plan={plan} />
+            ))}
+          </div>
+          <Compare plans={rows} />
+        </>
+      ) : (
+        <div className="tiers-placeholder" role="status">
+          {failed
+            ? 'دریافت تعرفه‌ها انجام نشد.'
+            : rows
+              ? 'فعلاً طرحی برای نمایش وجود ندارد.'
+              : 'در حال دریافت تعرفه‌ها…'}
+          {(failed || rows) && (
+            <button
+              onClick={() => {
+                setFailed(false);
+                setRows(null);
+                setAttempt(attempt + 1);
+              }}
+            >
+              تلاش مجدد
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

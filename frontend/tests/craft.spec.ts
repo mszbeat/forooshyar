@@ -57,7 +57,7 @@ test('uploader validates, sends unchanged multipart payload, shows actual pendin
 
 test('reduced motion pauses the cloth renderer', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' });
-  await page.goto('/app/import');
+  await page.goto('/terms');
   await expect(page.locator('html')).toHaveAttribute('data-motion-paused','true');
   await expect(page.locator('.silk-still-second')).toHaveCSS('animation-name','none');
   const folds=page.locator('.silk-folds');

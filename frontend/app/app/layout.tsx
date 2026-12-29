@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import Link from '@/components/navigation-link';
 import { WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
+import { ThemeToggle } from '@/components/theme';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { Spinner } from '@/components/ui';
@@ -171,7 +172,6 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
           className="nav-item"
           style={{
             width: '100%',
-            marginTop: 8,
             background: 'none',
             border: 0,
             cursor: 'pointer',
@@ -182,6 +182,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
           <IconLogout className="nav-icon" />
           <span>خروج از حساب</span>
         </button>
+        <ThemeToggle />
       </div>
     </aside>
   );
@@ -226,10 +227,6 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
             {shop?.name ?? 'فروشگاه شما'}
           </div>
           <div className="topbar-actions">
-            <Link href="/app/assistant" className="btn btn-soft btn-sm hide-sm">
-              <IconSparkles size={15} />
-              آزمایش دستیار
-            </Link>
             <NotificationBell />
             <span className="topbar-divider hide-sm" aria-hidden="true" />
             <button

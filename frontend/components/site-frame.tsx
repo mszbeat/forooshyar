@@ -8,8 +8,7 @@ import { brand } from '@/lib/brand';
 import { BrandLogo } from '@/components/brand-logo';
 import { AmbientBackground } from '@/components/ambient-background';
 import { AppearanceProvider } from '@/components/appearance-provider';
-import { SupportContactLinks, useSupportContacts } from '@/components/support-contacts';
-import { Menu, X, ChevronDown, LifeBuoy, ArrowUpLeft } from 'lucide-react';
+import { Menu, X, ChevronDown } from 'lucide-react';
 
 const sections = [
   ['/#features', 'امکانات'],
@@ -79,7 +78,10 @@ function PublicHeader({ authPage }: { authPage: boolean }) {
           {!authPage && (
             <>
               {!token && <Link href="/login">ورود</Link>}
-              <Link className={'btn btn-primary'+(!token?' nav-start':'')} href={token ? '/app' : '/login?mode=register'}>
+              <Link
+                className={'btn btn-primary' + (!token ? ' nav-start' : '')}
+                href={token ? '/app' : '/login?mode=register'}
+              >
                 {token ? 'پنل فروشگاه' : 'شروع رایگان'}
               </Link>
             </>
@@ -133,46 +135,8 @@ export function WorkspaceSiteMenu() {
   );
 }
 
-export function SiteFooter() {
-  const {contacts}=useSupportContacts();
-  const links = [
-    { title: 'سلورا', items: [['/#features','امکانات'],['/#how','نحوه کار'],['/#plans','تعرفه‌ها']] },
-    { title: 'پشتیبانی', items: [['/support','راهنما و پشتیبانی'],['/#faq','سؤالات متداول'],['/support?contact=1','تماس با ما']] },
-    { title: 'حساب کاربری', items: [['/login','ورود به حساب'],['/login?mode=register','ساخت فروشگاه'],['/app/ticket','تیکت‌های من']] },
-  ];
-  return (
-    <footer className="site-footer home-footer">
-      <div className="footer-halo" aria-hidden="true"><div className="halo-core"/><svg viewBox="0 0 480 380" focusable="false">{Array.from({length:9},(_,i)=><ellipse key={i} cx="240" cy="190" rx={55+i*20} ry={45+i*13} style={{animationDelay:`${-i*1.35}s`}}/>)}</svg></div>
-      <div className="footer-content fy-wrap">
-        <div className="footer-grid">
-          <div className="footer-brand">
-            <Link href="/" className="fy-word" aria-label="سلورا، خانه"><img loading="lazy" decoding="async" src={brand.logo.dark} width="52" height="52" alt=""/><span className="sellora-name">{brand.name}<small dir="ltr">{brand.latin}</small></span></Link>
-            <h2>فروش بیشتر، با هر گفت‌وگو</h2>
-            <p>با دستیار هوشمند سلورا، پیام‌ها، سفارش‌ها و موجودی فروشگاه خود را در یک جا مدیریت کنید.</p>
-            <Link className="footer-contact" href="/support?contact=1"><LifeBuoy size={20}/><span><strong>با ما در ارتباط باشید</strong><small>پشتیبانی و ثبت درخواست</small></span><ArrowUpLeft size={17}/></Link>
-          </div>
-          {links.map(group=><nav key={group.title} aria-label={group.title}><h3>{group.title}</h3>{group.items.map(([href,label])=><Link key={label} href={href}>{label}</Link>)}{group.title==='پشتیبانی'&&<SupportContactLinks contacts={contacts} compact/>}</nav>)}
-        </div>
-        <div className="footer-bottom"><span>© سلورا — تمامی حقوق محفوظ است.</span><nav aria-label="قوانین"><Link href="/terms">شرایط استفاده</Link><Link href="/privacy">حریم خصوصی</Link></nav></div>
-      </div>
-    </footer>
-  );
-}
-
 export function SiteFrame({ children }: { children: ReactNode }) {
   const path = usePathname();
-  useEffect(()=>{
-    if(path!=='/' || !('IntersectionObserver' in window)) return;
-    const nodes=document.querySelectorAll<HTMLElement>('.fy-art, .fy-channels, .sellora-upgrade, .home-footer, .fy-how, .fy-demo, #plans');
-    const observer=new IntersectionObserver(entries=>{
-      for (const {target,isIntersecting} of entries) {
-        target.toggleAttribute('data-in-view', isIntersecting);
-        if (isIntersecting) target.setAttribute('data-seen','');
-      }
-    },{threshold:0});
-    nodes.forEach(node=>observer.observe(node));
-    return()=>observer.disconnect();
-  },[path]);
   const authPage = path === '/login' || path === '/admin/login';
   const panel =
     path === '/app' ||
@@ -181,14 +145,13 @@ export function SiteFrame({ children }: { children: ReactNode }) {
   return (
     <>
       <AppearanceProvider />
-      <AmbientBackground />
-      {panel ? (
+      {path !== '/' && !panel && <AmbientBackground />}
+      {panel || path === '/' ? (
         children
       ) : (
         <div className={authPage ? 'public-frame auth-frame' : 'public-frame'}>
           <PublicHeader authPage={authPage} />
           {children}
-          {path === '/' && <SiteFooter />}
         </div>
       )}
     </>

@@ -82,17 +82,19 @@ test.describe('login/register toggle', () => {
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
   });
 
-  test('N2 brand mark stays dark and ignores the legacy light preference', async ({ page }) => {
+  test('N2 mark follows the current device and ignores the retired preference', async ({ page }) => {
     await page.addInitScript(()=>localStorage.setItem('forooshyar.theme','light'));
     await page.goto('/login');
-    const dark = page.locator('header .sellora-brand-mark--dark');
-    await expect(dark).toHaveAttribute('src', '/brand/sellora-n2-dark.svg');
-    await expect(dark).toBeVisible();
+    const mark = page.locator('header svg.sellora-brand-mark');
+    await expect(mark).toHaveAttribute('viewBox','0 0 320 320');
+    await expect(mark).toBeVisible();
     await expect(page.locator('header .sellora-brand-mark--light')).toHaveCount(0);
     await expect(page.locator('.theme-toggle')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+    await page.emulateMedia({colorScheme:'dark'});
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
-    await expect(dark).toBeVisible();
+    await expect(mark).toBeVisible();
     const favicon = await page.locator('link[rel="icon"]').first().getAttribute('href');
     expect(favicon).toMatch(/icon\.svg/);
     const icon = await page.request.get(favicon!);

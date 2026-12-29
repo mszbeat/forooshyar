@@ -78,45 +78,37 @@ test('long migration names and probe results stay inside the database card', asy
   }
 });
 
-test('robot trail follows a full continuous orbit, pauses offscreen and respects reduced motion', async ({ page }) => {
+test('robot delivery follows scroll both ways and stops at the last checkpoint', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.route('**/api/appearance', r => r.fulfill({ json: { palette: null } }));
   await page.route('**/api/subscriptions/plans', r => r.fulfill({ json: [] }));
   await page.route('**/api/support/contacts', r => r.fulfill({ json: { phone: '' } }));
   await page.goto('/');
-  const art = page.locator('.fy-art');
-  const orbit = art.locator('.order-path');
-  await art.scrollIntoViewIfNeeded();
-  await expect(art).toHaveAttribute('data-in-view', '');
-  const sample = await orbit.evaluate(el => {
-    const animation = el.getAnimations()[0];
-    const { duration, iterations } = animation.effect!.getTiming();
-    animation.pause();
-    const sampleAt = (fraction: number) => {
-      animation.currentTime = Number(duration) * fraction;
-      const t = new DOMMatrix(getComputedStyle(el).transform);
-      return { x: t.a, y: t.b };
-    };
-    const points = [0, .25, .5, .75, .9999, 1.0001].map(sampleAt);
-    const distance = (a: number, b: number) =>
-      Math.hypot(points[a].x - points[b].x, points[a].y - points[b].y);
-    animation.play();
-    return { loop: iterations === Infinity, half: distance(0, 2), sides: distance(1, 3), seam: distance(4, 5) };
-  });
-  expect(sample.loop).toBe(true);
-  expect(sample.half).toBeCloseTo(2);
-  expect(sample.sides).toBeCloseTo(2);
-  expect(sample.seam).toBeLessThan(.002);
-  await page.locator('#how').scrollIntoViewIfNeeded();
-  const offsets = await page.locator('.fy-how article').evaluateAll(cards => cards.map(card => {
-    const { left, width } = card.getBoundingClientRect();
-    const icon = card.querySelector('svg')!.getBoundingClientRect();
-    return Math.abs(left + width / 2 - icon.left - icon.width / 2);
-  }));
-  expect(Math.max(...offsets)).toBeLessThan(1);
-  await page.locator('#faq').scrollIntoViewIfNeeded();
-  await expect(orbit).toHaveCSS('animation-play-state', 'paused');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(orbit).toHaveCSS('animation-name', 'none');
-  await expect(page.locator('.fy-how article svg').first()).toHaveCSS('animation-name', 'none');
+  const art=page.locator('.art');
+  const move=async (t:number)=>page.evaluate(t=>{
+    const distance=parseFloat(document.querySelector<HTMLElement>('.story')!.style.getPropertyValue('--run'));
+    scrollTo({top:distance*t/1.09,behavior:'instant'});
+  },t);
+  await expect(art.locator('.incoming')).toBeVisible();
+  await expect(art.locator('.bot-says')).toBeHidden();
+  await move(.28);
+  await expect(art.locator('.bot-says')).toBeVisible();
+  await expect(art.locator('.want')).toBeHidden();
+  await move(.55);
+  await expect(art.locator('.want')).toBeVisible();
+  await expect(art.locator('.sale')).toBeHidden();
+  await move(.9);
+  await expect(art.locator('.waiting')).toBeVisible();
+  await move(1.05);
+  await expect(art.locator('.done')).toBeVisible();
+  await expect(art.locator('#plane')).toHaveCSS('opacity','0');
+  await move(1.5);
+  await expect(art.locator('.done')).toBeVisible();
+  await move(.30);
+  await expect(art.locator('.want')).toBeHidden();
+  await expect(art.locator('.done')).toBeHidden();
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await expect(art.locator('.done')).toBeVisible();
+  await expect(page.locator('.pin')).toHaveCSS('position','static');
+  await expect(page.locator('#fill')).toHaveCSS('transform','matrix(1, 0, 0, 1, 0, 0)');
 });
