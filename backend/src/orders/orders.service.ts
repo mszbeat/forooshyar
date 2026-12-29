@@ -1,3 +1,4 @@
+import { latinDigits, localMobile } from '../common/local-input';
 import { orderItems } from './order-summary';
 import { variantSpec } from '../catalog/variant-combinations';
 import { BadRequestException, ConflictException, forwardRef, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -374,11 +375,23 @@ export class OrdersService {
   }
 
   // ------------------------------------------------------------------ پنل
-  async list(shopId: string, query: { status?: string; limit?: number } = {}) {
-    const status = Object.values(OrderStatus).includes(query.status as OrderStatus) ? (query.status as OrderStatus) : undefined;
+  async list(shopId: string, query: { status?: OrderStatus; limit?: number; after?: string; q?: string } = {}) {
+    const where: Prisma.OrderWhereInput = { shopId, status: query.status };
+    if (query.q) {
+      // Treat LIKE metacharacters as literal input. Match localized digits and common keyboard variants.
+      const term = latinDigits(query.q).replace(/[\\%_]/g, char => '\\' + char);
+      const variants = new Set([term, term.replace(/ي/g, 'ی').replace(/ك/g, 'ک'),
+        term.replace(/ی/g, 'ي').replace(/ک/g, 'ك'), term.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d])]);
+      where.OR = [{ customerPhone: { contains: localMobile(query.q) ?? term } }];
+      for (const contains of variants) {
+        const match = { contains, mode: Prisma.QueryMode.insensitive };
+        where.OR.push({ code: match }, { customerName: match }, { items: { some: { title: match } } });
+      }
+    }
     const orders = await this.db.order.findMany({
-      where: { shopId, ...(status ? { status } : {}) },
-      orderBy: { createdAt: 'desc' },
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      ...(query.after ? { cursor: { shopId_id: { shopId, id: query.after } }, skip: 1 } : {}),
       take: Math.min(Math.max(query.limit ?? 50, 1), 200),
       include: { items: true },
     });
@@ -407,8 +420,8 @@ export class OrdersService {
   /** برای کارت داشبورد. */
   async summary(shopId: string) {
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const [awaiting, paidToday, cancelled, cancelledLast24h, recent] = await Promise.all([
-      this.db.order.count({ where: { shopId, status: OrderStatus.AWAITING_PAYMENT } }),
+    const [groups, paidToday, cancelledLast24h, recent] = await Promise.all([
+      this.db.order.groupBy({ by: ['status'], where: { shopId }, _count: { _all: true } }),
       this.db.order.aggregate({
         where: { shopId, status: { in: PAID_ORDER_STATUSES }, paidAt: { gte: dayAgo } },
         _sum: { total: true },
@@ -416,7 +429,6 @@ export class OrdersService {
       }),
       // لغوشده‌ها: هم مجموع (برای این‌که فروشنده حجم لغو را ببیند) و هم ۲۴ ساعت
       // گذشته (برای این‌که اگر امروز چند سفارش لغو شده، فوراً به چشم بیاید).
-      this.db.order.count({ where: { shopId, status: OrderStatus.CANCELLED } }),
       this.db.order.count({ where: { shopId, status: OrderStatus.CANCELLED, createdAt: { gte: dayAgo } } }),
       this.db.order.findMany({
         where: { shopId, status: { in: [OrderStatus.PAID, OrderStatus.PREPARING, OrderStatus.SHIPPED] } },
@@ -425,11 +437,13 @@ export class OrdersService {
         select: { id: true, code: true, total: true, status: true, customerName: true, createdAt: true },
       }),
     ]);
+    const counts = Object.fromEntries(groups.map(row => [row.status, row._count._all]));
     return {
-      awaitingPayment: awaiting,
+      counts,
+      awaitingPayment: counts.AWAITING_PAYMENT ?? 0,
       paidLast24h: paidToday._count,
       revenueLast24h: paidToday._sum.total ?? 0,
-      cancelled,
+      cancelled: counts.CANCELLED ?? 0,
       cancelledLast24h,
       recent,
     };

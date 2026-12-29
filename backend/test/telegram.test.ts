@@ -5,7 +5,7 @@
  * `/bot<token>/<method>` را ثبت می‌کند و پاسخ می‌دهد. بعد کل زنجیره را با
  * fetch واقعی روی همان سرور تست می‌کنیم — نه mock در سطح تابع.
  *
- * نیاز به دیتابیس دارد (DATABASE_URL یا DB_*). اگر نبود، تست‌ها skip می‌شوند.
+ * نیاز به دیتابیس دارد (TEST_DATABASE_URL). اگر نبود، تست‌ها skip می‌شوند.
  */
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
@@ -78,14 +78,11 @@ before(async () => {
 
   // ---- دیتابیس ----------------------------------------------------------
   const { PrismaClient } = await import('@prisma/client');
-  const { databaseUrl } = await import('../src/config');
-  const url = databaseUrl(process.env);
+  const url = process.env.TEST_DATABASE_URL;
   if (!url) { databaseReady = false; return; }
   prisma = new PrismaClient({ datasources: { db: { url } } });
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    databaseReady = true;
-  } catch { databaseReady = false; return; }
+  await prisma.$queryRaw`SELECT 1`;
+  databaseReady = true;
 
   const { TelegramService } = await import('../src/telegram/telegram.service');
   const { OrdersService } = await import('../src/orders/orders.service');
@@ -297,7 +294,7 @@ async function joinedChat(chatId: number) {
 }
 
 describe('رفع ابهام و انتخاب محصول در بات', () => {
-  it('بدون دیتابیس: skip', (t) => { if (!databaseReady) t.skip('DATABASE_URL/DB_* تنظیم نشده'); });
+  it('بدون دیتابیس: skip', (t) => { if (!databaseReady) t.skip('TEST_DATABASE_URL تنظیم نشده'); });
 
   it('«این مانتو چنده» → دو محصول و دکمه‌ی انتخاب، نه حدس', async (t) => {
     if (!databaseReady) return t.skip('no db');
@@ -369,7 +366,7 @@ describe('رفع ابهام و انتخاب محصول در بات', () => {
 });
 
 describe('سفارش کامل در بات', () => {
-  it('بدون دیتابیس: skip', (t) => { if (!databaseReady) t.skip('DATABASE_URL/DB_* تنظیم نشده'); });
+  it('بدون دیتابیس: skip', (t) => { if (!databaseReady) t.skip('TEST_DATABASE_URL تنظیم نشده'); });
 
   it('ثبت سفارش، رزرو، رسید تصویری و تأیید دستی فروشنده', async (t) => {
     if (!databaseReady) return t.skip('no db');
@@ -447,7 +444,9 @@ describe('سفارش کامل در بات', () => {
     const { ReceiptsService } = await import('../src/orders/receipts.service');
     const { mkdtemp, rm } = await import('node:fs/promises');
     const previous = process.env.RECEIPT_STORAGE_DIR;
-    const dir = await mkdtemp('/tmp/receipt-test-');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = await mkdtemp(join(tmpdir(), 'receipt-test-'));
     process.env.RECEIPT_STORAGE_DIR = dir;
     try {
       const receipts = new ReceiptsService(prisma as never,{record(){}} as never,{completeVision:async()=>null} as never);
@@ -510,7 +509,7 @@ function sellerReplyUpdate(id: number, quoteText: string, text: string) {
 }
 
 describe('پیام فروشنده به مشتری', () => {
-  it('بدون دیتابیس: skip', (t) => { if (!databaseReady) t.skip('DATABASE_URL/DB_* تنظیم نشده'); });
+  it('بدون دیتابیس: skip', (t) => { if (!databaseReady) t.skip('TEST_DATABASE_URL تنظیم نشده'); });
 
   it('ارجاع به انسان، کد گفتگو و force_reply را برای فروشنده می‌فرستد', async (t) => {
     if (!databaseReady) return t.skip('no db');
@@ -630,7 +629,7 @@ describe('پیام فروشنده به مشتری', () => {
 });
 
 describe('telegram webhook flow', () => {
-  it('بدون دیتابیس: skip', (t) => { if (!databaseReady) t.skip('DATABASE_URL/DB_* تنظیم نشده'); });
+  it('بدون دیتابیس: skip', (t) => { if (!databaseReady) t.skip('TEST_DATABASE_URL تنظیم نشده'); });
   it('سکرت اشتباه → unauthorized و هیچ درخواستی به تلگرام نمی‌رود', async (t) => {
     if (!databaseReady) return t.skip('no db');
     const { TelegramWebhookController } = await import('../src/telegram/telegram.webhook.controller');

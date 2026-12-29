@@ -64,7 +64,7 @@ npm test
 npm run build
 ```
 
-The integration suite must use a separate disposable database. Apply migrations to that test database using its `DB_*` values in a clean environment, build, then set `TEST_DATABASE_URL` and run `npm run test:integration`. It creates and removes its own test data; **never point it at production**. With no `TEST_DATABASE_URL` it skips. Tests cover selected tenant boundaries, concurrent and idempotent stock sales, CSV/XLSX imports and preview behavior.
+The Telegram, Instagram and sales database tests in `npm test` require a disposable `TEST_DATABASE_URL` and skip database cases when it is absent. They can create fixtures or update test channels. The integration suite must also use a separate disposable database. Apply migrations to that test database using its `DB_*` values in a clean environment, build, then set `TEST_DATABASE_URL` and run `npm run test:integration`. It creates and removes its own test data; **never point it at production**. With no `TEST_DATABASE_URL` it skips. Tests cover selected tenant boundaries, concurrent and idempotent stock sales, CSV/XLSX imports and preview behavior.
 
 ## API notes
 

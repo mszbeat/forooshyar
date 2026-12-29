@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from '@/components/navigation-link';
 import {
   api,
@@ -34,20 +35,14 @@ import {
   IconPackage,
   IconRefresh,
   IconSend,
+  IconSearch,
   IconWallet,
   IconX,
 } from '@/components/icons';
 
 type Filter = 'all' | OrderStatus;
+const PAGE_SIZE = 30;
 
-/**
- * سفارش‌هایی که از تلگرام می‌آیند.
- *
- * هر سفارش دقیقاً یک مسیر دارد و پنل همان را نشان می‌دهد:
- *   در انتظار پرداخت → پرداخت‌شده → ارسال‌شده → تحویل‌شده
- * و از هر مرحله‌ای (به‌جز تحویل) لغو ممکن است. دکمه‌ها فقط برای گذارهای مجاز
- * نمایش داده می‌شوند تا فروشنده با دکمه‌ای که کار نمی‌کند روبه‌رو نشود.
- */
 
 const STATUS: Record<OrderStatus, { label: string; tone: string }> = {
   AWAITING_PAYMENT: { label: 'در انتظار پرداخت', tone: 'b-amber' },
@@ -92,7 +87,37 @@ export default function OrdersPage() {
   const [summary, setSummary] = useState<OrdersSummary | null>(null);
   const [search, setSearch] = useState('');
   const [statsOpen, setStatsOpen] = useState(false);
-  const [filter, setFilter] = useState<Filter>('all');
+  const params = useSearchParams();
+  const requestedOrder = params.get('order');
+  const status = params.get('status');
+  const filter: Filter = status && Object.hasOwn(STATUS, status) ? status as OrderStatus : 'all';
+  const [summaryFailed, setSummaryFailed] = useState(false);
+  const [term, setTerm] = useState('');
+  const [pages, setPages] = useState<string[]>([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [listError, setListError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const after = pages.at(-1);
+  const listAnchor = useRef<HTMLDivElement>(null);
+  const returnToList = useRef(false);
+
+  function selectFilter(value: Filter) {
+    setPages([]);
+    const url = new URL(location.href);
+    if (value === 'all') url.searchParams.delete('status');
+    else url.searchParams.set('status', value);
+    history.replaceState(null, '', url);
+  }
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (search.trim() !== term) {
+        setPages([]);
+        setTerm(search.trim());
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [search, term]);
   const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -101,52 +126,56 @@ export default function OrdersPage() {
   const [receipts, setReceipts] = useState<PaymentReceipt[]>([]);
   const [rowFlash, setRowFlash] = useState<string | null>(null);
   const [changedId, setChangedId] = useState<string | null>(null);
-  const loadVersion = useRef(0);
-  const load = useCallback(async () => {
-    // Realtime and the seller's action may both refresh the same list.
-    const version = ++loadVersion.current;
-    try {
-      const [list, stats, queue] = await Promise.all([
-        api.orders(),
-        api.ordersSummary(),
-        api.receiptQueue().catch(() => [] as PaymentReceipt[]),
-      ]);
-      if (version !== loadVersion.current) return;
-      setOrders(list);
-      setSummary(stats);
-      setReceipts(queue);
-    } catch (problem) {
-      if (version !== loadVersion.current) return;
-      toast.error('بارگذاری سفارش‌ها انجام نشد', problem instanceof ApiError ? problem.message : undefined);
-    } finally {
-      if (version === loadVersion.current) setLoading(false);
-    }
-  }, [toast]);
+  useEffect(() => setLoading(true), [filter, term, after]);
+  const refresh = useCallback(() => setRevision((n) => n + 1), []);
+  useRealtime(['order', 'stock'], refresh);
 
-  useRealtime(['order', 'stock'], () => { void load(); });
+  useEffect(() => {
+    let active = true;
+    api.orders({ q: term, status: filter === 'all' ? undefined : filter, after, limit: PAGE_SIZE + 1 })
+      .then((list) => {
+        if (!active) return;
+        setListError('');
+        setHasMore(list.length > PAGE_SIZE);
+        setOrders(list.slice(0, PAGE_SIZE));
+      })
+      .catch((problem) => {
+        if (active) setListError(problem instanceof ApiError ? problem.message : 'دریافت سفارش‌ها انجام نشد.');
+      })
+      .finally(() => {
+        if (!active) return;
+        setLoading(false);
+        setRefreshing(false);
+        if (returnToList.current) {
+          listAnchor.current?.focus({ preventScroll: true });
+          listAnchor.current?.scrollIntoView({ block: 'start' });
+          returnToList.current = false;
+        }
+      });
+    return () => { active = false; };
+  }, [filter, term, after, revision]);
+
+  useEffect(() => {
+    let active = true;
+    api.ordersSummary().then(data => {
+      if (!active) return;
+      setSummary(data);
+      setSummaryFailed(false);
+    }).catch(() => { if (active) setSummaryFailed(true); });
+    api.receiptQueue().then(data => { if (active) setReceipts(data); })
+      .catch(() => { if (active) toast.error('صف بررسی رسیدها در دسترس نیست'); });
+    return () => { active = false; };
+  }, [revision, toast]);
 
   useEffect(() => {
     setOpen(current => current ? orders.find(item => item.id === current.id) ?? current : null);
   }, [orders]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-  useEffect(() => {
-    if (new URLSearchParams(location.search).get('status') === 'AWAITING_PAYMENT')
-      setFilter('AWAITING_PAYMENT');
-  }, []);
-
   // پیوند عمیق از اعلان: `?order=<id>` همان سفارش را باز می‌کند.
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('order');
-    if (!id) return;
-    setRowFlash(id);
-    setOpenId(id);
-    window.setTimeout(() => {
-      document.getElementById(`order-${id}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-    }, 150);
-  }, []);
+    setRowFlash(requestedOrder);
+    setOpenId(requestedOrder);
+  }, [requestedOrder]);
 
   useEffect(() => {
     if (!rowFlash) return;
@@ -154,38 +183,25 @@ export default function OrdersPage() {
     return () => window.clearTimeout(timer);
   }, [rowFlash]);
 
-  // وقتی فهرست آمد، اگر سفارشی از پیوند خواسته شده بود بازش کن.
+  // A notification can point to an older order or one outside the current filter.
   useEffect(() => {
-    if (!openId || orders.length === 0) return;
-    const match = orders.find((order) => order.id === openId);
+    if (!openId || loading) return;
+    let active = true;
+    const match = orders.find(item => item.id === openId);
     if (match) {
       setOpen(match);
       setOpenId(null);
+    } else {
+      api.order(openId).then(order => {
+        if (active) setOpen(order);
+      }).catch(() => {
+        if (active) toast.error('این سفارش در دسترس نیست.');
+      }).finally(() => {
+        if (active) setOpenId(null);
+      });
     }
-  }, [openId, orders]);
-
-  const visible = useMemo(() => {
-    const normalize = (text: string) =>
-      text
-        .toLowerCase()
-        .replace(/[۰-۹٠-٩]/g, (d) => String(d.charCodeAt(0) % 16))
-        .replace(/ي/g, 'ی')
-        .replace(/ك/g, 'ک');
-    const term = normalize(search.trim());
-    return orders.filter(
-      (order) =>
-        (filter === 'all' || order.status === filter) &&
-        (!term ||
-          normalize(
-            [
-              order.code,
-              order.customerName,
-              order.customerPhone,
-              ...(order.items ?? []).map((i) => i.title),
-            ].join(' '),
-          ).includes(term)),
-    );
-  }, [orders, filter, search]);
+    return () => { active = false; };
+  }, [openId, loading, orders, toast]);
 
   const counts = useMemo(() => {
     const base: Record<Filter, number> = {
@@ -200,9 +216,14 @@ export default function OrdersPage() {
       CANCELLED: 0,
       EXPIRED: 0,
     };
-    for (const order of orders) base[order.status] += 1;
+    if (summary?.counts) {
+      Object.assign(base, summary.counts);
+      base.all = Object.values(summary.counts).reduce((sum, n) => sum + n, 0);
+    } else {
+      for (const order of orders) base[order.status] += 1;
+    }
     return base;
-  }, [orders]);
+  }, [orders, summary]);
 
   async function reviewReceipt(receipt: PaymentReceipt, decision: 'CONFIRMED' | 'REJECTED') {
     setBusyId(receipt.id);
@@ -213,7 +234,7 @@ export default function OrdersPage() {
           ? 'رسید تأیید شد و سفارش پرداخت‌شده شد.'
           : 'رسید رد شد؛ سفارش به انتظار پرداخت برگشت.',
       );
-      await load();
+      refresh();
     } catch (problem) {
       toast.error('بررسی رسید انجام نشد', problem instanceof ApiError ? problem.message : undefined);
     } finally {
@@ -231,15 +252,16 @@ export default function OrdersPage() {
       );
       setOpen((current) => (current && current.id === updated.id ? { ...current, ...updated } : current));
       toast.success('وضعیت سفارش به‌روز شد', `${updated.code} → ${STATUS[updated.status].label}`);
-      void load();
+      refresh();
     } catch (problem) {
-      if (problem instanceof ApiError && problem.status === 409) void load();
+      if (problem instanceof ApiError && problem.status === 409) refresh();
       toast.error('تغییر وضعیت انجام نشد', problem instanceof ApiError ? problem.message : undefined);
     } finally {
       setBusyId(null);
     }
   }
 
+  const unfiltered = !after && !term && filter === 'all';
   return (
     <>
       <PageHeader
@@ -249,7 +271,7 @@ export default function OrdersPage() {
         actions={
           <button className="btn btn-ghost btn-sm" onClick={() => {
             setRefreshing(true);
-            void load().finally(() => setRefreshing(false));
+            refresh();
           }} disabled={loading || refreshing} aria-busy={refreshing}>
             {refreshing ? <Spinner size={14} /> : <IconRefresh size={14} />}
             به‌روزرسانی
@@ -257,7 +279,11 @@ export default function OrdersPage() {
         }
       />
 
-      <div className="card mt-4 order-summary">
+      {summaryFailed && <div role="status" className="card card-pad mt-4 row-between">
+        {summary ? 'آمار سفارش‌ها به‌روز نشد.' : 'آمار کل در دسترس نیست. شمارنده‌ها فقط این صفحه را نشان می‌دهند.'}
+        <button className="btn btn-outline btn-sm" onClick={refresh}>تازه‌سازی آمار</button>
+      </div>}
+      {summary && <div className="card mt-4 order-summary">
         <button
           type="button"
           className="summary-toggle"
@@ -316,7 +342,7 @@ export default function OrdersPage() {
             }
           />
         </div>
-      </div>
+      </div>}
 
       {receipts.length > 0 && (
         <div className="card card-pad stack mt-4" style={{ borderColor: 'var(--amber, #f59e0b)' }}>
@@ -373,22 +399,25 @@ export default function OrdersPage() {
         </div>
       )}
 
-      <div className="order-search mt-4">
-        <input
-          type="search"
-          className="input"
-          placeholder="جست‌وجو در کد سفارش، مشتری، موبایل یا محصول"
-          aria-label="جست‌وجوی سفارش"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {search && <span role="status">{faNum(visible.length)} سفارش</span>}
+      <div className="order-search mt-4" ref={listAnchor} tabIndex={-1} style={{ scrollMarginTop: 96 }}>
+        <label className="order-query">
+          <IconSearch size={18} />
+          <input
+            type="search" name="orderSearch" autoComplete="off" maxLength={120}
+            className="input"
+            placeholder="کد سفارش، نام، موبایل یا محصول…"
+            aria-label="جست‌وجوی سفارش"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+        {search && <span role="status">{loading || search.trim() !== term ? 'در حال جست‌وجو…' : listError ? '' : faNum(orders.length) + ' در این صفحه'}</span>}
       </div>
       <div className="orders-filter mt-4" style={{ gap: 10, flexWrap: 'wrap' }}>
         <Segmented<Filter>
           ariaLabel="فیلتر وضعیت سفارش"
           value={filter}
-          onChange={setFilter}
+          onChange={selectFilter}
           options={
             [
               { value: 'all', label: `همه (${faNum(counts.all)})` },
@@ -418,18 +447,26 @@ export default function OrdersPage() {
               <SkeletonBlock key={index} height={96} />
             ))}
           </div>
-        ) : visible.length === 0 ? (
+        ) : listError ? (
+          <div className="card card-pad row-between" role="alert">
+            {listError}
+            <button type="button" className="btn btn-outline" disabled={refreshing} onClick={() => {
+              setRefreshing(true);
+              refresh();
+            }}>{refreshing ? 'در حال دریافت…' : 'تلاش دوباره'}</button>
+          </div>
+        ) : orders.length === 0 ? (
           <div className="card">
             <EmptyState
               icon={<IconBox />}
-              title={orders.length === 0 ? 'هنوز سفارشی ثبت نشده' : 'سفارشی با این فیلتر نیست'}
+              title={unfiltered ? 'هنوز سفارشی ثبت نشده' : 'سفارشی با این فیلتر نیست'}
               description={
-                orders.length === 0
+                unfiltered
                   ? 'یک کانال فروش وصل کنید تا سفارش‌های مشتریان را اینجا ببینید.'
                   : 'عبارت جست‌وجو یا وضعیت سفارش را تغییر دهید.'
               }
               action={
-                orders.length === 0 ? (
+                unfiltered ? (
                   <Link href="/app/accounts" className="btn btn-primary">
                     <IconSend size={16} />
                     اتصال کانال فروش
@@ -439,7 +476,7 @@ export default function OrdersPage() {
                     className="btn btn-outline"
                     onClick={() => {
                       setSearch('');
-                      setFilter('all');
+                      selectFilter('all');
                     }}
                   >
                     پاک کردن فیلترها
@@ -450,7 +487,7 @@ export default function OrdersPage() {
           </div>
         ) : (
           <div className="card rows-card">
-            {visible.map((order) => {
+            {orders.map((order) => {
               const status = STATUS[order.status];
               const busy = busyId === order.id;
               return (
@@ -533,7 +570,28 @@ export default function OrdersPage() {
         )}
       </div>
 
-      <Modal portal open={Boolean(open)} onClose={() => setOpen(null)} title={open ? `سفارش ${open.code}` : ''}>
+      {!loading && !listError && (hasMore || after) && (
+        <nav className="row-between mt-4" aria-label="صفحه‌های سفارش">
+          <button type="button" className="btn btn-outline btn-sm" disabled={!after} onClick={() => {
+            returnToList.current = true;
+            setPages(current => current.slice(0, -1));
+          }}>صفحهٔ قبل</button>
+          <span className="small" role="status">صفحهٔ {faNum(pages.length + 1)}</span>
+          <button type="button" className="btn btn-outline btn-sm" disabled={!hasMore} onClick={() => {
+            returnToList.current = true;
+            setPages(current => [...current, orders[orders.length - 1].id]);
+          }}>صفحهٔ بعد</button>
+        </nav>
+      )}
+
+      <Modal portal open={Boolean(open)} onClose={() => {
+        setOpen(null);
+        if (params.has('order')) {
+          const url = new URL(location.href);
+          url.searchParams.delete('order');
+          history.replaceState(null, '', url);
+        }
+      }} title={open ? `سفارش ${open.code}` : ''}>
         {open && (
           <div className="stack orders-modal-body" style={{ gap: 16 }}>
             <div className="row-between">

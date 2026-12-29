@@ -94,9 +94,8 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (ready && !token) {
-      const paymentReturn = pathname === '/app/settings' &&
-        new URLSearchParams(window.location.search).has('subscription');
-      router.replace((paymentReturn || pathname === '/app/ticket' || pathname === '/app/support') ? '/login?next=' + encodeURIComponent(pathname + window.location.search) : '/login');
+      const destination = pathname + window.location.search + window.location.hash;
+      router.replace(destination === '/app' ? '/login' : '/login?next=' + encodeURIComponent(destination));
     }
   }, [ready, token, router, pathname]);
 

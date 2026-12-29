@@ -4,6 +4,9 @@ import { PrismaService } from '../database/prisma.service';
 import { PAID_ORDER_STATUSES } from '../orders/status';
 
 const DAY = 24 * 60 * 60 * 1000;
+// The dashboard covers the most recent 14 calendar days in Iran, independent of server TZ.
+const TEHRAN_OFFSET = 210 * 60 * 1000;
+const salesDate = (at: Date) => new Date(at.getTime() + TEHRAN_OFFSET).toISOString().slice(0, 10);
 const LOW_STOCK_THRESHOLD = 3;
 const STALE_AFTER_DAYS = 14;
 
@@ -16,8 +19,9 @@ export class ReportsService {
   /** Dashboard aggregate. Every number is derived from PostgreSQL; nothing is estimated. */
   async summary(shopId: string) {
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const weekStart = new Date(startOfToday.getTime() - 6 * DAY);
+    const midnight = Date.parse(salesDate(now)) - TEHRAN_OFFSET;
+    const weekStart = new Date(midnight - 6 * DAY);
+    const period = { gte: new Date(midnight - 13 * DAY), lte: now };
     const staleBefore = new Date(now.getTime() - STALE_AFTER_DAYS * DAY);
 
     /**
@@ -33,23 +37,22 @@ export class ReportsService {
      * سفارش‌های لغوشده و پرداخت‌نشده هیچ‌وقت شمرده نمی‌شوند.
      */
     const [products, variants, orderSales, manualSales, recent] = await Promise.all([
-      this.db.product.findMany({ where: { shopId }, select: { id: true, active: true, createdAt: true } }),
-      this.db.variant.findMany({ where: { shopId }, select: { id: true, price: true, stock: true, active: true, stockUpdatedAt: true, productId: true } }),
+      this.db.product.findMany({ where: { shopId }, select: { active: true } }),
+      this.db.variant.findMany({ where: { shopId, active: true, product: { active: true, type: 'PRODUCT' } },
+        select: { price: true, stock: true, stockUpdatedAt: true } }),
       this.db.order.findMany({
         where: {
           shopId,
           status: { in: PAID_ORDER_STATUSES },
+          OR: [{ paidAt: period }, { paidAt: null, createdAt: period }],
         },
         select: { total: true, paidAt: true, createdAt: true, items: { select: { quantity: true } } },
       }),
-      this.db.stockMovement.findMany({ where: { shopId, reason: 'sale', createdAt: { gte: weekStart } }, select: { delta: true, createdAt: true, variant: { select: { price: true } } } }),
+      this.db.stockMovement.findMany({ where: { shopId, reason: 'sale', createdAt: period }, select: { delta: true, createdAt: true, variant: { select: { price: true } } } }),
       this.recentMovements(shopId, 8),
     ]);
 
-    const activeVariants = variants.filter(variant => variant.active);
-    const activeProductIds = new Set(products.filter(product => product.active).map(product => product.id));
-    const sellable = activeVariants.filter(variant => activeProductIds.has(variant.productId));
-
+    const sellable = variants;
     const totalStock = sellable.reduce((sum, variant) => sum + variant.stock, 0);
     const outOfStock = sellable.filter(variant => variant.stock === 0).length;
     const lowStock = sellable.filter(variant => variant.stock > 0 && variant.stock <= LOW_STOCK_THRESHOLD).length;
@@ -58,19 +61,15 @@ export class ReportsService {
 
     const series: SalesPoint[] = [];
     for (let index = 6; index >= 0; index -= 1) {
-      const dayStart = new Date(startOfToday.getTime() - index * DAY);
-      series.push({ date: dayStart.toISOString().slice(0, 10), units: 0, revenue: 0 });
+      const dayStart = new Date(midnight - index * DAY);
+      series.push({ date: salesDate(dayStart), units: 0, revenue: 0 });
     }
     const seriesIndex = new Map(series.map(point => [point.date, point]));
-    let unitsToday = 0;
-    let revenueToday = 0;
-
-    /** یک روز فروش را هم روی نمودار هفته و هم روی «امروز» اضافه می‌کند. */
+    const previousWeek = { units: 0, revenue: 0 };
     const addSale = (at: Date, units: number, revenue: number) => {
-      const key = new Date(at.getFullYear(), at.getMonth(), at.getDate()).toISOString().slice(0, 10);
-      const point = seriesIndex.get(key);
+      if (at < period.gte || at > now) return;
+      const point = at < weekStart ? previousWeek : seriesIndex.get(salesDate(at));
       if (point) { point.units += units; point.revenue += revenue; }
-      if (at >= startOfToday) { unitsToday += units; revenueToday += revenue; }
     };
 
     // ۱) سفارش‌های پرداخت‌شده
@@ -91,7 +90,7 @@ export class ReportsService {
       products: { total: products.length, active: products.filter(product => product.active).length },
       variants: { total: sellable.length, outOfStock, lowStock, stale },
       inventory: { totalStock, value: inventoryValue, lowStockThreshold: LOW_STOCK_THRESHOLD },
-      sales: { today: { units: unitsToday, revenue: revenueToday }, week: { units: unitsWeek, revenue: revenueWeek }, series },
+      sales: { today: { units: series[6].units, revenue: series[6].revenue }, previousWeek, week: { units: unitsWeek, revenue: revenueWeek }, series },
       recent,
     };
   }
@@ -225,7 +224,7 @@ export class ReportsService {
   async attention(shopId: string, take = 10) {
     const staleBefore = new Date(Date.now() - STALE_AFTER_DAYS * DAY);
     const rows = await this.db.variant.findMany({
-      where: { shopId, active: true, product: { active: true }, OR: [{ stock: { lte: LOW_STOCK_THRESHOLD } }, { stockUpdatedAt: { lt: staleBefore } }] },
+      where: { shopId, active: true, product: { active: true, type: 'PRODUCT' }, OR: [{ stock: { lte: LOW_STOCK_THRESHOLD } }, { stockUpdatedAt: { lt: staleBefore } }] },
       orderBy: [{ stock: 'asc' }, { stockUpdatedAt: 'asc' }],
       take,
       select: { id: true, size: true, color: true, price: true, stock: true, stockUpdatedAt: true, product: { select: { id: true, title: true } } },

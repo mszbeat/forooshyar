@@ -1,76 +1,68 @@
 'use client';
-import { Check } from 'lucide-react';
-import { useEffect, type RefObject } from 'react';
+import { ArrowLeft, CheckCheck, CircleCheck, RotateCcw, Send, Sparkles, Store } from 'lucide-react';
+import { useEffect, useState, type RefObject } from 'react';
 
-export function OrderStory() {
+const channels = [
+  { icon: 'instagram.svg', title: 'اینستاگرام', question: 'سلام، هودی یاسی سایز مدیوم دارید؟', reply: 'سلام، بله! ۳ تا داریم. قیمتش ۸۹۰٬۰۰۰ تومنه.' },
+  { icon: 'telegram.svg', title: 'تلگرام', question: 'قیمت هودی یاسی چنده؟', reply: '۸۹۰٬۰۰۰ تومان. سایز مدیوم موجوده.' },
+  { icon: 'bale.jpg', title: 'بله', question: 'هودی مدیوم چه رنگی دارید؟', reply: 'رنگ یاسی موجوده. قیمتش ۸۹۰٬۰۰۰ تومنه.' },
+  { icon: 'rubika.png', title: 'روبیکا', question: 'هنوز از هودی یاسی مونده؟', reply: 'بله، ۳ عدد مدیوم داریم. هر کدوم ۸۹۰٬۰۰۰ تومان.' },
+];
+const checkpoints = [0, 0.25, 0.5, 0.85, 1];
+const actions = ['مشاهدهٔ پاسخ', 'ادامهٔ گفت‌وگو', 'مشاهدهٔ سفارش', 'مشاهدهٔ نتیجه', 'نمایش دوباره'];
+
+export function OrderStory({ stage, advance }: { stage: number; advance: () => void }) {
+  const [selected, setSelected] = useState(0);
+  const channel = channels[selected];
   return (
-    <div
-      className="art"
-      role="img"
-      aria-label="مشتری می‌پرسد هودی یاسی دارید؟ سلورا می‌گوید بله، داریم. مشتری می‌گوید می‌خوامش و سفارش ثبت می‌شود."
-    >
-      <svg className="shape" viewBox="0 0 580 514" aria-hidden="true">
-        <path
-          fill="var(--paint)"
-          d="M66 239C71 108 176 69 294 66L383 64C480 63 526 123 520 230L515 311C507 424 444 456 346 465L310 468L231 507Q211 516 215 493L221 473C134 473 57 437 62 336Z"
-        />
-        <path
-          stroke="var(--pen)"
-          opacity=".8"
-          strokeWidth="1.5"
-          d="M46 270C40 186 85 115 207 90L350 57C461 30 532 110 537 206L542 283C549 395 477 432 387 449L306 465L243 503"
-        />
-      </svg>
-      <img className="robot" alt="" width="1254" height="1254" fetchPriority="high" src="/brand/yar.webp" />
-      <svg className="flight" aria-hidden="true" viewBox="0 0 600 530">
-        <defs>
-          <path
-            id="route"
-            d="M479 106 C438 32 353 1 262 11 C156 24 74 85 99 118 C120 145 146 99 109 95 C62 90 -7 195 0 294 C7 390 78 456 129 449 C171 443 146 398 120 423 C97 445 159 484 204 488"
-          />
-          <mask id="travelled" maskUnits="userSpaceOnUse" x="-20" y="-20" width="650" height="580">
-            <use
-              href="#route"
-              id="trail"
-              fill="none"
-              stroke="white"
-              strokeWidth="10"
-              strokeDasharray="0 2000"
-            />
-          </mask>
-        </defs>
-        <use className="dots" href="#route" opacity=".46" />
-        <use className="dots passed" href="#route" mask="url(#travelled)" />
-        <g id="plane" transform="translate(479 106) rotate(-120)">
-          <path d="M26 0L-17 -17L-11 0L-17 17Z" stroke="var(--bg)" strokeWidth="6" fill="var(--bg)" />
-          <path d="M26 0L-17 -17L-11 0L-17 17Z" fill="var(--key)" stroke="var(--key)" strokeWidth="2" />
-          <path d="M-11 0L16 0L-15 12Z" stroke="none" fill="var(--paint)" />
-        </g>
-      </svg>
-      <div className="home-bubble incoming on">
-        <img alt="" src="/icons/instagram.svg" />
-        <div>
-          <small>مشتری</small>هودی یاسی دارید؟
+    <div className="art" role="group" aria-label="پیش‌نمایش سفارش در بوتیک باران">
+      <div className="preview-bar">
+        <Store aria-hidden /> بوتیک باران
+        <span>پیش‌نمایش فروشگاه</span>
+        <div className="window-lights" aria-hidden="true"><i /><i /><i /></div>
+      </div>
+      <div className="preview-body">
+        <div className="preview-channels" role="group" aria-label="پیام‌رسان نمونه">
+          {channels.map(({ icon, title }, i) => (
+            <button type="button" key={icon} aria-pressed={i === selected} aria-label={title}
+              aria-controls="sample-thread" onClick={() => setSelected(i)}>
+              <img src={'/icons/' + icon} width="24" height="24" alt="" />
+              <span>{title}</span>
+            </button>
+          ))}
+        </div>
+        <div className="preview-chat">
+          <div className="preview-title"><Sparkles aria-hidden /> دستیار سلورا <small>آنلاین</small></div>
+          <div id="sample-thread" aria-live="polite" aria-atomic="true">
+            <div key={channel.icon} className="thread-messages">
+              <div className="incoming">{channel.question}</div>
+              {stage === 0 && <div className="lookup"><Sparkles aria-hidden /> بررسی قیمت و موجودی هودی یاسی</div>}
+              {stage >= 1 && <div className="bot-says">{channel.reply}<CheckCheck aria-hidden /></div>}
+              {stage >= 2 && <div className="want">عالیه، یه مدیوم می‌خوام.</div>}
+              {stage >= 3 && (
+                <div className="sale">
+                  <CircleCheck aria-hidden />
+                  {stage === 4 ? <span className="done">سفارش ثبت شد</span> : <span className="waiting">در حال ثبت سفارش…</span>}
+                </div>
+              )}
+            </div>
+          </div>
+          <button type="button" className="next-message" onClick={advance}>
+            {stage === 4 ? <RotateCcw aria-hidden /> : <ArrowLeft aria-hidden />}
+            {actions[stage]}
+          </button>
+        </div>
+        <div className="preview-product">
+          <img alt="هودی یاسی" src="/brand/hoodie.webp" width="148" height="148" />
+          <div>
+            <b>هودی یاسی</b>
+            <span>۸۹۰٬۰۰۰ تومان</span>
+            <small>{stage === 4 ? '۲ عدد باقی‌مانده' : '۳ عدد موجود'}</small>
+          </div>
         </div>
       </div>
-      <div className="home-bubble bot-says" data-at="0.25">
-        <div>بله، داریم.</div>
-      </div>
-      <div className="home-bubble want" data-at="0.5">
-        <img alt="" src="/icons/instagram.svg" />
-        <div>
-          <small>مشتری</small>می‌خوامش
-        </div>
-      </div>
-      <div className="home-bubble sale" data-at="0.85">
-        <div className="tick">
-          <Check />
-        </div>
-        <div>
-          <span className="waiting">ثبت سفارش</span>
-          <span className="done">سفارش ثبت شد</span>
-          <small>هودی یاسی · ۱ عدد</small>
-        </div>
+      <div className="delivery-path" aria-hidden="true">
+        <Send id="plane" style={{ opacity: stage === 4 ? 0 : 1 }} />
       </div>
     </div>
   );
@@ -78,39 +70,27 @@ export function OrderStory() {
 
 // Native sticky scrolling leaves wheel, keyboard and touch input to the browser.
 export function useOrderStory(container: RefObject<HTMLElement | null>) {
+  const [stage, setStage] = useState(0);
+  function advance() {
+    const pin = container.current!.querySelector<HTMLElement>('.pin')!;
+    const story = pin.parentElement!;
+    const run = story.offsetHeight - pin.offsetHeight;
+    const target = stage === 4 ? 0 : checkpoints[stage + 1] + 0.005;
+    const top = story.getBoundingClientRect().top + scrollY + Math.max(0, pin.offsetHeight - innerHeight);
+    window.scrollTo({ top: top + run * target / 1.09, behavior: 'smooth' });
+  }
   useEffect(() => {
     const root = container.current!;
     const find = (s: string) => root.querySelector<HTMLElement>(s)!;
     const story = find('.story'),
       pin = find('.pin'),
       art = find('.art');
-    const route = root.querySelector<SVGPathElement>('#route')!;
-    const plane = find('#plane'),
-      trail = find('#trail');
-    const arrivals = root.querySelectorAll<HTMLElement>('[data-at]');
     const rail = find('.rail'),
       fill = find('#fill'),
       steps = root.querySelectorAll<HTMLElement>('.how .col');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const clamp = (n: number) => Math.max(0, Math.min(n, 1));
-    // Sample once, outside the per-frame path. Each checkpoint is tied to a bubble.
-    const length = route.getTotalLength(),
-      samples = 512;
-    const path = Array.from({ length: samples + 1 }, (_, i) =>
-      route.getPointAtLength((length * i) / samples),
-    );
-    const nearest = (x: number, y: number) =>
-      path.reduce(
-        (best, p, i) =>
-          Math.hypot(p.x - x, p.y - y) < Math.hypot(path[best].x - x, path[best].y - y) ? i : best,
-        0,
-      ) / samples;
-    const checkpoints = [
-      [0, 0],
-      [0.25, nearest(262, 11)],
-      [0.5, nearest(2, 247)],
-      [1, 1],
-    ];
+    let lastStage = -1;
     let frame = 0,
       layoutFrame = 0,
       run = 1,
@@ -123,33 +103,16 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
       aim = 0;
     let disposed = false,
       measured = false;
-    function fly(t: number) {
-      const end = checkpoints.findIndex(([at], i) => i > 0 && at >= t);
-      const [a, from] = checkpoints[end - 1],
-        [b, to] = checkpoints[end];
-      const ratio = from + ((to - from) * (t - a)) / (b - a);
-      const u = ratio * samples,
-        i = Math.min(samples - 1, Math.floor(u)),
-        f = u - i;
-      const p = path[i],
-        q = path[i + 1],
-        before = path[Math.max(0, i - 1)],
-        after = path[Math.min(samples, i + 2)];
-      const angle = (Math.atan2(after.y - before.y, after.x - before.x) * 180) / Math.PI;
-      const landing = clamp((t - 0.945) / 0.055);
-      const x = p.x + (q.x - p.x) * f,
-        y = p.y + (q.y - p.y) * f;
-      plane.setAttribute('transform', `translate(${x} ${y}) rotate(${angle}) scale(${1 - 0.64 * landing})`);
-      plane.style.opacity = String(1 - landing * landing);
-      trail.setAttribute('stroke-dasharray', length * ratio + ' ' + (length + 1));
-      arrivals.forEach((b) => b.classList.toggle('on', t >= Number(b.dataset.at)));
-      art.classList.toggle('complete', t >= 1);
-    }
     function draw() {
       frame = 0;
       const t = run ? clamp((scrollY - start) / run) : 1;
       if (previous !== t) {
-        fly(t);
+        art.style.setProperty('--progress', t * 100 + '%');
+        const next = checkpoints.reduce((index, at, i) => t >= at ? i : index, 0);
+        if (next !== lastStage) {
+          lastStage = next;
+          setStage(next);
+        }
         previous = t;
       }
       const r = run ? clamp((scrollY + aim - railTop) / span) : 1;
@@ -207,4 +170,5 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
       cancelAnimationFrame(layoutFrame);
     };
   }, [container]);
+  return { stage, advance };
 }

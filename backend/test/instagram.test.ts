@@ -6,7 +6,7 @@
  * ساخته می‌شود که سرور استفاده می‌کند تا «همان چیزی که می‌فرستیم» تست شود، نه
  * یک رشته‌ی دستی.
  *
- * بخش‌های دیتابیسی وقتی `DATABASE_URL` نباشد skip می‌شوند.
+ * بخش‌های دیتابیسی وقتی `TEST_DATABASE_URL` نباشد skip می‌شوند.
  */
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
@@ -90,14 +90,11 @@ before(async () => {
 
   // ---- دیتابیس ------------------------------------------------------------
   const { PrismaClient } = await import('@prisma/client');
-  const { databaseUrl } = await import('../src/config');
-  const url = databaseUrl(process.env);
+  const url = process.env.TEST_DATABASE_URL;
   if (!url) return;
   prisma = new PrismaClient({ datasources: { db: { url } } });
-  try {
-    await prisma.$queryRaw`SELECT 1`;
-    databaseReady = true;
-  } catch { databaseReady = false; return; }
+  await prisma.$queryRaw`SELECT 1`;
+  databaseReady = true;
 
   const { InstagramService } = await import('../src/instagram/instagram.service');
   const { OrdersService } = await import('../src/orders/orders.service');
@@ -296,7 +293,7 @@ describe('کلاینت BoxAPI', () => {
 
 describe('جریان پیام اینستاگرام', () => {
   it('پیام مشتری → پاسخ بات در دایرکت + ثبت در تاریخچه', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     reset();
     const senderId = `1784${Date.now() % 1_000_000}`;
     const result = await service.handleWebhook(event({ text: 'قیمت مانتو کتان تابستانه چند است؟', senderId }));
@@ -311,7 +308,7 @@ describe('جریان پیام اینستاگرام', () => {
   });
 
   it('همان event_id دوباره پردازش نمی‌شود', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     const payload = event({ text: 'سلام' });
     const first = await service.handleWebhook(payload);
     reset();
@@ -322,7 +319,7 @@ describe('جریان پیام اینستاگرام', () => {
   });
 
   it('اکوی پیام خود پیج نادیده گرفته می‌شود', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     reset();
     const result = await service.handleWebhook(event({ text: 'پیام خودمان', echo: true }));
     assert.equal(result.status, 'ignored');
@@ -330,7 +327,7 @@ describe('جریان پیام اینستاگرام', () => {
   });
 
   it('دکمه‌ی «ثبت سفارش» مرحله‌ی اول سفارش را می‌فرستد', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     reset();
     const result = await service.handleWebhook(event({ payload: `ord:${seed.variantId}` }));
     assert.equal(result.status, 'handled');
@@ -340,7 +337,7 @@ describe('جریان پیام اینستاگرام', () => {
   });
 
   it('وضعیت اتصال، توکن را برنمی‌گرداند', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     const status = await service.status(seed.shopId);
     const serialized = JSON.stringify(status);
     assert.equal(status.configured, true);
@@ -353,7 +350,7 @@ describe('جریان پیام اینستاگرام', () => {
   });
 
   it('فهرست پیج‌ها فقط پیج آزاد و پیج خود فروشگاه را نشان می‌دهد', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     // یک فروشگاه دوم که پیج دیگر را گرفته است
     const rival = await prisma.user.create({
       data: { email: `ig-rival-${Date.now()}@example.com`, passwordHash: 'x', shop: { create: { name: 'فروشگاه رقیب' } } },
@@ -374,14 +371,14 @@ describe('جریان پیام اینستاگرام', () => {
   });
 
   it('وصل‌کردن پیجِ فروشگاه دیگر رد می‌شود', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     const result = await service.link(seed.shopId, OTHER_ACCOUNT_ID);
     assert.equal(result.ok, false);
     assert.match(String('error' in result ? result.error : ''), /فروشگاه دیگری|فهرست/u);
   });
 
   it('وصل‌کردن پیج معتبر، شناسه و نام کاربری را ذخیره می‌کند', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     const result = await service.link(seed.shopId, ACCOUNT_ID);
     assert.equal(result.ok, true);
     const channel = await prisma.channel.findFirst({ where: { shopId: seed.shopId } });
@@ -390,7 +387,7 @@ describe('جریان پیام اینستاگرام', () => {
   });
 
   it('پیام حسابی که به هیچ فروشگاهی وصل نیست پردازش نمی‌شود', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     reset();
     const payload = event({ text: 'سلام' });
     payload.account_id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
@@ -400,7 +397,7 @@ describe('جریان پیام اینستاگرام', () => {
   });
 
   it('قطع اتصال پیج، ارسال را متوقف می‌کند', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     const removed = await service.unlink(seed.shopId);
     assert.equal(removed.ok, true);
     const status = await service.status(seed.shopId);
@@ -410,7 +407,7 @@ describe('جریان پیام اینستاگرام', () => {
   });
 
   it('پاسخ فروشنده از پنل به دایرکت می‌رود', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     reset();
     const chatId = `ig:1784999${Date.now() % 1000}`;
     await prisma.telegramConversation.create({ data: { shopId: seed.shopId, chatId, firstName: 'سارا' } });
@@ -455,7 +452,7 @@ describe('شکل‌های مختلف بدنه‌ی webhook', () => {
   });
 
   it('رویداد action.send_message با بدنه‌ی تودرتو در جریان واقعی پردازش می‌شود', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     reset();
     const senderId = `1785${Date.now() % 1_000_000}`;
     const result = await service.handleWebhook({
@@ -471,7 +468,7 @@ describe('شکل‌های مختلف بدنه‌ی webhook', () => {
 
 describe('انتخاب محصول بدون دکمه (نسخه‌ی وب اینستاگرام)', () => {
   it('پس از فهرست، تایپ «۱» محصول اول همان فهرست را باز می‌کند', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     const senderId = `1786${Date.now() % 1_000_000}`;
     reset();
     // دستور /products فهرست کامل را می‌فرستد و همان فهرست ذخیره می‌شود.
@@ -495,7 +492,7 @@ describe('انتخاب محصول بدون دکمه (نسخه‌ی وب اینس
   });
 
   it('کد محصول هم انتخاب را انجام می‌دهد', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     const code = seed.productId.replace(/-/g, '').slice(0, 6).toUpperCase();
     reset();
     const result = await service.handleWebhook(event({ text: code }));
@@ -505,14 +502,14 @@ describe('انتخاب محصول بدون دکمه (نسخه‌ی وب اینس
   });
 
   it('«۱» بدون فهرست قبلی محصول باز نمی‌کند', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     reset();
     const result = await service.handleWebhook(event({ text: '۱' }));
     assert.notEqual((result as { kind?: string }).kind, 'product_pick');
   });
 
   it('شماره‌ی بی‌ربط (صفر) محصول انتخاب نمی‌کند', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     reset();
     const result = await service.handleWebhook(event({ text: '۰' }));
     assert.notEqual((result as { kind?: string }).kind, 'product_pick');
@@ -544,7 +541,7 @@ describe('سؤال قیمت در کامنت روی پست لینک‌شده', ()
   }
 
   it('کامنت «قیمت چنده» روی پست لینک‌شده، قیمت محصول را عمومی جواب می‌دهد', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     const mediaId = `media_${Date.now()}`;
     await prisma.productPostLink.create({
       data: { shopId: seed.shopId, productId: seed.productId, mediaId, shortcode: 'testpost' },
@@ -560,7 +557,7 @@ describe('سؤال قیمت در کامنت روی پست لینک‌شده', ()
   });
 
   it('کامنت قیمت روی پست بدون لینک، پاسخ عمومی نمی‌دهد', async t => {
-    if (!databaseReady) return t.skip('DATABASE_URL لازم است');
+    if (!databaseReady) return t.skip('TEST_DATABASE_URL لازم است');
     reset();
     await service.handleWebhook(commentEvent('قیمت چنده', `unlinked_${Date.now()}`));
     assert.equal(captured.some(item => item.action === 'reply_comment'), false);

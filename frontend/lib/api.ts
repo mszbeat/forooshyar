@@ -63,6 +63,7 @@ export type Summary = {
   inventory: { totalStock: number; value: number; lowStockThreshold: number };
   sales: {
     today: { units: number; revenue: number };
+    previousWeek?: { units: number; revenue: number };
     week: { units: number; revenue: number };
     series: { date: string; units: number; revenue: number }[];
   };
@@ -196,6 +197,7 @@ export type ChatMessage = {
   replyFrom?: 'in' | 'out' | '';
 };
 export type OrdersSummary = {
+  counts?: Partial<Record<OrderStatus, number>>;
   awaitingPayment: number; paidLast24h: number; revenueLast24h: number;
   /** سفارش‌های لغوشده: مجموع و ۲۴ ساعت گذشته. */
   cancelled?: number; cancelledLast24h?: number;
@@ -497,14 +499,16 @@ export const api = {
   instagramBackfillProfiles: (force = false) =>
     request<{ checked: number; updated: number; failed: number }>(`/instagram/backfill-profiles${force ? '?force=true' : ''}`, { method: 'POST' }),
 
-  orders: (query: { status?: string; limit?: number } = {}) => {
+  orders: (query: { status?: OrderStatus; limit?: number; after?: string; q?: string } = {}) => {
     const params = new URLSearchParams();
     if (query.status) params.set('status', query.status);
+    if (query.after) params.set('after', query.after);
+    if (query.q) params.set('q', query.q);
     if (query.limit) params.set('limit', String(query.limit));
     const suffix = params.toString() ? `?${params}` : '';
     return request<Order[]>(`/orders${suffix}`);
   },
-  order: (id: string) => request<Order>(`/orders/${id}`),
+  order: (id: string) => request<Order>(`/orders/${encodeURIComponent(id)}`),
   ordersSummary: () => request<OrdersSummary>('/orders/summary'),
   setOrderStatus: (id: string, status: OrderStatus) =>
     request<Order>(`/orders/${id}/status`, { method: 'POST', body: { status } }),

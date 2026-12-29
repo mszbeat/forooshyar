@@ -1,6 +1,7 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 import {
+  Play,
   Menu,
   X,
   LogIn,
@@ -23,25 +24,17 @@ import { LandingPlans } from '@/components/landing-plans';
 import { faqs, faqJsonLd } from '@/lib/faq';
 import './home.css';
 
-const channels = [
-  ['instagram.svg', 'اینستاگرام'],
-  ['telegram.svg', 'تلگرام'],
-  ['bale.jpg', 'بله'],
-  ['rubika.png', 'روبیکا'],
-];
 const examples = [
   ['قیمت و موجودی', 'هودی یاسی سایز مدیوم دارید؟', 'بله، ۳ تا داریم. قیمتش ۸۹۰٬۰۰۰ تومنه.'],
   [
     'ارسال',
     'به شیراز هم ارسال دارید؟',
     'بله، با پست پیشتاز می‌فرستیم. ۲ تا ۴ روز کاری طول می‌کشه.',
-    'بله، با پیشتاز در ۲ تا ۴ روز کاری.',
   ],
   [
     'ارجاع به فروشنده',
     'می‌تونم با فروشنده صحبت کنم؟',
-    'پیامتون رو برای فروشنده فرستادم. همین‌جا بهتون پاسخ می‌ده.',
-    'پیامتون رو به فروشنده رسوندم.',
+    'در فروشگاه متصل، پیام شما برای فروشنده می‌ره و همین‌جا پاسخ می‌گیرید.',
   ],
 ];
 const steps = [
@@ -74,7 +67,7 @@ function Header({ signedIn }: { signedIn: boolean }) {
     return () => window.removeEventListener('pointerdown', outside);
   }, [open]);
   return (
-    <header
+    <header className="home-wrap"
       ref={ref}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
@@ -100,7 +93,8 @@ function Header({ signedIn }: { signedIn: boolean }) {
       </button>
       <Logo />
       <nav className="line" id="navigation" aria-label="ناوبری اصلی">
-        <a href="#features">نمونهٔ پاسخ</a>
+        <a href="#features">آزمایش دستیار</a>
+        <a href="#how">راه‌اندازی</a>
         <a href="#plans">تعرفه‌ها</a>
         <a href="#faq">پرسش‌های متداول</a>
         <Link href="/support">پشتیبانی</Link>
@@ -112,39 +106,58 @@ function Header({ signedIn }: { signedIn: boolean }) {
     </header>
   );
 }
+function sampleReply(question: string) {
+  const text = question.replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+  if (/فروشنده|اپراتور|پشتیبان|انسان/.test(text)) return examples[2][2];
+  if (/ارسال|پست|تحویل|میرسه|می‌رسه|میاد/.test(text)) return examples[1][2];
+  if (/هودی|سایز|قیمت|چند|موجود|رنگ/.test(text))
+    return 'در این نمونه فقط هودی یاسی سایز مدیوم داریم. ۳ عدد موجوده و قیمت هر کدوم ۸۹۰٬۰۰۰ تومنه.';
+  return 'می‌تونم دربارهٔ هودی یاسی، قیمت، موجودی یا روش ارسالش راهنمایی‌تون کنم.';
+}
 function Demo() {
-  const [topic, setTopic] = useState(0);
-  const [, ask, reply, short] = examples[topic];
+  const [draft, setDraft] = useState('');
+  const [ask, setAsk] = useState(examples[0][1]);
+  const topic = examples.findIndex(([, question]) => question === ask);
+  const reply = topic < 0 ? sampleReply(ask) : examples[topic][2];
   return (
     <section className="demo" id="features">
       <div>
         <h2>سلورا چطور جواب می‌دهد؟</h2>
-        <p>یک موضوع را برای دیدن پاسخ نمونه انتخاب کنید.</p>
+        <p>دربارهٔ هودی یاسی سؤال کنید یا یکی از پیام‌های آماده را بفرستید. این شبیه‌ساز فقط در مرورگر شما اجرا می‌شود.</p>
         <div className="chips" role="group" aria-label="موضوع گفت‌وگو">
           {examples.map(([label], i) => (
             <button
               key={label}
               aria-controls="demo-conversation"
               aria-pressed={i === topic}
-              onClick={() => setTopic(i)}
+              onClick={() => setAsk(examples[i][1])}
             >
               {label}
             </button>
           ))}
         </div>
       </div>
-      <div className="home-chat" id="demo-conversation" aria-live="polite" aria-atomic="true">
+      <div className="home-chat" id="demo-conversation">
         <div className="userbar">
           <div className="home-avatar">
             <Store />
           </div>
           بوتیک باران<small>گفت‌وگوی نمونه</small>
         </div>
-        <div className="ask">{ask}</div>
-        <div className="answer" key={topic}>
-          <span className="wide-answer">{reply}</span>
-          <span className="mobile-answer">{short || reply}</span>
+        <div aria-live="polite" aria-atomic="true">
+          <div className="ask" dir="auto">{ask}</div>
+          <div className="answer" key={ask}>{reply}</div>
         </div>
+        <form className="demo-input" onSubmit={(event) => {
+          event.preventDefault();
+          if (!draft.trim()) return;
+          setAsk(draft.trim());
+          setDraft('');
+        }}>
+          <input name="question" aria-label="سؤال از فروشگاه نمونه" placeholder="مثلاً هودی چند تومنه؟"
+            autoComplete="off" maxLength={180} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <button type="submit" disabled={!draft.trim()} aria-label="ارسال سؤال نمونه"><Send aria-hidden /></button>
+        </form>
       </div>
     </section>
   );
@@ -223,81 +236,64 @@ function Footer() {
 export default function Home() {
   const { token } = useAuth();
   const container = useRef<HTMLElement>(null);
-  useOrderStory(container);
+  const story = useOrderStory(container);
   return (
     <div className="sellora-home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd()) }} />
-      <main className="home-wrap" id="top" ref={container}>
+      <main id="top" ref={container}>
+        <a className="skip-story" href="#features">رد کردن نمایش سفارش</a>
         <div className="story">
           <div className="pin">
+            <picture className="sky" aria-hidden="true">
+              <source media="(max-width: 700px)" srcSet="/brand/sky-small.webp" />
+              <img src="/brand/sky.webp" alt="" width="1774" height="887" fetchPriority="high" />
+            </picture>
             <Header signedIn={!!token} />
-            <section className="hero">
+            <section className="hero" aria-labelledby="headline">
               <div className="copy">
-                <div className="tag">
-                  <ShoppingBag />
-                  دستیار فروش در پیام‌رسان‌ها
-                </div>
-                <h1>
-                  پاسخ به مشتری،
-                  <br />
-                  <span className="tone">ثبت سفارش در چت</span>
-                </h1>
-                <p>
-                  سلورا قیمت و موجودی را از فروشگاهتان می‌خواند، به مشتری جواب می‌دهد و همان‌جا سفارش می‌گیرد.
-                </p>
+                <div className="app-mark"><BrandLogo size={60} /></div>
+                <h1 id="headline">از اولین پیام تا ثبت سفارش</h1>
+                <p>سلورا، دستیار هوشمند فروش شما، با قیمت و موجودی فروشگاهتان به مشتری پاسخ می‌دهد و در همان گفت‌وگو سفارش می‌گیرد.</p>
                 <div className="cta">
                   <Link className="go" href={token ? '/app' : '/login?mode=register'}>
-                    {token ? 'رفتن به پنل' : 'ساخت فروشگاه رایگان'}
-                    <ArrowLeft />
+                    {token ? 'رفتن به پنل' : 'شروع رایگان'}
+                    <ArrowLeft aria-hidden />
                   </Link>
-                  {!token && (
-                    <div className="terms">
-                      <b>۶ روز استفادهٔ رایگان</b>
-                      <br />
-                      بدون نیاز به کارت بانکی
-                    </div>
-                  )}
+                  <a className="try-demo" href="#features">
+                    <Play aria-hidden /> امتحان دستیار
+                  </a>
                 </div>
-                <div className="channels">
-                  {channels.map(([file, name]) => (
-                    <span key={file}>
-                      <img alt="" width="23" height="23" src={'/icons/' + file} />
-                      {name}
-                    </span>
-                  ))}
-                </div>
+                {!token && <small>۶ روز رایگان، بدون نیاز به کارت بانکی</small>}
               </div>
-              <OrderStory />
+              <OrderStory {...story} />
             </section>
-            <a href="#features" className="advance" aria-label="رفتن به نمونهٔ پاسخ">
-              <span>ادامه با اسکرول</span>
-              <ChevronDown />
-            </a>
           </div>
         </div>
-        <Demo />
-        <section id="how" aria-labelledby="setup-title">
-          <div className="setup-intro">
-            <h2 id="setup-title">راه‌اندازی در سه گام</h2>
-          </div>
-          <div className="how">
-            <div className="rail" aria-hidden="true">
-              <div id="fill" />
+        <div className="home-wrap">
+          <Demo />
+          <section id="how" aria-labelledby="setup-title">
+            <div className="setup-intro">
+              <h2 id="setup-title">راه‌اندازی در سه گام</h2>
             </div>
-            {steps.map(({ number, title, detail, Icon }) => (
-              <div className="col" key={number}>
-                <i>{number}</i>
-                <div>
-                  <b>{title}</b>
-                  <small>{detail}</small>
-                </div>
-                <Icon />
+            <div className="how">
+              <div className="rail" aria-hidden="true">
+                <div id="fill" />
               </div>
-            ))}
-          </div>
-        </section>
-        <LandingPlans />
-        <Questions />
+              {steps.map(({ number, title, detail, Icon }) => (
+                <div className="col" key={number}>
+                  <i>{number}</i>
+                  <div>
+                    <b>{title}</b>
+                    <small>{detail}</small>
+                  </div>
+                  <Icon />
+                </div>
+              ))}
+            </div>
+          </section>
+          <LandingPlans />
+          <Questions />
+        </div>
       </main>
       <Footer />
     </div>

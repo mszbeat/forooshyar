@@ -28,10 +28,18 @@ export class OrdersController {
     @Req() req: { principal: Principal },
     @Query('status') status?: string,
     @Query('limit') limit?: string,
+    @Query('after') after?: string,
+    @Query('q') q?: string,
   ) {
+    const query = z.object({
+      status: z.nativeEnum(OrderStatus).optional(),
+      limit: z.coerce.number().int().min(1).max(200).optional(),
+      after: z.string().uuid().optional(),
+      q: z.string().trim().max(120).optional(),
+    }).parse({ status, limit, after, q });
     // سفارش‌های پرداخت‌نشده‌ی کهنه تازه اینجا آزاد می‌شوند؛ بدون cron هم درست می‌ماند.
     await this.orders.expireStale(req.principal.shopId);
-    return this.orders.list(req.principal.shopId, { status, limit: limit ? Number(limit) : undefined });
+    return this.orders.list(req.principal.shopId, query);
   }
 
   @Get('summary')

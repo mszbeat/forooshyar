@@ -1,30 +1,24 @@
-/* Approved landing illustration and colour tints. The four core roles follow
-   the live admin selection, including custom HEX values. */
+/* Follow the live admin palette, including custom HEX values. */
 .sellora-home {
  --key:var(--site-accent);--on:var(--site-on-primary);--action:var(--site-primary);
- --card:var(--surface);--sub:var(--ink-3);--rule:var(--line);
- --paint:#bbddeb;--soft:#e3f1f6;--pen:#438ca9;--shine:#197b9e;
- --filter:hue-rotate(38deg) saturate(1.55);
+ --card:var(--surface);--sub:var(--ink-3);--rule:var(--line);--soft:#e3f1f6;
  --shadow:color-mix(in srgb,var(--ink) 12%,transparent);
  --ease:cubic-bezier(.2,.8,.2,1);
  background:var(--bg);color:var(--ink);font:400 16px/1.8 var(--font);overflow-x:clip
 }
-[data-preset=jade] .sellora-home {--paint:#c2eddb;--soft:#e6f6ef;--pen:#269e77;--shine:#008e70;--filter:none}
-[data-preset=amber] .sellora-home {--paint:#fde19a;--soft:#fff3d0;--pen:#da9108;--shine:#fca407;--filter:hue-rotate(247deg) saturate(1.55)}
-[data-preset=coral] .sellora-home {--paint:#ffc4af;--soft:#ffe9df;--pen:#ed745f;--shine:#db4a38;--filter:hue-rotate(213deg) saturate(1.55)}
+[data-preset=jade] .sellora-home {--soft:#e6f6ef}
+[data-preset=amber] .sellora-home {--soft:#fff3d0}
+[data-preset=coral] .sellora-home {--soft:#ffe9df}
 html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
- --soft:color-mix(in srgb,var(--key) 8%,var(--card));
- --paint:color-mix(in srgb,var(--key) 28%,var(--card));
- --pen:color-mix(in srgb,var(--key) 65%,var(--card));
- --shine:var(--key);--shadow:#0003
+ --soft:color-mix(in srgb,var(--key) 8%,var(--card));--shadow:#0003
 }
 
 .sellora-home *{box-sizing:border-box}
-.sellora-home h1,.sellora-home h2,.sellora-home h3,.sellora-home p{margin:0}
+.sellora-home h2,.sellora-home h3,.sellora-home p{margin:0}
 .sellora-home header,.sellora-home section{overflow-x:clip}
 .sellora-home svg,.sellora-home img{display:block}
 .sellora-home svg{flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:22px;height:22px}
-.sellora-home header,.sellora-home footer,.sellora-home .line,.sellora-home .home-brand,.sellora-home .enter,.sellora-home .go,.sellora-home .channels,.sellora-home .home-bubble,.sellora-home .chips,.sellora-home .userbar,.sellora-home .how,.sellora-home .pricehead,.sellora-home .col,.sellora-home .about{display:flex;align-items:center}
+.sellora-home header,.sellora-home footer,.sellora-home .line,.sellora-home .home-brand,.sellora-home .enter,.sellora-home .chips,.sellora-home .userbar,.sellora-home .how,.sellora-home .pricehead,.sellora-home .col,.sellora-home .about{display:flex;align-items:center}
 .sellora-home .home-wrap{width:min(1192px,88%);margin:auto}
 .sellora-home header{height:94px;justify-content:space-between;border-bottom:1px solid var(--rule)}
 .sellora-home .home-brand{font-weight:800;font-size:30px;gap:8px;letter-spacing:-1.6px}
@@ -33,29 +27,6 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .enter{font-weight:700;font-size:15px;gap:11px;padding:0 20px;height:45px;border:1px solid var(--rule);border-radius:13px;background:var(--card)}
 .sellora-home .enter svg{width:19px;height:19px}
 .sellora-home .menu{display:none}
-.sellora-home .hero{overflow:visible;min-height:624px;display:grid;grid-template-columns:48% 52%;align-items:center;padding:47px 0 57px}
-.sellora-home .hero .copy{padding-right:7px}
-.sellora-home .tag{display:inline-flex;align-items:center;gap:9px;color:var(--key);font-weight:700;font-size:15px;margin-bottom:15px}
-.sellora-home .tag svg{width:21px;height:21px}
-.sellora-home h1{font-size:clamp(43px,4.27vw,64px);letter-spacing:-2.2px;font-weight:800;line-height:1.43}
-.sellora-home .tone{color:var(--key);display:inline-block;position:relative}
-.sellora-home .copy p{font-size:19px;line-height:1.95;color:var(--sub);margin:23px 0 25px;max-width:469px}
-.sellora-home .go{background:var(--key);color:var(--on);gap:25px;padding:0 24px;min-height:54px;border-radius:15px;width:fit-content;justify-content:center;font-weight:700;font-size:17px}
-.sellora-home .cta{display:flex;align-items:center;gap:20px}
-.sellora-home .terms{font-size:14px;line-height:1.92;color:var(--sub)}
-.sellora-home .terms b{color:var(--ink);font-weight:600}
-.sellora-home .channels{gap:21px;margin-top:35px}
-.sellora-home .channels span{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:500}
-.sellora-home .channels img{height:23px;width:23px;border-radius:7px}
-.sellora-home .art{width:100%;max-width:604px;aspect-ratio:1.17;position:relative;direction:ltr;justify-self:end;container-type:inline-size}
-.sellora-home .shape{position:absolute;left:2%;bottom:-1%;width:96%;height:100%;overflow:visible;stroke:none}
-.sellora-home .robot{width:79%;height:auto;position:absolute;left:10%;bottom:4%;clip-path:ellipse(68% 52% at 47% 45.5%)}
-.sellora-home .home-bubble{position:absolute;direction:rtl;border:1px solid color-mix(in srgb,var(--ink) 9%, transparent);background:var(--card);border-radius:3.5cqw;box-shadow:0 2cqw 6cqw -1.5cqw var(--shadow),0 0.3cqw 0.8cqw -.15cqw var(--shadow);padding:2.4cqw 2.8cqw;gap:2.1cqw;font-size:2.73cqw;font-weight:700;line-height:1.7;white-space:nowrap}
-.sellora-home .home-bubble img,.sellora-home .home-bubble .tick{width:6.7cqw;height:6.7cqw}
-.sellora-home .tick{display:grid;place-items:center;background:var(--soft);border-radius:50%;color:var(--key)}
-.sellora-home .tick svg{width:4.7cqw;height:4.7cqw;stroke-width:2}
-.sellora-home .home-bubble small{display:block;font-weight:400;font-size:2.32cqw;color:var(--sub)}
-.sellora-home .home-bubble small b{color:var(--key);font-weight:600}
 .sellora-home .demo{background:var(--soft);border-radius:34px;padding:53px 61px;display:grid;grid-template-columns:43% 51%;justify-content:space-between;align-items:center}
 .sellora-home h2{font-size:33px;letter-spacing:-1px;line-height:1.6}
 .sellora-home .demo h2{margin-bottom:5px}
@@ -82,15 +53,7 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home footer .home-brand{font-size:23px}
 .sellora-home footer .home-brand svg{width:33px;height:33px}
 @media(max-width:1110px){
-.sellora-home .hero .copy{padding:0}
 .sellora-home .home-wrap{width:91%}
-.sellora-home .hero{grid-template-columns:48% 50%;justify-content:space-between;min-height:auto;padding:62px 0}
-.sellora-home .copy p{font-size:17px}
-.sellora-home .go{font-size:15px;gap:10px;padding:0 17px}
-.sellora-home .channels{gap:11px}
-.sellora-home .channels span{font-size:13px}
-.sellora-home .channels img{width:21px;height:21px}
-.sellora-home .cta{gap:12px}
 .sellora-home .demo{padding:36px 32px;grid-template-columns:44% 51%}
 .sellora-home .how{padding:44px 0}
 .sellora-home .line{gap:22px}
@@ -107,18 +70,7 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home header{height:75px;gap:12px}
 .sellora-home header .home-brand{margin-left:auto}
 .sellora-home .enter{font-size:14px;padding:0 12px}
-.sellora-home .hero{display:flex;flex-direction:column;text-align:center;padding:39px 0 28px}
-.sellora-home .hero .copy{max-width:550px}
-.sellora-home .cta,.sellora-home .channels,.sellora-home .chips{justify-content:center}
-.sellora-home .art{margin-top:23px;max-width:480px}
-.sellora-home .tag{margin-bottom:10px}
-.sellora-home h1{font-size:48px}
-.sellora-home .copy p{font-size:17px;margin:17px auto 20px}
-.sellora-home .channels{margin-top:23px;gap:20px}
-.sellora-home .channels span{font-size:14px}
-.sellora-home .cta{gap:17px}
-.sellora-home .terms{text-align:right}
-.sellora-home .go{font-size:16px;padding:0 21px;min-height:50px;gap:17px}
+.sellora-home .chips{justify-content:center}
 .sellora-home .demo{display:flex;flex-direction:column;text-align:center;padding:30px 24px;gap:21px}
 .sellora-home .chips{margin-top:15px}
 .sellora-home .chips button{padding:8px 14px}
@@ -133,27 +85,6 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .home-brand svg{width:34px;height:34px}
 .sellora-home .enter{height:44px;gap:6px;font-size:14px;padding:0 10px;border:0;background:none;margin-left:-9px}
 .sellora-home .enter svg{width:18px;height:18px}
-.sellora-home .hero{padding:30px 0 28px}
-.sellora-home .tag{font-size:13px;gap:6px;margin-bottom:10px}
-.sellora-home .tag svg{width:17px;height:17px}
-.sellora-home h1{font-size:clamp(30px,8.95vw,42px);letter-spacing:-1.1px;line-height:1.5}
-.sellora-home .copy p{max-width:395px;margin:14px auto 19px;font-size:15px;line-height:1.92}
-.sellora-home .go{width:100%;max-width:380px;gap:16px;min-height:49px;border-radius:13px}
-.sellora-home .go svg{width:21px}
-.sellora-home .cta{flex-direction:column;gap:7px}
-.sellora-home .terms{display:flex;align-items:center;gap:8px;font-size:12px}
-.sellora-home .terms b{font-weight:500;color:var(--sub)}
-.sellora-home .terms br{display:none}
-.sellora-home .terms:has(br) b:after{content:"";display:inline-block;vertical-align:middle;line-height:1;width:3px;height:3px;border-radius:100%;margin-right:8px;background:currentColor}
-.sellora-home .channels{margin-top:17px;gap:0;justify-content:space-between}
-.sellora-home .channels span{font-size:12px;gap:4px}
-.sellora-home .channels img{width:19px;height:19px;border-radius:5px}
-.sellora-home .art{margin-top:22px;width:100%;max-width:396px}
-.sellora-home .home-bubble{font-size:3.5cqw;padding:2.3cqw 2.65cqw;gap:1.8cqw;border-radius:3.5cqw}
-.sellora-home .home-bubble small{font-size:3.12cqw}
-.sellora-home .home-bubble .tick,.sellora-home .home-bubble img{width:7.8cqw;height:7.8cqw}
-.sellora-home .tick svg{width:5.6cqw;height:5.6cqw}
-.sellora-home .robot{left:5.3%;width:81%}
 .sellora-home .demo{border-radius:22px;padding:23px 12px 12px;gap:16px}
 .sellora-home .demo p{font-size:14px}
 .sellora-home .demo h2{font-size:22px}
@@ -181,21 +112,9 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .line a,.sellora-home .about a{display:flex;align-items:center;min-height:44px;position:relative}
 .sellora-home .line a:after,.sellora-home .about a:after{content:"";position:absolute;bottom:2px;inset-inline:0;height:2px;background:var(--key);transform:scaleX(0);transform-origin:right;transition:transform 170ms var(--ease)}
 .sellora-home .line a:is(:hover,:focus-visible):after,.sellora-home .about a:is(:hover,:focus-visible):after{transform:scaleX(1)}
-.sellora-home .hero{padding-block:51px 54px}
-.sellora-home .go,.sellora-home .chips button[aria-pressed=true]{background:var(--action);color:var(--on)}
-.sellora-home .go{gap:17px}
-.sellora-home .go svg{width:21px;height:21px}
-.sellora-home .enter,.sellora-home .go,.sellora-home .chips button,.sellora-home .tier,.sellora-home .learn,.sellora-home .tile,.sellora-home .compare,.sellora-home .qa svg,.sellora-home .channels span img,.sellora-home .go svg{transition:transform .19s var(--spring),color .15s,background-color .15s,border-color .17s,box-shadow .19s}
-.sellora-home .enter:active,.sellora-home .go:active,.sellora-home .chips button:active,.sellora-home .compare:active{transform:scale(.965)}
-.sellora-home .tag{gap:8px}
-.sellora-home .tag svg{width:20px;height:20px}
-.sellora-home .copy p{font-size:18px}
-.sellora-home .flight{width:100%;height:100%;position:absolute;inset:0;overflow:visible;stroke:none;pointer-events:none;z-index:2}
-.sellora-home #plane{transform-box:view-box}
-.sellora-home .shape{pointer-events:none}
-.sellora-home .robot{pointer-events:none;filter:var(--filter,none)}
-.sellora-home .home-bubble{z-index:3;transform-origin:center;box-shadow:0 12px 30px -8px var(--shadow),0 2px 6px -1px var(--shadow)}
-.sellora-home .tick{color:var(--key)}
+.sellora-home .chips button[aria-pressed=true]{background:var(--action);color:var(--on)}
+.sellora-home .enter,.sellora-home .chips button,.sellora-home .tier,.sellora-home .learn,.sellora-home .tile,.sellora-home .compare,.sellora-home .qa svg{transition:transform .19s var(--spring),color .15s,background-color .15s,border-color .17s,box-shadow .19s}
+.sellora-home .enter:active,.sellora-home .chips button:active,.sellora-home .compare:active{transform:scale(.965)}
 .sellora-home .chips{position:relative;isolation:isolate}
 .sellora-home .chips button{font-weight:600;cursor:pointer}
 .sellora-home .chips button[aria-pressed=true]{background:var(--action);color:var(--on)}
@@ -257,28 +176,20 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .benefits{gap:9px}
 .sellora-home .benefits span{gap:4px}
 .sellora-home .how .col i{width:32px;height:37px}
-.sellora-home .col{gap:8px}
-.sellora-home .channels{gap:11px}
-.sellora-home .channels span{font-size:13px}}
+.sellora-home .col{gap:8px}}
 @media(min-width:881px) and (max-width:975px){
 .sellora-home .tiers{grid-template-columns:repeat(6,1fr);gap:14px}
 .sellora-home .tier{grid-column:span 2;--pad:19px}
 .sellora-home .tier:nth-child(4),.sellora-home .tier:nth-child(5){grid-column:span 3}
-.sellora-home .copy p{font-size:16px}
 .sellora-home .tiers .benefits span{font-size:14px}}
 @media(hover:hover) and (pointer:fine){
 .sellora-home .tier:is(:hover,:focus-visible){transform:translateY(-4px);box-shadow:0 14px 26px -16px var(--shadow);border-color:var(--key)}
 .sellora-home .tier:is(:hover,:focus-visible) .tile{transform:rotate(-5deg) scale(1.05)}
-.sellora-home .go:hover{box-shadow:0 8px 17px -7px var(--shadow);transform:translateY(-2px)}
-.sellora-home .go:hover svg{transform:rotate(-7deg) translateY(-1px)}
-.sellora-home .channels span:hover img{transform:translateY(-3px) rotate(-5deg)}
 .sellora-home .compare:hover,.sellora-home .enter:hover,.sellora-home .chips button[aria-pressed=false]:hover{border-color:var(--key);color:var(--key);background:var(--soft)}
 .sellora-home .qa button:hover{color:var(--key)}
 }
 .sellora-home .tier:active{transform:scale(.984)}
 @media(max-width:880px){
-.sellora-home .hero{padding-block:36px 29px}
-.sellora-home .copy p{font-size:17px}
 .sellora-home .menu[aria-expanded=true]+.home-brand+.line{display:flex;position:absolute;top:calc(100% + 6px);right:0;left:0;padding:14px 19px;background:var(--card);box-shadow:0 10px 24px var(--shadow);border:1px solid var(--rule);flex-direction:column;gap:0;align-items:stretch;border-radius:18px}
 .sellora-home .how .col i{height:36px;width:36px;font-size:15px}
 .sellora-home .how{gap:14px}
@@ -299,13 +210,6 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .compare{background:transparent;padding:0;border:0}
 }
 @media(max-width:600px){
-.sellora-home .hero{padding-block:25px 24px}
-.sellora-home .copy p{font-size:15px}
-.sellora-home .home-bubble.out{bottom:11%}
-.sellora-home .tag svg{width:17px;height:17px}
-.sellora-home .go{gap:12px}
-.sellora-home .go svg{height:19px;width:19px}
-.sellora-home .channels{gap:4px}
 .sellora-home .demo{padding:23px 10px 11px}
 .sellora-home .demo h2{margin-bottom:5px}
 .sellora-home .demo p{font-size:14px}
@@ -313,7 +217,6 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .chips button{padding:6px 9px;font-size:12.5px;flex:0 1 auto}
 .sellora-home .home-chat{min-height:181px}
 .sellora-home .answer{line-height:1.85}
-.sellora-home .art{margin-top:25px}
 .sellora-home .how .col i{height:40px;width:40px;font-size:16px}
 .sellora-home .how{padding:29px 4px 33px;gap:23px}
 .sellora-home .col b{font-size:16px}
@@ -335,56 +238,19 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 }
 @media(max-width:355px){
 .sellora-home .home-wrap{width:calc(100% - 28px)}
-.sellora-home .channels span{font-size:12px}
-.sellora-home .channels img{width:17px;height:17px}
 .sellora-home .chips button{font-size:12px;padding:5px 6px}
 .sellora-home .demo h2,.sellora-home h2{font-size:20px}
 .sellora-home .how .col{gap:11px}
 .sellora-home .benefits{font-size:14px}
-.sellora-home .copy p{font-size:14px}
 .sellora-home .pricehead button{font-size:12px}}
 @media(prefers-reduced-motion:reduce){
 .sellora-home *{scroll-behavior:auto!important;transition:none!important;animation:none!important}
-.sellora-home .go:hover,.sellora-home .tier:hover,.sellora-home .channels span:hover img,.sellora-home .go:hover svg,.sellora-home .tier .tile,.sellora-home button:active{transform:none!important}}
+.sellora-home .tier:hover,.sellora-home .tier .tile,.sellora-home button:active{transform:none!important}}
 .sellora-home :where(main,section)[tabindex="-1"]:focus{outline:none}
-@media(min-width:881px){
-.sellora-home .hero{position:relative}
-.sellora-home .art{max-width:min(100%,604px)}
-}
 @media(max-width:600px){
 .sellora-home .mobile-next{min-width:18px}
 .sellora-home .faqbox{min-height:290px}
 }
-/* One natural scroll range. Nothing intercepts touch, wheel or keyboard. */
-.sellora-home .story{position:relative;overflow:visible}
-.sellora-home .story::after{content:'';display:block;height:var(--run,clamp(719px,122.08svh,1134px))}
-.sellora-home .pin{position:sticky;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;min-height:100svh;top:0}
-.sellora-home .pin header{height:clamp(72px,10svh,94px)}
-.sellora-home .pin .hero{min-height:0;flex:1;padding-block:clamp(18px,4svh,52px) clamp(6px,1.9svh,24px)}
-.sellora-home .hero .art{width:100%;aspect-ratio:1.13;max-width:min(100%,68svh * 1.13);direction:ltr;align-self:center;isolation:isolate}
-.sellora-home .art .home-bubble{border:1px solid var(--rule);background:var(--card);line-height:1.6;text-align:right;font-size:clamp(12px,2.95cqw,17px);padding:2.2cqw 3cqw;border-radius:3.3cqw;gap:1.6cqw;box-shadow:0 12px 28px -9px var(--shadow),0 3px 8px -4px var(--shadow);opacity:0;visibility:hidden;transform:translateY(6px) scale(.93);transition:transform 205ms var(--spring),opacity 140ms ease,visibility 140ms}
-.sellora-home .home-bubble small{font-size:clamp(11px,2.36cqw,14px);line-height:1.62}
-.sellora-home .art .home-bubble.on{opacity:1;visibility:visible;transform:none}
-.sellora-home .art .shape{width:90%;left:5%;height:90%;bottom:3%;opacity:.94}
-.sellora-home .art .robot{width:68.5%;left:15.75%;bottom:8%;clip-path:ellipse(68% 52% at 47% 45.5%);filter:var(--filter,none)}
-.sellora-home .art .flight{pointer-events:none;overflow:visible;z-index:4}
-.sellora-home .flight .dots{stroke:var(--key);stroke-width:2.4;stroke-dasharray:1.6 8.6;stroke-linecap:round;fill:none}
-.sellora-home .flight .passed{stroke-width:3}
-.sellora-home .art .incoming{right:0;top:25%;border-bottom-left-radius:1cqw;transform-origin:top left}
-.sellora-home .art .want{left:4%;top:60%;translate:0 -50%;border-top-right-radius:1cqw;transform-origin:top left}
-.sellora-home .art .sale,.sellora-home .art .bot-says{background:var(--ink);color:var(--bg);border:none;translate:-50% -50%}
-.sellora-home .art .bot-says{left:44%;top:10%;border-bottom-right-radius:1cqw;padding:1.85cqw 3.2cqw;transform-origin:top center}
-.sellora-home .art .sale{left:50%;top:92%;transform-origin:left center;min-width:32cqw;justify-content:center;border-top-left-radius:1cqw}
-.sellora-home .art :is(.sale,.bot-says) small{color:var(--paint)}
-.sellora-home .sale .tick{width:clamp(24px,6.6cqw,39px);height:auto;aspect-ratio:1;background:transparent;border:1.5px solid var(--paint);color:var(--ink)}
-.sellora-home .sale .tick svg{stroke-dasharray:24;stroke-dashoffset:24;stroke-width:2.6;transition:stroke-dashoffset 190ms var(--ease)}
-.sellora-home .complete .tick{background:var(--paint);animation:order-tick 245ms cubic-bezier(.16,.76,.35,1) both}
-.sellora-home .complete .tick svg{stroke-dashoffset:0}
-@keyframes order-tick{0%{transform:scale(.8) rotate(-10deg)}58%{transform:scale(1.17) rotate(4deg)}100%{transform:none}}
-.sellora-home .art:not(.complete) .done,.sellora-home .art.complete .waiting{display:none}
-.sellora-home .advance{margin:0 auto 10px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:500;min-height:44px;color:var(--sub)}
-.sellora-home .advance svg{width:18px;height:18px;color:var(--key);transition:transform 170ms var(--ease)}
-.sellora-home .advance:hover svg{transform:translateY(3px)}
 @media(min-width:881px){
 .sellora-home .demo{padding:clamp(28px,3vw,44px);grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);gap:22px}
 .sellora-home .demo .home-chat{padding-inline:clamp(18px,2vw,26px)}
@@ -400,50 +266,8 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .answer{padding-inline:10px}
 }
 @media(max-width:880px){
-.sellora-home .pin header{height:62px}
-.sellora-home .pin .hero{justify-content:center;padding-block:15px 3px}
-.sellora-home .hero .art{max-width:min(95%,480px,48svh);margin-top:10px}
-.sellora-home .pin .tag{margin-bottom:5px}
-.sellora-home .pin .copy p{margin:9px auto 13px}
-.sellora-home .pin .channels{margin-top:12px}
-.sellora-home .pin .cta{gap:9px}
-.sellora-home .pin .go{min-height:46px}
-.sellora-home .advance{margin-bottom:2px}
 .sellora-home .home-chat{width:min(100%,570px)}
 .sellora-home .answer{max-width:100%}
-}
-@media(max-width:600px){
-.sellora-home .pin .hero{padding-block:12px 0}
-.sellora-home .pin .cta{gap:5px}
-.sellora-home .pin .copy p{font-size:14px;line-height:1.8}
-.sellora-home .pin .tag{font-size:12px}
-.sellora-home .hero .art{max-width:min(100%,420px,50svh)}
-.sellora-home .art .home-bubble{font-size:clamp(12px,3.55cqw,15px);gap:1.65cqw;line-height:1.55;padding:2.1cqw 2.8cqw}
-.sellora-home .art .home-bubble small{font-size:clamp(11px,3.1cqw,13px)}
-.sellora-home .art :is(.incoming,.want) img{width:5.7cqw;height:5.7cqw}
-.sellora-home .advance{font-size:12px}
-}
-@media(max-width:880px) and (max-height:765px){
-.sellora-home .pin .tag{display:none}
-.sellora-home .pin .hero{padding-top:8px}
-.sellora-home .pin header{height:53px}
-.sellora-home .pin h1{font-size:clamp(28px,8.5vw,36px);line-height:1.38}
-.sellora-home .pin .copy p{font-size:14px;line-height:1.65;margin:6px auto 9px}
-.sellora-home .pin .channels{margin-top:7px}
-.sellora-home .pin .hero .art{margin-top:6px;max-width:min(100%,42svh,390px);min-width:min(100%,304px)}
-}
-@media(max-height:520px) and (min-width:601px){
-.sellora-home .pin .hero{display:grid;grid-template-columns:49% 49%;text-align:right;padding-block:8px}
-.sellora-home .pin .channels,.sellora-home .pin .cta{justify-content:flex-start;gap:8px}
-.sellora-home .pin .cta .go{font-size:14px;padding-inline:10px}
-.sellora-home .pin header{height:52px}
-.sellora-home .pin .hero .art{max-width:min(100%,85svh);min-width:0}
-.sellora-home .pin .tag,.sellora-home .advance{display:none}
-.sellora-home .pin h1{font-size:31px}
-.sellora-home .pin .copy p{font-size:14px;line-height:1.7;margin:8px auto}
-.sellora-home .pin .channels{margin-top:10px}
-.sellora-home .pin .terms,.sellora-home .pin .channels span{font-size:12px}
-.sellora-home .pin .channels img{width:16px;height:16px}
 }
 .sellora-home #how{max-width:958px;margin:auto;display:grid;grid-template-columns:45% 55%;padding:clamp(54px,6.6vw,90px) 2%;align-items:start;gap:0}
 .sellora-home .setup-intro{padding-top:1px}
@@ -521,55 +345,11 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 @media(min-width:881px){
 .sellora-home #how{grid-template-columns:45% 48%;column-gap:5%;padding-inline:6%}
 }
-@media(max-width:600px){
-.sellora-home .hero .art{margin-top:16px}
-}
-@media(max-width:600px) and (max-height:660px){
-.sellora-home .pin header{height:48px}
-.sellora-home .pin .hero{padding-block:3px}
-.sellora-home .pin .hero .art{width:min(100%,45svh);min-width:min(100%,258px);margin-top:10px}
-.sellora-home .pin .cta{gap:2px}
-.sellora-home .pin .terms{font-size:12px}
-.sellora-home .pin h1{font-size:28px;line-height:1.28}
-.sellora-home .pin .copy p{margin:4px 0 7px;line-height:1.6}
-.sellora-home .pin .channels{margin-top:5px}
-.sellora-home .pin .channels img{height:17px;width:17px}
-.sellora-home .art .home-bubble{padding:5px 7px}
-.sellora-home .art .sale .tick{width:20px}
-}
-@media(max-width:600px) and (max-height:575px){
-.sellora-home .pin .advance{position:absolute;bottom:2px;inset-inline:0;margin:auto;width:44px}
-.sellora-home .advance span{display:none}
-.sellora-home .pin .hero{padding-bottom:10px}
-.sellora-home .hero .art{margin-bottom:14px}
-}
-
-@container (max-width:415px){
-.sellora-home .art .incoming{right:-3%;top:25%;padding-inline:2cqw}
-.sellora-home .art .want{left:4%;padding-inline:2.1cqw}
-.sellora-home .art .bot-says{top:10%;padding:1.55cqw 3.6cqw}
-.sellora-home .art .robot{width:66%;left:17%}
-.sellora-home .art .sale{top:92%}
-.sellora-home .art .flight .dots{stroke-width:3.3}
-}
-@media(max-width:880px){
-.sellora-home .pin .hero .art{margin-top:clamp(12px,2.1svh,24px)}
-.sellora-home .art .sale{top:92%}
-}
-
-@container (max-width:295px){
-.sellora-home .art .incoming{right:-4%}
-.sellora-home .art .incoming img,.sellora-home .art .want img{width:5.7cqw;height:5.7cqw}
-.sellora-home .art .incoming small,.sellora-home .art .want small{display:none}
-.sellora-home .art .incoming{top:27%}
-}
 
 .sellora-home :is(header,footer) a {min-width:44px;min-height:44px}
 .sellora-home .home-brand svg {stroke:none}
 .sellora-home .home-brand {padding:0}
-.sellora-home .home-bubble small {font-size:max(12px,2.4cqw)}
 .sellora-home .chips button {min-height:44px}
-.sellora-home .go {min-height:46px}
 .sellora-home .home-table {overflow-x:auto}
 .sellora-home .home-table th {letter-spacing:normal}
 .sellora-home .home-table .feature-list {white-space:normal;min-width:155px}
@@ -577,29 +357,186 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .tier-price del {display:block;font-size:12px}
 .sellora-home .tiers-placeholder {min-height:210px;border-radius:20px;display:grid;place-items:center;background:var(--soft);gap:10px;align-content:center}
 .sellora-home .tiers-placeholder button {color:var(--key);font-weight:600}
-.sellora-home .mobile-answer {display:none}
+
 .sellora-home .home-footer .footer-contact-links {padding:0;gap:0}
 .sellora-home .home-footer .footer-contact-links :is(span,a) {color:var(--sub);align-items:center}
 .sellora-home .home-footer .footer-contact-links svg {margin:0}
 .sellora-home .home-footer .footer-contact-links li>span {min-height:44px}
-.sellora-home .art .sale .tick {color:var(--ink)}
-.sellora-home .art .flight {stroke:none}
-.sellora-home .shape {fill:none;stroke:none}
 @media(min-width:881px){
  .sellora-home .tiers {grid-template-columns:repeat(auto-fit,minmax(min(149px,100%),1fr))}
 }
 @media(max-width:510px){
- .sellora-home .mobile-answer {display:block}
- .sellora-home .wide-answer {display:none}
+
+
  .sellora-home .chips {flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:no-preference){
  .sellora-home .answer {animation:reply-in .21s var(--settle)}
  @keyframes reply-in {from {opacity:.5;transform:translate(-7px,3px)}}
 }
-@media(prefers-reduced-motion:reduce){
- .sellora-home .pin {position:static;min-height:0}
- .sellora-home .advance {display:none}
- .sellora-home .pin .hero {padding-block-end:36px}
- .sellora-home .story::after {display:none}
+
+/* The sky belongs to the pinned scene. Only the progress indicator moves on scroll. */
+.sellora-home .skip-story {
+  position:absolute; inset-inline-start:1rem; top:0; transform:translateY(-120%); z-index:8;
+  background:var(--card); padding:10px 18px; border-radius:12px;
+}
+.sellora-home .skip-story:focus {transform:none}
+.sellora-home section[id] {scroll-margin-top:24px}
+.sellora-home .story::after {content:""; display:block; height:var(--run,clamp(719px,122.08svh,1134px))}
+.sellora-home .pin {
+  position:sticky; top:0; min-height:100svh; isolation:isolate; display:flex; flex-direction:column;
+  padding-bottom:clamp(24px,3.8svh,60px);
+}
+.sellora-home .sky, .sellora-home .sky::after {position:absolute; inset:0; z-index:-1; pointer-events:none}
+.sellora-home .sky img {width:100%; height:100%; object-fit:cover; object-position:45% center}
+.sellora-home .sky::after {
+  content:""; z-index:0;
+  background:linear-gradient(to bottom, color-mix(in srgb,var(--bg) 62%,transparent), transparent 35%,transparent 78%,var(--bg)),
+    radial-gradient(ellipse at 50% 32%,color-mix(in srgb,var(--bg) 54%,transparent),transparent 55%);
+}
+:is([data-theme=dark],[data-custom-light]) .sellora-home .sky img {opacity:.23}
+.sellora-home .pin header {border:0; height:clamp(68px,10svh,92px); margin-block:0}
+.sellora-home .pin .enter, .sellora-home .try-demo {
+  border-radius:40px; background:color-mix(in srgb,var(--card) 82%,transparent);
+  border:1px solid color-mix(in srgb,var(--ink) 9%,transparent); margin:0;
+}
+.sellora-home .hero {
+  overflow:visible; text-align:center; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; flex:1; gap:clamp(24px,3.5svh,64px); padding-top:clamp(8px,1.3svh,42px);
+}
+.sellora-home .copy {width:min(94%,940px)}
+.sellora-home .app-mark {
+  display:grid; place-items:center; width:clamp(56px,7.2svh,88px); aspect-ratio:1; margin:0 auto 10px;
+  background:linear-gradient(145deg,var(--card),var(--soft)); border:1px solid #fff7; border-radius:27%;
+  box-shadow:inset 0 2px 3px #fff5,0 5px 8px -5px var(--shadow),0 12px 30px -8px var(--shadow);
+}
+.sellora-home .app-mark svg {width:74%; height:74%; stroke:none}
+.sellora-home h1 {margin:0; font-size:clamp(38px,4.7vw,74px); line-height:1.45; font-weight:800; letter-spacing:-.048em; text-wrap:balance}
+.sellora-home .copy p {font-size:clamp(16px,1.42vw,20px); max-width:620px; text-wrap:balance; margin:6px auto 18px; line-height:1.9}
+.sellora-home .cta,.sellora-home .cta a {display:flex; align-items:center; justify-content:center; gap:12px}
+.sellora-home .cta a {min-height:51px; padding:0 24px; font-size:16px; font-weight:650; border-radius:40px}
+.sellora-home .go {background:var(--action); color:var(--on); box-shadow:0 5px 15px -6px var(--shadow)}
+.sellora-home .cta svg {width:19px; height:19px}
+.sellora-home .try-demo svg {fill:currentColor; width:15px}
+.sellora-home .copy small {display:block; margin-top:10px; font-size:13px; font-weight:500}
+.sellora-home .art {
+  position:relative; width:min(91%,850px); background:var(--card); text-align:start;
+  border:1px solid var(--rule); border-radius:24px;
+  box-shadow:0 0 0 6px #ffffff57,0 1px 3px var(--shadow),0 23px 65px -24px #102d3d5c;
+}
+.sellora-home .preview-bar,.sellora-home .preview-title,.sellora-home .window-lights,
+.sellora-home .preview-channels button,.sellora-home .next-message,.sellora-home .sale {
+  display:flex; align-items:center; gap:10px;
+}
+.sellora-home .preview-bar {height:55px; border-bottom:1px solid var(--rule); padding-inline:23px; font-size:15px; font-weight:700}
+.sellora-home .preview-bar svg,.sellora-home .preview-title svg {width:19px; color:var(--key)}
+.sellora-home .preview-bar span {color:var(--sub); font-weight:400; font-size:12px; border-inline-start:1px solid var(--rule); padding-inline-start:12px}
+.sellora-home .window-lights {margin-inline-start:auto; gap:7px}
+.sellora-home .window-lights i {width:10px; height:10px; border-radius:100%; background:#4dca8b}
+.sellora-home .window-lights i:nth-child(2) {background:#ffc456}
+.sellora-home .window-lights i:last-child {background:#ff8177}
+.sellora-home .preview-body {display:grid; grid-template-columns:21% minmax(0,1fr) 24%}
+.sellora-home .preview-channels {display:grid; gap:7px; padding:17px 12px; align-content:start}
+.sellora-home .preview-channels button {min-height:47px; font-size:14px; padding-inline:12px; border-radius:12px; font-weight:550}
+.sellora-home .preview-channels img {border-radius:7px}
+.sellora-home .preview-channels button[aria-pressed=true] {background:var(--soft); color:var(--key)}
+.sellora-home .preview-chat {display:flex; flex-direction:column; padding:14px 20px 8px; border-inline:1px solid var(--rule); font-size:14px}
+.sellora-home .preview-title {font-weight:700; margin-bottom:10px}
+.sellora-home .preview-title small {font-size:12px; font-weight:500; margin-inline-start:auto; color:var(--sub)}
+.sellora-home .preview-title small::before {content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#20b67a; margin-inline-end:6px}
+.sellora-home .thread-messages {display:grid; gap:7px; justify-items:start; min-height:166px; align-content:start}
+.sellora-home .thread-messages>div {padding:6px 12px; border-radius:14px; background:var(--bg); max-width:96%}
+.sellora-home .thread-messages :is(.incoming,.want) {border-start-start-radius:3px; border:1px solid var(--rule)}
+.sellora-home .thread-messages .bot-says {justify-self:end; background:var(--action); color:var(--on); border-start-end-radius:3px}
+.sellora-home .bot-says svg {display:inline-block; vertical-align:middle; width:15px; margin-inline-start:6px}
+.sellora-home .thread-messages .sale {font-weight:650; color:var(--key); justify-self:center; padding:2px 10px; background:var(--soft)}
+.sellora-home .sale svg {width:17px}
+.sellora-home .next-message {align-self:center; min-height:44px; margin-top:auto; font-size:13px; font-weight:650; color:var(--key)}
+.sellora-home .next-message svg {width:17px}
+.sellora-home .preview-product {display:grid; align-content:center; justify-items:center; gap:9px; text-align:center; font-size:14px; padding:14px}
+.sellora-home .preview-product img {border-radius:16px; width:min(100%,140px); height:auto}
+.sellora-home .preview-product span,.sellora-home .preview-product small {display:block}
+.sellora-home .preview-product small {color:var(--sub); font-size:12px}
+.sellora-home .delivery-path {position:absolute; inset-inline:26px; bottom:0; height:3px; background:linear-gradient(to left,var(--key) var(--progress,0%),transparent 0)}
+.sellora-home #plane {position:absolute; right:var(--progress,0%); transform:translate(50%,-45%) rotate(-90deg); fill:var(--key); stroke:var(--card); width:29px; height:29px}
+
+.sellora-home #features {margin-top:42px}
+@media (max-width:760px) {
+  .sellora-home .preview-body {grid-template-columns:1fr}
+  .sellora-home .preview-bar {height:46px; padding-inline:15px; font-size:14px}
+  .sellora-home .preview-channels {display:flex; justify-content:space-evenly; padding:6px; gap:0}
+  .sellora-home .preview-channels button {min-width:52px; min-height:44px; justify-content:center}
+  .sellora-home .preview-product {display:flex; grid-row:2; justify-content:center; padding:0 12px 10px; text-align:start}
+  .sellora-home .preview-product img {width:52px; border-radius:11px}
+  .sellora-home .preview-product small,.sellora-home .preview-product span {display:inline; margin-inline-end:6px}
+  .sellora-home .preview-product b {display:block}
+  .sellora-home .preview-chat {padding:10px 12px 4px; font-size:13px; border:0; border-top:1px solid var(--rule)}
+  .sellora-home .preview-title {margin-bottom:6px}
+  .sellora-home .thread-messages {min-height:162px}
+  .sellora-home .art {max-width:495px}
+  .sellora-home .pin header {height:60px}
+  .sellora-home .hero {gap:20px; padding-top:8px}
+  .sellora-home .copy p {font-size:15px; margin:7px auto 16px; max-width:32em}
+  .sellora-home .cta a {min-height:46px; padding-inline:17px; font-size:14px; gap:8px}
+  .sellora-home .copy small {font-size:12px; margin-top:7px}
+  .sellora-home .app-mark {margin-bottom:10px; width:56px}
+  .sellora-home h1 {font-size:clamp(25px,7.36vw,41px)}
+  .sellora-home .pin {padding-bottom:20px}
+  .sellora-home .sky img {object-position:25% center}
+  .sellora-home .sky::after {background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 63%,transparent) 25%,transparent 60%,var(--bg))}
+}
+@media (max-width:500px) {
+  .sellora-home .preview-channels span {display:none}
+  .sellora-home .preview-product {font-size:13px}
+  .sellora-home .window-lights {gap:4px}
+  .sellora-home .window-lights i {width:7px; height:7px}
+}
+@media (max-width:360px) {
+  .sellora-home .cta a {padding-inline:11px}
+  .sellora-home .preview-bar {gap:6px; padding-inline:10px}
+  .sellora-home .preview-bar span {padding-inline-start:6px}
+}
+@media (max-height:800px) {
+  .sellora-home .app-mark {display:none}
+  .sellora-home .hero {padding-top:8px; gap:24px}
+  .sellora-home .pin {padding-bottom:20px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sellora-home .app-mark {animation:sellora-rise .55s var(--ease) both}
+  .sellora-home .art {animation:sellora-rise .6s .12s var(--ease) both}
+  .sellora-home .lookup svg {animation:lookup-pulse 1.2s ease-in-out 3}
+  .sellora-home .done {animation:sellora-rise .25s var(--ease)}
+  .sellora-home .preview-product small {animation:sellora-rise .24s var(--ease)}
+  @keyframes lookup-pulse {50%{transform:rotate(12deg) scale(1.15); opacity:.5}}
+  .sellora-home .thread-messages>div {animation:sellora-rise .26s var(--ease) both}
+  .sellora-home .cta a,.sellora-home .next-message svg,.sellora-home .preview-channels img,.sellora-home .preview-product img {transition:transform .23s var(--ease)}
+  .sellora-home .cta a:hover {transform:translateY(-3px)}
+  .sellora-home .cta a:active {transform:scale(.97)}
+  .sellora-home .next-message:hover svg {transform:translateX(-4px)}
+  .sellora-home .preview-channels button:hover img {transform:rotate(-7deg) scale(1.13)}
+  .sellora-home .preview-product:hover img {transform:scale(1.04)}
+}
+@keyframes sellora-rise {from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce) {
+  .sellora-home .pin {position:static; min-height:0}
+  .sellora-home .story::after,.sellora-home .next-message,.sellora-home .delivery-path {display:none}
+}
+.sellora-home .thread-messages .lookup {display:flex; align-items:center; gap:7px; color:var(--key); background:var(--soft); font-size:12px; justify-self:end}
+.sellora-home .lookup svg {width:16px; height:16px}
+.sellora-home .demo-input {margin-top:16px; display:flex; align-items:center; gap:6px; border:1px solid var(--rule); border-radius:16px; padding:4px}
+.sellora-home .demo-input:focus-within {border-color:var(--key); box-shadow:0 0 0 2px var(--soft)}
+.sellora-home .demo-input input {flex:1; min-width:0; color:var(--ink); background:transparent; border:0; outline:0; font:inherit; font-size:16px; padding-inline:10px}
+.sellora-home .demo-input button {display:grid; place-items:center; width:44px; height:44px; border-radius:13px; background:var(--action); color:var(--on)}
+.sellora-home .demo-input button:disabled {background:var(--soft); color:var(--sub); cursor:default}
+.sellora-home .demo-input svg {transform:scaleX(-1); width:19px}
+.sellora-home .ask {overflow-wrap:anywhere; text-align:start}
+.sellora-home .demo {overflow:visible}
+.sellora-home .demo>* {min-width:0}
+@media (min-width:761px) and (max-height:900px) {
+  .sellora-home h1 {font-size:clamp(44px,6.8svh,60px)}
+  .sellora-home .copy p {font-size:18px}
+}
+@media (max-width:760px) and (max-height:840px) {
+  .sellora-home .copy p {font-size:14px; margin-bottom:10px}
+  .sellora-home .hero {gap:18px}
 }

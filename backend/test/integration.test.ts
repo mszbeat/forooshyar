@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import ExcelJS from 'exceljs';
 
@@ -15,7 +15,7 @@ test('real PostgreSQL: auth, tenant isolation, fulfillment and concurrent stock 
   const db = new PrismaClient({ datasources: { db: { url: databaseUrl } } });
   const run = randomUUID();
   const emails = [`a-${run}@example.com`, `b-${run}@example.com`];
-  const child = spawn(process.execPath, ['dist/main.js'], { cwd: process.cwd(), env: { ...process.env, DATABASE_URL: databaseUrl!, DB_HOST: '', DB_PORT: '', DB_USERNAME: '', DB_PASSWORD: '', DB_NAME: '', JWT_SECRET: 'test-only-secret-at-least-32-characters-long', CACHE_ENABLED: 'false', CORS_ORIGINS: 'https://panel.example.com', PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['dist/main.js'], { cwd: process.cwd(), env: { ...process.env, DATABASE_URL: databaseUrl!, DB_HOST: '', DB_PORT: '', DB_USERNAME: '', DB_PASSWORD: '', DB_NAME: '', JWT_SECRET: 'test-only-secret-at-least-32-characters-long', CHANNEL_TOKEN_ENCRYPTION_KEY: randomBytes(32).toString('base64'), CACHE_ENABLED: 'false', CORS_ORIGINS: 'https://panel.example.com', PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
   let logs = '';
   child.stdout.on('data', data => { logs += data.toString(); });
   child.stderr.on('data', data => { logs += data.toString(); });
@@ -51,6 +51,7 @@ test('real PostgreSQL: auth, tenant isolation, fulfillment and concurrent stock 
     assert.equal(preparing.status, 201);
     assert.equal(preparing.data.status, 'PREPARING');
     const summary = await request('/orders/summary', 'GET', undefined, tokenA);
+    assert.equal(summary.data.counts.PREPARING, 1);
     assert.equal(summary.data.paidLast24h, 1);
     assert.equal(summary.data.revenueLast24h, paid.total);
     assert.equal(summary.data.recent[0].status, 'PREPARING');
@@ -63,6 +64,16 @@ test('real PostgreSQL: auth, tenant isolation, fulfillment and concurrent stock 
     const direct = await db.order.create({
       data: { shopId: owner.shop!.id, code: randomUUID(), total: 5000, paidAt: new Date(), status: 'PAID' },
     });
+    await db.order.update({ where: { id: direct.id }, data: { customerPhone: '09123456789', customerName: 'کیان' } });
+    const first = await request('/orders?limit=1', 'GET', undefined, tokenA);
+    assert.equal(first.data[0].id, direct.id);
+    const second = await request('/orders?limit=1&after=' + direct.id, 'GET', undefined, tokenA);
+    assert.equal(second.data[0].id, paid.id);
+    for (const q of ['كيان', '۰۹۱۲ ۳۴۵ ۶۷۸۹']) {
+      const url = '/orders?status=PAID&q=' + encodeURIComponent(q);
+      assert.equal((await request(url, 'GET', undefined, tokenA)).data[0].id, direct.id);
+      assert.deepEqual((await request(url, 'GET', undefined, tokenB)).data, []);
+    }
     const ship = () => request(`/orders/${direct.id}/status`, 'POST', { status: 'SHIPPED' }, tokenA);
     const concurrent = await Promise.all([ship(), ship()]);
     assert.deepEqual(concurrent.map(result => result.status).sort(), [201, 409]);

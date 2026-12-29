@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from '@/components/navigation-link';
 import { connectedChannels } from '@/lib/connected-channels';
 import { useAuth } from '@/lib/auth';
-import { api, ApiError, request, type AttentionItem, type Summary } from '@/lib/api';
-import { faDate, faNum, faWeekday, relativeTime, toman, tomanShort, variantLabel } from '@/lib/format';
+import { api, ApiError, request, type AttentionItem, type OrdersSummary, type Summary } from '@/lib/api';
+import { faDate, faNum, relativeTime, toman, tomanShort, variantLabel } from '@/lib/format';
 import { useRealtime } from '@/lib/realtime';
-import { EmptyState, SkeletonBlock, SkeletonRows, StatCard, useToast } from '@/components/ui';
+import { EmptyState, SkeletonBlock, SkeletonRows } from '@/components/ui';
 import { SalesChart } from '@/components/sales-chart';
 import { InventoryDonut } from '@/components/inventory-donut';
 import {
@@ -38,7 +38,8 @@ export default function DashboardPage() {
   const { shop } = useAuth();
   const [payments, setPayments] = useState<boolean | null>(null);
   const [messages, setMessages] = useState<number | null>(null);
-  const [waiting, setWaiting] = useState<number | null>(null);
+  const [orders, setOrders] = useState<OrdersSummary | null>(null);
+  const version = useRef(0);
   const [planFailed, setPlanFailed] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [attention, setAttention] = useState<AttentionItem[]>([]);
@@ -56,16 +57,18 @@ export default function DashboardPage() {
   const [channelCount, setChannelCount] = useState<number | null>(null);
 
   const load = useCallback(async () => {
+    const current = ++version.current;
     void api
       .ordersSummary()
-      .then((data) => setWaiting(data.awaitingPayment))
-      .catch(() => setWaiting(null));
+      .then((data) => { if (version.current === current) setOrders(data); })
+      .catch(() => { if (version.current === current) setOrders(null); });
     void api
       .conversations()
-      .then((data) => setMessages(data.counts.pending))
-      .catch(() => setMessages(null));
+      .then((data) => { if (version.current === current) setMessages(data.counts.pending); })
+      .catch(() => { if (version.current === current) setMessages(null); });
     try {
       const [summaryResult, attentionResult] = await Promise.allSettled([api.summary(), api.attention()]);
+      if (version.current !== current) return;
       if (summaryResult.status === 'rejected') throw summaryResult.reason;
       setSummary(summaryResult.value);
       if (attentionResult.status === 'fulfilled') {
@@ -79,7 +82,7 @@ export default function DashboardPage() {
     } catch (problem) {
       setError(problem instanceof ApiError ? problem.message : 'بارگذاری اطلاعات انجام نشد.');
     } finally {
-      setLoading(false);
+      if (version.current === current) setLoading(false);
     }
   }, []);
 
@@ -132,7 +135,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (error) {
+  if (error && !summary) {
     return (
       <section
         className="card card-pad"
@@ -170,6 +173,13 @@ export default function DashboardPage() {
 
   const sales = summary!.sales;
   const chartTotal = chartMetric === 'revenue' ? sales.week.revenue : sales.week.units;
+  const previous = sales.previousWeek?.[chartMetric];
+  const waiting = orders?.awaitingPayment;
+  const tasks = [
+    { status: 'NEEDS_REVIEW', count: orders?.counts?.NEEDS_REVIEW, label: 'رسید برای بررسی', Icon: IconWallet },
+    { status: 'PAID', count: orders?.counts?.PAID, label: 'سفارش برای آماده‌سازی', Icon: IconBox },
+    { status: 'PREPARING', count: orders?.counts?.PREPARING, label: 'سفارش در حال آماده‌سازی', Icon: IconPackage },
+  ].filter(task => task.count);
   const empty = summary!.products.total === 0;
 
   const setup = [
@@ -256,7 +266,7 @@ export default function DashboardPage() {
         <div>
           <h1>{empty ? 'راه‌اندازی فروشگاه' : 'نمای کلی فروشگاه'}</h1>
           <span>
-            {faWeekday(new Date())}، {faDate(new Date())}
+            {new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'full' }).format(new Date())}
           </span>
         </div>
         {!empty && (
@@ -266,6 +276,20 @@ export default function DashboardPage() {
           </Link>
         )}
       </div>
+      {error && <div role="alert" className="card card-pad row-between">
+        تازه‌سازی گزارش انجام نشد. آخرین اطلاعات دریافتی را می‌بینید.
+        <button type="button" className="btn btn-outline btn-sm" onClick={() => void load()}>تلاش دوباره</button>
+      </div>}
+      {tasks.length > 0 && (
+        <section className="sales-tasks" aria-label="پیگیری سفارش‌ها">
+          <strong><IconBolt size={19} /> پیگیری سفارش‌ها</strong>
+          {tasks.map(({ status, count, label, Icon }) => (
+            <Link key={status} href={'/app/orders?status=' + status}>
+              <Icon size={17} /> {faNum(count!)} {label} <IconChevronLeft size={15} />
+            </Link>
+          ))}
+        </section>
+      )}
       {empty ? (
         <>
           <div className="split">
@@ -351,13 +375,11 @@ export default function DashboardPage() {
                   <SalesChart series={sales.series} metric={chartMetric} />
                 )}
               </div>
-              <div className="card-foot row-between">
-                <span className="small muted">
-                  مجموع هفته:{' '}
-                  <strong className="strong" style={{ color: 'var(--ink)' }}>
-                    {toman(sales.week.revenue)}
-                  </strong>
-                </span>
+              <div className="card-foot row-between sales-comparison" aria-live="polite">
+                <span>۷ روز اخیر <strong>{chartMetric === 'revenue' ? toman(chartTotal) : faNum(chartTotal) + ' قلم'}</strong></span>
+                {previous !== undefined && (
+                  <span>۷ روز قبل <strong>{chartMetric === 'revenue' ? toman(previous) : faNum(previous) + ' قلم'}</strong></span>
+                )}
               </div>
             </section>
 
@@ -407,7 +429,7 @@ export default function DashboardPage() {
               ) : (
                 <div className="list">
                   {attention.slice(0, 6).map((item) => (
-                    <div className="list-row" key={item.id}>
+                    <Link className="list-row stock-link" key={item.id} href={'/app/products?product=' + item.product.id}>
                       <span
                         className="avatar"
                         style={{
@@ -433,7 +455,7 @@ export default function DashboardPage() {
                             ? `موجودی ${faNum(item.stock)}`
                             : `به‌روزرسانی ${relativeTime(item.stockUpdatedAt)}`}
                       </span>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               )}

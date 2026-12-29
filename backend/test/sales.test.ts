@@ -86,3 +86,39 @@ test('reports: «فروش امروز» سفارش‌های پرداخت‌شده
     await db.$disconnect();
   }
 });
+
+test('sales use Tehran midnight, compare adjacent weeks and limit both database reads', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-29T20:45:00Z') });
+  const period = { gte: new Date('2026-12-16T20:30:00Z'), lte: new Date() };
+  const sale = (time: string, total: number) => ({
+    paidAt: new Date(time), createdAt: new Date('2026-10-10'), total, items: [{ quantity: 1 }],
+  });
+  const db = {
+    product: { findMany: () => [] },
+    variant: { findMany: ({ where }: any) => {
+      assert.deepEqual(where.product, { active: true, type: 'PRODUCT' });
+      return [];
+    } },
+    order: { findMany: ({ where }: any) => {
+      assert.equal(where.shopId, 'test');
+      assert.deepEqual(where.OR, [{ paidAt: period }, { paidAt: null, createdAt: period }]);
+      return [
+        sale('2026-12-29T20:30:00Z', 500),
+        sale('2026-12-29T20:29:59Z', 300),
+        sale('2026-12-23T20:29:59Z', 400),
+        { ...sale('2026-12-25', 200), paidAt: null, createdAt: new Date('2026-12-23T20:30:00Z') },
+      ];
+    } },
+    stockMovement: { findMany: ({ where }: any) => {
+      if (!where.reason) return [];
+      assert.deepEqual(where.createdAt, period);
+      return [{ createdAt: new Date(), delta: -2, variant: { price: 80 } }];
+    } },
+  };
+  const { sales } = await new ReportsService(db as unknown as PrismaService).summary('test');
+  assert.equal(sales.series.length, 7);
+  assert.equal(sales.series[6].date, '2026-12-30');
+  assert.deepEqual(sales.today, { units: 3, revenue: 660 });
+  assert.deepEqual(sales.week, { units: 5, revenue: 1160 });
+  assert.deepEqual(sales.previousWeek, { units: 1, revenue: 400 });
+});
