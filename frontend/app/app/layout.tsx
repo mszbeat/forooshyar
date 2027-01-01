@@ -1,4 +1,5 @@
 'use client';
+import { AmbientBackground } from '@/components/ambient-background';
 
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -12,7 +13,7 @@ import { Spinner } from '@/components/ui';
 import { SupportUnread,SupportLiveProvider } from '@/components/support-unread';
 import { NotificationBell } from '@/components/notifications';
 
-import { Headset, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { Headset, PanelRightClose, PanelRightOpen } from '@/components/glyphs';
 import {
   IconBolt,
   IconBox,
@@ -196,6 +197,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
       {sidebar}
 
       <div className="main">
+        <AmbientBackground lamp />
         <header className="topbar">
           <button
             type="button"

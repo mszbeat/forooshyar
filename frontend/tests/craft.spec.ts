@@ -55,12 +55,11 @@ test('uploader validates, sends unchanged multipart payload, shows actual pendin
   await expect(start).toBeDisabled();
 });
 
-test('reduced motion pauses the cloth renderer', async ({ page }) => {
+test('reduced motion pauses the page gradient', async ({ page }) => {
   await page.emulateMedia({ reducedMotion:'reduce' });
   await page.goto('/terms');
-  await expect(page.locator('html')).toHaveAttribute('data-motion-paused','true');
-  await expect(page.locator('.silk-still-second')).toHaveCSS('animation-name','none');
-  const folds=page.locator('.silk-folds');
+  await expect(page.locator('.ambient-wash')).toHaveAttribute('data-active','false');
+  const folds=page.locator('.ambient-wash i');
   await expect(folds).toHaveCSS('animation-name','none');
   await expect(folds).toHaveCSS('filter','none');
 });

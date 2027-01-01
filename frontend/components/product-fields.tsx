@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState, useMemo } from 'react';
-import { CalendarDays, Check, Layers, Package, Search, X } from 'lucide-react';
+import { CalendarDays, Check, Layers, Package, Search, X } from '@/components/glyphs';
 import { asciiDigits } from '@/lib/input';
 import { Field } from '@/components/ui';
 import type { Product } from '@/lib/api';

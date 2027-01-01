@@ -8,7 +8,7 @@ import { brand } from '@/lib/brand';
 import { BrandLogo } from '@/components/brand-logo';
 import { AmbientBackground } from '@/components/ambient-background';
 import { AppearanceProvider } from '@/components/appearance-provider';
-import { Menu, X, ChevronDown } from 'lucide-react';
+import { Menu, X, ChevronDown } from '@/components/glyphs';
 
 const sections = [
   ['/#features', 'امکانات'],
@@ -145,6 +145,25 @@ export function SiteFrame({ children }: { children: ReactNode }) {
   return (
     <>
       <AppearanceProvider />
+      {/* The red channel carries the neutral body. Tint only the green emission. */}
+      <svg className="robot-filter" aria-hidden="true" width="0" height="0">
+        <filter id="robot-light" colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
+          <feColorMatrix in="SourceGraphic" result="metal"
+            values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 1 0" />
+          <feColorMatrix in="SourceGraphic" result="emission"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.3 1.3 0 0 0" />
+          <feFlood className="robot-tint" />
+          <feComposite in2="emission" operator="in" />
+          <feComposite in2="SourceAlpha" operator="in" />
+          <feComposite in2="metal" operator="arithmetic" k2="1" k3="1" />
+        </filter>
+      </svg>
+      <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute', pointerEvents: 'none' }}>
+        <filter id="glass-refraction" colorInterpolationFilters="sRGB">
+          <feTurbulence type="fractalNoise" baseFrequency=".014" numOctaves="1" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </svg>
       {path !== '/' && !panel && <AmbientBackground />}
       {panel || path === '/' ? (
         children

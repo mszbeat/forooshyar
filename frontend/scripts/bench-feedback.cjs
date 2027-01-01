@@ -42,7 +42,7 @@ const map = {
   });
   try {
     for (const [path, sel] of [
-      ['/', '.silk-ambient[data-renderer]'],
+      ['/', '.hero-sphere'],
       ['/plans/plus', '.plan-summary button:enabled'],
       ['/login', 'input[type=password]'],
       ['/app/ticket', '.support-ticket'],

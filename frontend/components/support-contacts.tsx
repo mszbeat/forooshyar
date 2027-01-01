@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Clock, Instagram, Mail, Phone, Send } from 'lucide-react';
+import { Clock, Instagram, Mail, Phone, Send } from '@/components/glyphs';
 import { supportRequest, type Contacts } from '@/lib/support';
 
 const eventName = 'sellora:support-contacts';

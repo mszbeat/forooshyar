@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowUp, CornerDownLeft, Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerDownLeft, Search, X } from '@/components/glyphs';
 
 type Group = { label:string; items: readonly { label:string; href:string; icon:ComponentType<{size?:number}> }[] };
 const normalize=(s:string)=>s.toLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[آأإ]/g,'ا').replace(/[\u064b-\u065f\u200c\s-]/g,'');

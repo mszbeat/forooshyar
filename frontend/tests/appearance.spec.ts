@@ -1,4 +1,3 @@
-import { silkSize, silkColor } from '../lib/silk-wave';
 import { expect, test } from '@playwright/test';
 import { contrast, onColor, defaultAppearance, defaults, colorIssue } from '../lib/appearance-palette';
 test('petrol landing uses compact plans, direct purchase links, single-open questions and a home-only footer', async ({
@@ -73,17 +72,16 @@ test('four complete light and dark palettes meet AA contrast', () => {
     }
   }
 });
-test('cloth is unblurred and pauses under reduced motion', async ({ page }) => {
-  await page.route('**/api/appearance', (r) => r.fulfill({ json: { palette: null } }));
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+test('the ambient gradient stops and restarts with device motion preferences', async ({page}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/login');
-  const folds = page.locator('.silk-folds');
-  await expect(folds).toHaveCount(1);
-  await expect(page.locator('.silk-ambient')).toHaveAttribute('data-renderer', /gpu|fallback/);
-  await expect(page.locator('html')).toHaveAttribute('data-motion-paused', 'true');
-  await expect(page.locator('.silk-still-second')).toHaveCSS('animation-name', 'none');
-  await expect(folds).toHaveCSS('filter', 'none');
-  await expect(folds).toHaveCSS('animation-name', 'none');
+  const wash = page.locator('.ambient-wash');
+  await expect(wash).toHaveAttribute('data-active', 'true');
+  await expect(wash.locator('i')).toHaveCSS('animation-name','slow-wash');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(wash.locator('i')).toHaveCSS('animation-name','none');
+  await page.emulateMedia({ reducedMotion:'no-preference' });
+  await expect(wash).toHaveAttribute('data-active','true');
 });
 test('saved support contacts appear in both landing footer and public contact page', async ({ page }) => {
   const contacts = {
@@ -191,34 +189,17 @@ test('admin contact edits save and refresh footer and explicit contact page', as
   await page.goto('/support?contact=1');
   await expect(page.locator('a[href="mailto:help@example.invalid"]')).toBeVisible();
 });
-test('mobile cloth has bounded rendering and no live backdrop filter', async ({ page }) => {
+test('auth gradient respects motion and transparency settings', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/login');
-  const cloth = page.locator('.silk-ambient');
-  await expect(cloth).toHaveAttribute('data-renderer', /gpu|fallback/);
-  const pixels = await cloth
-    .locator('canvas:visible')
-    .first()
-    .evaluate((c) => (c as HTMLCanvasElement).width * (c as HTMLCanvasElement).height);
-  expect(pixels).toBeLessThanOrEqual((page.viewportSize()?.width ?? 1280) <= 760 ? 320000 : 1500000);
-  if ((page.viewportSize()?.width ?? 1280) <= 760)
-    await expect(page.locator('.fy-header')).toHaveCSS('backdrop-filter', 'none');
-});
-
-test('silk field deforms over time while keeping a subdued dark palette', () => {
-  const palette = { base: [0, 0, 0], surface: [10, 10, 10], accent: [6, 178, 103], text: [255, 255, 255] };
-  const samples = Array.from({ length: 24 }, (_, i) => silkColor(i / 24, 0.5, 0, palette));
-  const next = Array.from({ length: 24 }, (_, i) => silkColor(i / 24, 0.5, 2, palette));
-  expect(samples).not.toEqual(next);
-  expect(Math.max(...samples.flat(), ...next.flat())).toBeLessThan(45);
-  for (const [w, h, dpr, mobile] of [
-    [1920, 1080, 2, false],
-    [390, 844, 3, true],
-  ] as const) {
-    const size = silkSize(w, h, dpr, mobile);
-    expect(size.width * size.height).toBeLessThanOrEqual(mobile ? 320000 : 1500000);
-    expect(size.width).toBeGreaterThan(mobile ? 144 : 240);
-    expect(Math.abs(size.width / size.height - w / h)).toBeLessThan(0.02);
-  }
+  const wash = page.locator('.ambient-wash');
+  await expect(wash).toHaveAttribute('data-active', 'false');
+  await expect(wash.locator('i')).toHaveCSS('animation-name','none');
+  await expect(wash).toHaveCSS('pointer-events','none');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setEmulatedMedia', { features: [{name:'prefers-reduced-transparency',value:'reduce'}] });
+  await expect(page.locator('.fy-header')).toHaveCSS('backdrop-filter', 'none');
+  await expect(page.locator('.authx-form-card')).toHaveCSS('backdrop-filter', 'none');
 });
 
 test('signed-in landing primary CTA has accessible contrast', async ({ page }) => {

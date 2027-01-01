@@ -1,6 +1,6 @@
 'use client';
 import Image from 'next/image';
-import { Check } from 'lucide-react';
+import { Check } from '@/components/glyphs';
 import { useEffect, type RefObject } from 'react';
 
 export function OrderStory() {
@@ -92,7 +92,7 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
     const clamp = (n: number) => Math.max(0, Math.min(n, 1));
     // Sample once, outside the per-frame path. Each checkpoint is tied to a bubble.
     const length = route.getTotalLength(),
-      samples = 512;
+      samples = 192;
     const path = Array.from({ length: samples + 1 }, (_, i) =>
       route.getPointAtLength((length * i) / samples),
     );

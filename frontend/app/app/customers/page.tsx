@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -163,7 +164,7 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      {selected && (
+      {selected && createPortal(
         <div className="modal-backdrop" onClick={() => setSelected(null)} role="dialog" aria-modal="true" aria-label="جزئیات مشتری">
           <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
             <div className="modal-head">
@@ -209,7 +210,7 @@ export default function CustomersPage() {
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>بستن</button>
             </div>
           </div>
-        </div>
+        </div>, document.body
       )}
     </div>
   );

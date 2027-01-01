@@ -13,7 +13,7 @@ import {
   Copy,
   Sun,
   Moon,
-} from 'lucide-react';
+} from '@/components/glyphs';
 import { useToast } from '@/components/craft-toasts';
 import { getAppearance, saveAppearance } from '@/lib/appearance';
 import { publishAppearance } from '@/components/appearance-provider';

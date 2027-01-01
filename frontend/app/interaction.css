@@ -133,7 +133,6 @@ body .fy .fy-sphere { background:radial-gradient(circle at 30% 23%,var(--ink),va
 .fy .fy-chat > div { min-height:292px; }
 .fy .fy-chat p { text-align:start; }
 .home-footer:not([data-in-view]) .footer-halo * {animation-play-state:paused!important;}
-.silk-ambient[data-renderer=static] {background:radial-gradient(ellipse at 75% 15%,var(--surface),var(--site-bg));}
 @media (max-width:760px) {
   body .fy-header .fy-nav {gap:6px;}
   body .fy-nav .fy-actions {gap:6px;}

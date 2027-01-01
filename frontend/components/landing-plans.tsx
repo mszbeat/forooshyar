@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import {
   Sprout,
   ShoppingBag,
@@ -8,10 +8,10 @@ import {
   Crown,
   Building2,
   Check,
-  ChevronLeft,
   ChevronDown,
   Table2,
-} from 'lucide-react';
+} from '@/components/glyphs';
+import { Foil } from './landing-effects';
 import Link from '@/components/navigation-link';
 import { plansApi, type Plan } from '@/lib/plans';
 import { faNum, toman } from '@/lib/format';
@@ -38,7 +38,7 @@ function price(plan: Plan) {
   return plan.monthlyPrice ? toman(plan.monthlyPrice) : 'رایگان';
 }
 const name = (plan: Plan) => (plan.slug === 'free' ? 'آزمایشی' : plan.name);
-function PlanCard({ plan }: { plan: Plan }) {
+function PlanCard({ plan, index, live }: { plan: Plan; index: number; live: boolean }) {
   const { slug, isPopular, monthlyPrice, listMonthlyPrice } = plan;
   const trial = slug === 'free',
     custom = slug === 'custom';
@@ -67,7 +67,9 @@ function PlanCard({ plan }: { plan: Plan }) {
           : capacity(plan, 'instagramLimit') + ' پیج و ' + capacity(plan, 'telegramLimit') + ' ربات',
       ];
   return (
-    <Link href={href} className={'tier' + (isPopular ? ' pick' : '')}>
+    <Link href={href} className={'tier' + (isPopular ? ' pick' : '')}
+      style={{ '--hue': (index * 67) % 360 } as CSSProperties}>
+      {isPopular && <Foil live={live} />}
       <span className="tier-top">
         <span className="tile">
           <Icon />
@@ -91,7 +93,7 @@ function PlanCard({ plan }: { plan: Plan }) {
           <strong>رایگان</strong>
         )}
       </span>
-      <span className="mobile-price">{price(plan)}</span>
+      {(plan.tagline || plan.description) && <span className="tier-summary">{plan.tagline || plan.description}</span>}
       <span className="benefits">
         {benefits.map((b, i) => (
           <span key={i}>
@@ -101,7 +103,6 @@ function PlanCard({ plan }: { plan: Plan }) {
         ))}
       </span>
       <span className="learn">{action}</span>
-      <ChevronLeft className="mobile-next" />
     </Link>
   );
 }
@@ -182,6 +183,7 @@ export function LandingPlans() {
       active = false;
     };
   }, [attempt]);
+  const featured = rows?.findIndex(plan => plan.isPopular);
   return (
     <section className="tariffs" id="plans">
       <div className="pricehead">
@@ -191,30 +193,32 @@ export function LandingPlans() {
       {rows?.length ? (
         <>
           <div className="tiers">
-            {rows.map((plan) => (
-              <PlanCard key={plan.id} plan={plan} />
+            {rows.map((plan, index) => (
+              <PlanCard key={plan.id} plan={plan} index={index} live={index === featured} />
             ))}
           </div>
           <Compare plans={rows} />
         </>
+      ) : !failed && !rows ? (
+        <div className="tiers" aria-busy="true" role="status" aria-label="در حال دریافت تعرفه‌ها">
+          {[0, 1, 2, 3].map(key => (
+            <span className="tier tier-skeleton" aria-hidden="true" key={key}>
+              <i /><i /><i /><i /><i />
+            </span>
+          ))}
+        </div>
       ) : (
         <div className="tiers-placeholder" role="status">
-          {failed
-            ? 'دریافت تعرفه‌ها انجام نشد.'
-            : rows
-              ? 'فعلاً طرحی برای نمایش وجود ندارد.'
-              : 'در حال دریافت تعرفه‌ها…'}
-          {(failed || rows) && (
-            <button
-              onClick={() => {
-                setFailed(false);
-                setRows(null);
-                setAttempt(attempt + 1);
-              }}
-            >
-              تلاش مجدد
-            </button>
-          )}
+          {failed ? 'دریافت تعرفه‌ها انجام نشد.' : 'فعلاً طرحی برای نمایش وجود ندارد.'}
+          <button
+            onClick={() => {
+              setFailed(false);
+              setRows(null);
+              setAttempt(attempt + 1);
+            }}
+          >
+            تلاش مجدد
+          </button>
         </div>
       )}
     </section>

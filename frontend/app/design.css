@@ -475,15 +475,6 @@ html[data-theme] .fy-dash .chart-switch button.on {
   border:1px solid var(--line);
   padding:18px 22px;
 }
-.fy-dash .fy-title::before {
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  background:linear-gradient(to left,var(--surface),transparent 90%),url('/brand/sky-small.webp') center 61% / cover;
-  opacity:.86;
-}
-:is([data-theme=dark],[data-custom-light]) .fy-dash .fy-title::before {opacity:.28}
 .shell .order-query {
   position:relative;
   display:flex;

@@ -164,12 +164,6 @@ export function HeroSphere() {
   return (
     <div className="hero-sphere" aria-hidden="true">
       <canvas ref={ref} />
-      <svg width="0" height="0">
-        <filter id="hero-glass" colorInterpolationFilters="sRGB">
-          <feTurbulence type="fractalNoise" baseFrequency=".016" numOctaves="1" result="noise" />
-          <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </svg>
     </div>
   );
 }

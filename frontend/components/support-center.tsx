@@ -30,7 +30,7 @@ import {
   FileText,
   Check,
   Clock,
-} from 'lucide-react';
+} from '@/components/glyphs';
 const emptyContacts: Contacts = { phone: '', email: '', telegram: '', instagram: '', hours: '' };
 const timestamp = (s: string) => new Date(s).toLocaleString('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
 const statusClass = (s: Ticket['status']) => (s === 'OPEN' ? 'b-amber' : s === 'ANSWERED' ? 'b-green' : 'b-gray');

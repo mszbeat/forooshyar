@@ -10,7 +10,7 @@ export { ToastProvider, useToast } from './craft-toasts';
 /* ------------------------------------------------------------------- Modal */
 
 export function Modal({
-  open, onClose, title, description, children, footer, size = 'md', closeOnBackdrop = true, portal = false,
+  open, onClose, title, description, children, footer, size = 'md', closeOnBackdrop = true, portal = true,
 }: {
   open: boolean; onClose: () => void; title: string; description?: string;
   children: ReactNode; footer?: ReactNode; size?: 'md' | 'lg' | 'wide'; closeOnBackdrop?: boolean; portal?: boolean;

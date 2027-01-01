@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronUp, Monitor, Moon, Sun } from 'lucide-react';
+import { Check, ChevronUp, Monitor, Moon, Sun } from '@/components/glyphs';
 import { chooseMode, type Mode } from './appearance-provider';
 
 const options = [

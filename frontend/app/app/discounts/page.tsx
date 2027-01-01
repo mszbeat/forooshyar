@@ -4,7 +4,7 @@ import { api, request, type Product } from '@/lib/api';
 import { faNum, toman } from '@/lib/format';
 import { useToast } from '@/components/craft-toasts';
 import { Modal, Spinner } from '@/components/ui';
-import { Tag, Plus, Search, Pencil, Trash2, PauseCircle } from 'lucide-react';
+import { Tag, Plus, Search, Pencil, Trash2, PauseCircle } from '@/components/glyphs';
 
 type Code = { id:string; code:string; mode:'PERCENT'|'FINAL_PRICE'; percent:number|null; allProducts:boolean; productIds:string[]; finalPrices:Record<string,number>; startsAt:string; expiresAt:string; totalLimit:number|null; perUserLimit:number|null; active:boolean; _count?:{uses:number} };
 type Draft=Omit<Code,'id'|'_count'>;

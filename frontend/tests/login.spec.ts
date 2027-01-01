@@ -105,22 +105,10 @@ test.describe('login/register toggle', () => {
   test('screenshot: register layout', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.route('**/api/appearance', r => r.fulfill({ json: { palette: null } }));
-    // Pin the renderer for reproducible pixels regardless of host GPU support.
-    await page.addInitScript(() => {
-      const original = HTMLCanvasElement.prototype.getContext;
-      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
-        value(this: HTMLCanvasElement, type: string, ...args: unknown[]) {
-          return type.startsWith('webgl') ? null : Reflect.apply(original, this, [type, ...args]);
-        },
-      });
-    });
     await page.goto('/login?mode=register');
     await expect(page.getByRole('heading', { name: 'ساخت حساب فروشنده' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForFunction(() => {
-      const frame = document.querySelector<HTMLCanvasElement>('.silk-still-first');
-      return frame?.getContext('2d')?.getImageData(0, 0, 1, 1).data[3] === 255;
-    });
+    await expect(page.locator('.ambient-wash')).toHaveAttribute('data-active','false');
     await expect(page).toHaveScreenshot('login-register.png', { fullPage: false });
   });
 });

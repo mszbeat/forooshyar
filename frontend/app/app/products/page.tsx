@@ -13,7 +13,7 @@ import {
   IconPackage, IconPlus, IconRefresh, IconSearch, IconTag, IconTrash, IconUpload,
 } from '@/components/icons';
 import Link from '@/components/navigation-link';
-import { Layers, CalendarDays } from 'lucide-react';
+import { Layers, CalendarDays } from '@/components/glyphs';
 import { ProductFields, numericInput, readProduct, normalizeLabel, type ItemKind } from '@/components/product-fields';
 
 type Filter = 'all' | 'attention' | 'inactive' | 'services';

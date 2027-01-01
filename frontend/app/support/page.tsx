@@ -4,7 +4,7 @@ import Link from '@/components/navigation-link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
 import { SupportContactLinks, useSupportContacts } from '@/components/support-contacts';
-import { Headset, ArrowLeft, MessageCircle } from 'lucide-react';
+import { Headset, ArrowLeft, MessageCircle } from '@/components/glyphs';
 
 export default function SupportPage() {
   const {ready,token}=useAuth(),router=useRouter();

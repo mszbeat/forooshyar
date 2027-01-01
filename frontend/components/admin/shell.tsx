@@ -1,4 +1,5 @@
 'use client';
+import { AmbientBackground } from '@/components/ambient-background';
 
 import { useOverview, OverviewContext } from './overview-context';
 import { useEffect, useState } from 'react';
@@ -11,7 +12,7 @@ import { WorkspaceSiteMenu } from '@/components/site-frame';
 import { BrandLogo } from '@/components/brand-logo';
 import { SupportUnread,SupportLiveProvider } from '@/components/support-unread';
 import { CommandPalette } from '@/components/command-palette';
-import { Palette } from 'lucide-react';
+import { Palette } from '@/components/glyphs';
 import {
   IconAlertCircle, IconBolt, IconChat, IconDashboard, IconIntegration, IconPlans, IconAccount, IconOtp, IconDatabase, IconLogout, IconMenu, IconShield,
   IconSparkles, IconStore, IconTelegram, IconWallet, IconX,
@@ -113,6 +114,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <SupportLiveProvider role="admin" accountId={admin?.id}><div className={`adm-shell${navOpen ? ' nav-open' : ''}${collapsed ? ' collapsed' : ''}`}>
+      <AmbientBackground />
       {/* در موبایل، لایه‌ی تاریک پشت منو؛ با لمس بیرون بسته می‌شود. */}
       <button
         type="button" className="adm-scrim" aria-label="بستن منو"

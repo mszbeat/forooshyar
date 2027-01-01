@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { adminApi, AdminError, type AiModel, type AiProvider } from '@/lib/admin';
@@ -373,7 +374,7 @@ export function ModelRoute({ providers, draft, set }: ModelRouteProps) {
         </div>
       </div>
 
-      {failure && (
+      {failure && createPortal(
         <div className="adm-modal-veil" role="alertdialog" aria-modal="true" aria-label="خطای آزمون مدل" onClick={() => setFailure(null)}>
           <div className="adm-modal" onClick={event => event.stopPropagation()}>
             <div className="adm-modal-head">
@@ -414,7 +415,7 @@ export function ModelRoute({ providers, draft, set }: ModelRouteProps) {
             </div>
             <div className="adm-modal-timer"><i /></div>
           </div>
-        </div>
+        </div>, document.body
       )}
     </section>
   );

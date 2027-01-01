@@ -38,22 +38,6 @@ html[data-theme]{--night:var(--site-bg);--night-2:var(--site-surface);--night-in
 body .btn.btn-primary,body .btn.btn-primary:hover,body .authx-tabs [aria-selected=true]{background:var(--grad);color:var(--site-on-primary);border-color:color-mix(in srgb,var(--site-primary) 50%,var(--site-text));box-shadow:inset 0 1px #ffffff20,var(--sh-brand)}
 body .btn.btn-primary:hover:not(:disabled){background:var(--site-primary);color:var(--site-on-primary)}
 .fy .fy-copy h1 span{color:var(--site-accent)}
-/* Original flowing cloth field. No CSS blur or stretched radial ribbons. */
-.ambient.silk-ambient{background:var(--site-bg)}
-.silk-folds{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.silk-folds canvas{position:absolute;inset:0;width:100%;height:100%;display:none;filter:none}
-.silk-ambient[data-renderer=gpu] .silk-gpu{display:block}
-.silk-ambient[data-renderer=fallback] .silk-still{display:block}
-.silk-still-second{opacity:0;animation:sellora-satin-fade 11s ease-in-out infinite alternate;will-change:opacity}
-@keyframes sellora-satin-fade{to{opacity:1}}
-html[data-motion-paused=true] .silk-still-second{animation-play-state:paused}
-@media(max-width:760px),(pointer:coarse){
-  /* Avoid constant re-sampling of blurred glass over moving content on phones. */
-  .fy-header.fy,.shell .topbar,.shell .sidebar,.adm-shell .adm-top,.adm-shell .adm-side,.shell .fy-bottom{
-    backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,var(--site-surface) 97%,transparent)
-  }
-}
-@media(prefers-reduced-motion:reduce){.silk-still-second{animation:none;opacity:0;will-change:auto}}
 /* Keep the robot's integrated teal highlights, but remove a separate green
    shadow/pool from the lower silhouette, so it fades into the actual fabric. */
 .fy .fy-sky::before,.fy .fy-sky::after{display:none}

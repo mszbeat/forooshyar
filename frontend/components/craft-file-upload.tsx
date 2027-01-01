@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useRef, useState, type CSSProperties } from 'react';
-import { FileSpreadsheet, FileText, Upload, Check, X } from 'lucide-react';
+import { FileSpreadsheet, FileText, Upload, Check, X } from '@/components/glyphs';
 import { faNum } from '@/lib/format';
 
 type Props = {

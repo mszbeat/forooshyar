@@ -1,6 +1,5 @@
+import type { ComponentType, SVGProps } from 'react';
 import {
-  type LucideIcon,
-  type LucideProps,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
@@ -65,12 +64,14 @@ import {
   WalletCards,
   X,
   Zap,
-} from 'lucide-react';
+} from '@/components/glyphs';
 
-function icon(Glyph: LucideIcon) {
-  return function Icon({ size = 18, className = '', ...props }: LucideProps) {
+type GlyphProps = Omit<SVGProps<SVGSVGElement>, 'ref'> & { size?: number | string };
+
+function icon(Glyph: ComponentType<GlyphProps>) {
+  return function Icon({ size = 18, className = '', ...props }: GlyphProps) {
     return (
-      <Glyph size={size} strokeWidth={1.8} aria-hidden="true" className={`ico ${className}`} {...props} />
+      <Glyph size={size} strokeWidth={1.65} aria-hidden="true" className={`ico ${className}`} {...props} />
     );
   };
 }
