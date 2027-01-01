@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { observeScrollActivity } from '@/lib/scroll-activity';
 import { createRenderer, type Renderer, type SphereMessage } from './sphere-renderer';
 
 // Keep at most one frame in flight, even when software rendering is slow.
@@ -50,7 +49,6 @@ export function HeroSphere() {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     let renderer: Renderer | undefined;
     let ready = false, idle = 0;
-    let scrolling = false;
     let visible = false, frame = 0, last = 0, time = 0, slow = 0;
     let low = navigator.hardwareConcurrency <= 4, dirty = true;
     let x = 0, y = 0, targetX = 0, targetY = 0, radius = 1;
@@ -87,7 +85,7 @@ export function HeroSphere() {
     function schedule() {
       cancelAnimationFrame(frame);
       last = 0;
-      if (ready && visible && !document.hidden && (!scrolling || reduce.matches)) {
+      if (ready && visible && !document.hidden) {
         frame = requestAnimationFrame(draw);
       }
     }
@@ -96,10 +94,6 @@ export function HeroSphere() {
       if (reduce.matches) pulse = -10;
       schedule();
     }
-    const unsubscribe = observeScrollActivity(active => {
-      scrolling = active;
-      if (!reduce.matches) schedule();
-    });
     function follow(event: PointerEvent) {
       if (!visible || reduce.matches) return;
       targetX = event.clientX / innerWidth - .5;
@@ -111,7 +105,8 @@ export function HeroSphere() {
     function press(event: PointerEvent) {
       if (!visible || reduce.matches || event.button !== 0) return;
       const box = canvas.getBoundingClientRect();
-      if (event.clientY < box.top || event.clientY > box.bottom) return;
+      if (event.clientY < box.top || event.clientY > box.bottom ||
+          event.clientX < box.left || event.clientX > box.right) return;
       originX = event.clientX - box.left;
       originY = event.clientY - box.top;
       pulse = time;
@@ -159,7 +154,6 @@ export function HeroSphere() {
     return () => {
       window.removeEventListener('load', onLoad);
       if (idle) window.cancelIdleCallback(idle);
-      unsubscribe();
       observer.disconnect();
       resize.disconnect();
       theme.disconnect();

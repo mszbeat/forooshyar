@@ -150,7 +150,7 @@ test('theme choices respond across the full width over the dashboard', async ({p
   }
 });
 
-test('decorative motion pauses while the order progresses and resumes at rest', async ({page}) => {
+test('scrolling advances the order without pausing visible decorative motion', async ({page}) => {
   await page.route('**/api/**', route => route.fulfill({ json: [] }));
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
@@ -166,14 +166,27 @@ test('decorative motion pauses while the order progresses and resumes at rest', 
     }
     await new Promise(requestAnimationFrame);
     return {
-      paused: getComputedStyle(haze).animationPlayState === 'paused',
+      motion: getComputedStyle(haze).animationPlayState,
       bounded: wash.offsetHeight <= innerHeight,
       confirmed: el.querySelector('.art')!.classList.contains('complete'),
     };
   });
-  expect(state).toEqual({ paused: true, bounded: true, confirmed: true });
-  await expect(page.locator('.ambient-wash i')).toHaveCSS('animation-play-state', 'running');
+  expect(state).toEqual({ motion: 'running', bounded: true, confirmed: true });
   await expect(page.locator('.home-nav')).toHaveAttribute('data-compact', 'false');
+  await page.locator('#features').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  const haze = page.locator('.ambient-wash i');
+  await expect(haze).toHaveCSS('animation-name', 'slow-wash');
+  const moved = await haze.evaluate(async el => {
+    const animation = el.getAnimations()[0];
+    const start = Number(animation.currentTime);
+    for (let i = 0; i < 16; i++) {
+      scrollBy({ top: 5, behavior: 'instant' });
+      await new Promise(requestAnimationFrame);
+      if (animation.playState !== 'running') return false;
+    }
+    return Number(animation.currentTime) > start;
+  });
+  expect(moved).toBe(true);
 });
 
 test('editing text triggers a limited spark burst without pulsing the lamp', async ({page}) => {
@@ -236,5 +249,28 @@ test('collapsed seller navigation fits the icon and focus ring without horizonta
     });
     expect(result).toBe(true);
     if (height === 600) expect(await nav.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  }
+});
+
+test('hero title spans the columns with RTL copy right and the order on the left', async ({page}) => {
+  await page.route('**/api/**', route => route.fulfill({ json: [] }));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await expect(page.locator('.story')).toHaveAttribute('style', /--run/);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [[1440,900], [768,1024], [844,390], [360,640]]) {
+    await page.setViewportSize({width,height});
+    const layout = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const title = box('#headline'), copy = box('.copy'), art = box('.art');
+      return {
+        centered: Math.abs((title.left + title.right - document.documentElement.clientWidth) / 2) < 1,
+        titleAbove: title.bottom <= Math.min(copy.top, art.top) + 1,
+        split: Math.max(art.right, box('.incoming').right) <= copy.left,
+        stacked: copy.bottom <= art.top,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    expect(layout).toEqual({centered:true, titleAbove:true, split:width !== 360, stacked:width === 360, overflow:false});
   }
 });

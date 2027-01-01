@@ -37,15 +37,16 @@ html[data-theme] body {isolation:isolate}
   background:radial-gradient(ellipse at 92% 10%,color-mix(in srgb,currentColor 8%,transparent),transparent 56%),var(--bg);
 }
 .ambient-wash i {
-  position:absolute; inset:-17%;
+  position:absolute; inset:-11%;
   background:radial-gradient(ellipse 42% 42% at 28% 42%,color-mix(in srgb,var(--site-accent) 15%,transparent),transparent),
     radial-gradient(ellipse 42% 42% at 77% 67%,color-mix(in srgb,var(--site-highlight) 10%,transparent),transparent);
 }
-.ambient-wash[data-active=true] i {animation:slow-wash 21s ease-in-out infinite alternate}
+/* Slow gradients need only ~24 updates/s, independent of scrolling. */
+.ambient-wash[data-active=true] i {animation:slow-wash 21s steps(250) infinite alternate}
 @keyframes slow-wash {
-  0% {transform:translate3d(-9%,5%,0) rotate(-8deg)}
-  55% {transform:translate3d(5%,-7%,0) rotate(3deg)}
-  100% {transform:translate3d(11%,8%,0) rotate(11deg)}
+  0% {transform:translate3d(-7vw,4vh,0)}
+  55% {transform:translate3d(4vw,-6vh,0)}
+  100% {transform:translate3d(10vw,6vh,0)}
 }
 html[data-theme] :is(.public-frame,.authx,.authx-form-side,.adm-login,.adm-login-form,.adm-shell,.adm-main,.adm-body,.shell,.shell .main,.shell .page) {
   background:transparent;
@@ -96,8 +97,11 @@ html[data-theme] :is(.public-frame,.authx,.authx-form-side,.adm-login,.adm-login
 }
 .lamp-sparks span:nth-child(3n) {height:3px; width:3px; background:white}
 .lamp-sparks span:nth-child(4n) {height:13px; width:1px}
-.panel-lamp[data-active=true] i {animation:drift-haze 9s ease-in-out infinite alternate}
-@keyframes drift-haze {from {transform:translateX(-11%);opacity:.6} to {transform:translateX(10%);opacity:1}}
+.panel-lamp[data-active=true] i {animation:drift-haze 9s steps(216) infinite alternate}
+@keyframes drift-haze {
+  from {transform:translate3d(-8vw,0,0); opacity:.6}
+  to {transform:translate3d(8vw,0,0); opacity:1}
+}
 html[data-theme] .shell .fy-dash .fy-title {
   background:transparent; padding-block:20px; border:0; box-shadow:none;
 }

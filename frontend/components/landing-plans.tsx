@@ -12,7 +12,6 @@ import {
   Table2,
 } from '@/components/glyphs';
 import { Foil } from './landing-effects';
-import { observeScrollActivity } from '@/lib/scroll-activity';
 import Link from '@/components/navigation-link';
 import { plansApi, type Plan } from '@/lib/plans';
 import { faNum, toman } from '@/lib/format';
@@ -197,17 +196,11 @@ export function LandingPlans() {
       });
     });
     foils.forEach(foil => observer.observe(foil));
-    let scrolling = false;
-    const sync = () => shelf.toggleAttribute('data-paused', scrolling || document.hidden);
-    const unsubscribe = observeScrollActivity(active => {
-      scrolling = active;
-      sync();
-    });
+    const sync = () => shelf.toggleAttribute('data-paused', document.hidden);
     sync();
     document.addEventListener('visibilitychange', sync);
     return () => {
       observer.disconnect();
-      unsubscribe();
       document.removeEventListener('visibilitychange', sync);
     };
   }, [rows]);

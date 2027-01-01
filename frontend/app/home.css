@@ -353,7 +353,7 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .pin .enter {border-radius:40px; margin:0}
 .sellora-home .hero {
   overflow:visible; text-align:center; display:flex; flex-direction:column; align-items:center;
-  justify-content:center; flex:1; gap:clamp(24px,4svh,58px); padding:14px 0 24px;
+  justify-content:center; flex:1; padding:14px 0 24px;
 }
 .sellora-home .copy {width:min(92%,960px)}
 .sellora-home h1 {margin:0; font-size:clamp(40px,min(5.1vw,7.6svh),76px); line-height:1.4; font-weight:800; letter-spacing:-.048em; text-wrap:balance}
@@ -433,8 +433,10 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   .sellora-home .pin :is(.go,.home-bubble) {
     background:linear-gradient(150deg,#ffffff10,transparent 54%),
       color-mix(in srgb,var(--hero-panel,var(--card)) var(--opacity,78%),transparent);
-    -webkit-backdrop-filter:blur(8px) saturate(135%);
-    backdrop-filter:blur(8px) saturate(135%);
+  }
+  .sellora-home .art .home-bubble {
+    -webkit-backdrop-filter:blur(5px) saturate(125%);
+    backdrop-filter:blur(5px) saturate(125%);
   }
 }
 @media (prefers-reduced-transparency:reduce), (forced-colors:active) {
@@ -444,13 +446,12 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 }
 .sellora-home #features {margin-top:clamp(72px,10svh,124px)}
 @media (max-width:760px) {
-  .sellora-home .hero {gap:clamp(26px,5svh,48px)}
   .sellora-home h1 {font-size:clamp(26px,7.55vw,44px)}
   .sellora-home .copy p {font-size:15px; margin:12px auto 18px}
   .sellora-home .go {min-height:48px; font-size:16px}
   .sellora-home .hero-details {flex-direction:column; gap:12px; margin-top:10px}
   .sellora-home .hero-details span {padding:0; border:none}
-  .sellora-home .art {width:min(88vw,clamp(276px,calc((100svh - 450px) * 1.13),460px))}
+  .sellora-home .art {margin-top:clamp(26px,5svh,48px); width:min(88vw,clamp(276px,calc((100svh - 450px) * 1.13),460px))}
   .sellora-home .hero-sphere {height:49%}
 }
 @container (max-width:470px) {
@@ -469,6 +470,8 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   .sellora-home .channels img:hover {transform:rotate(-6deg) scale(1.14)}
 }
 @media (prefers-reduced-motion:reduce) {
+  /* The unpinned story still needs to contain the offset globe and the bottom fade. */
+  .sellora-home .story {position:relative; overflow-x:clip}
   .sellora-home .pin {position:static}
   .sellora-home .story::after {display:none}
 }
@@ -513,25 +516,75 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 }
 /* Keep the whole flight in view on short laptops and phones. */
 @media (max-height:700px) {
-  .sellora-home .hero {gap:18px; padding-block:8px 18px}
+  .sellora-home .art {margin-top:18px}
+  .sellora-home .hero {padding-block:8px 18px}
   .sellora-home .copy p {margin-block:5px 10px; line-height:1.7}
   .sellora-home .hero-details {margin-top:7px; gap:7px}
   .sellora-home .go {min-height:44px}
 }
 @media (max-height:620px) {
-  .sellora-home .hero {gap:12px; padding-block:6px 12px}
+  .sellora-home .hero {padding-block:6px 12px}
   .sellora-home .copy p {font-size:14px}
-  .sellora-home .art {width:min(86vw,268px)}
+  .sellora-home .art {margin-top:12px; width:min(86vw,268px)}
   .sellora-home h1 {font-size:clamp(24px,7vw,34px)}
 }
-@media (max-height:560px) and (min-width:560px) {
-  .sellora-home .hero {display:grid; grid-template-columns:52% 43%; gap:3%; justify-items:center; padding-inline:2%}
-  .sellora-home .hero-details {flex-direction:column; gap:3px}
+/* Keep the title centered above the two RTL columns. */
+@media (min-width:700px), (min-width:560px) and (max-height:560px) {
+  .sellora-home .pin {
+    --hero-width:min(90vw,1192px);
+    --gutter:clamp(32px,6vw,88px);
+    --orb-width:min(78vw,1160px);
+    --title-size:clamp(38px,min(5.1vw,7.6svh),76px);
+    --top-space:clamp(18px,4svh,54px);
+  }
+  .sellora-home .hero {
+    width:var(--hero-width); margin-inline:auto; display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto 1fr;
+    column-gap:var(--gutter); row-gap:12px; justify-items:center;
+    padding:var(--top-space) 0 24px;
+  }
+  .sellora-home h1 {grid-column:1/-1; font-size:var(--title-size)}
+  .sellora-home .copy {width:min(100%,495px); text-align:start}
+  .sellora-home .copy p {
+    text-wrap:pretty; font-size:clamp(17px,1.66vw,24px); font-weight:500;
+    line-height:1.95; margin:0 0 clamp(20px,3.8svh,40px);
+  }
+  .sellora-home :is(.cta,.hero-details) {justify-content:flex-start}
+  .sellora-home .go {min-height:54px; padding-inline:32px; font-size:18px}
+  .sellora-home .hero-details {margin-top:22px; align-items:center}
+  .sellora-home .art {margin-top:0; width:min(100%,calc((100svh - 142px - var(--top-space) - var(--title-size) * 1.4) * 1.13))}
+  .sellora-home .hero-sphere {
+    width:var(--orb-width); height:min(66%,64vw); right:auto;
+    /* Align the horizon with the center of the left column. */
+    left:calc(50% - (var(--hero-width) + var(--gutter)) * .25 - var(--orb-width) * .5);
+    mask-image:linear-gradient(to right,transparent,#000 12%,#000 63%,transparent 92%),linear-gradient(transparent,#000 22%,#000 82%,transparent);
+    mask-composite:intersect;
+  }
+}
+@media (min-width:700px) and (max-aspect-ratio:1/1) {
+  .sellora-home .pin {--title-size:clamp(40px,6.6vw,68px)}
+  .sellora-home .hero {
+    grid-template-rows:auto auto; align-content:center;
+    padding-bottom:20svh; row-gap:clamp(48px,10svh,118px);
+  }
+  .sellora-home .hero-sphere {bottom:16svh}
+  .sellora-home .copy p {font-size:clamp(18px,2.4vw,23px)}
+}
+@media (min-width:700px) and (max-width:980px), (min-width:560px) and (max-height:560px) {
+  .sellora-home .hero-details {flex-direction:column; align-items:flex-start; gap:10px}
   .sellora-home .hero-details span {padding:0; border:0}
-  .sellora-home .art {width:min(99%,clamp(225px,calc((100svh - 105px) * 1.13),440px))}
-  .sellora-home .hero-sphere {height:68%; width:66%; right:auto; mask-image:linear-gradient(to right,#000 64%,transparent),linear-gradient(transparent,#000 28%,#000 82%,transparent); mask-composite:intersect}
-  .sellora-home h1 {font-size:clamp(21px,3.8vw,36px)}
-  .sellora-home .copy p {line-height:1.5; margin-block:4px}
+}
+@media (min-width:560px) and (max-height:560px) {
+  .sellora-home .pin {--hero-width:95vw; --title-size:clamp(22px,6svh,34px); --top-space:8px}
+  .sellora-home .hero {padding-bottom:8px; row-gap:6px}
+  .sellora-home .art {width:min(95%,calc((100svh - 108px - var(--title-size) * 1.4) * 1.13))}
+  .sellora-home .copy p {font-size:14px; line-height:1.5; margin-bottom:6px}
+  .sellora-home .go {min-height:44px; font-size:16px}
+  .sellora-home .hero-details {gap:3px; margin-top:5px}
+}
+@container (max-width:255px) {
+  .sellora-home .art .incoming {right:-14%; top:34%}
+  .sellora-home .art .want {left:-9%}
 }
 @media (max-width:350px) {
   .sellora-home .home-nav .enter svg {display:none}

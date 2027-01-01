@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { observeScrollActivity } from '@/lib/scroll-activity';
 
 // Limit the moving layers to their own section. The base gradient also works without JS.
 export function AmbientBackground({ lamp = false }: { lamp?: boolean }) {
@@ -74,10 +73,6 @@ export function AmbientBackground({ lamp = false }: { lamp?: boolean }) {
       visible = entry.isIntersecting;
       sync();
     });
-    const haze = layer.querySelector('i')!;
-    const unsubscribe = observeScrollActivity(scrolling => {
-      haze.style.animationPlayState = scrolling ? 'paused' : '';
-    });
     observer.observe(layer);
     document.addEventListener('visibilitychange', sync);
     reduced.addEventListener('change', sync);
@@ -87,7 +82,6 @@ export function AmbientBackground({ lamp = false }: { lamp?: boolean }) {
       document.addEventListener('input', typing, { capture: true, passive: true });
     }
     return () => {
-      unsubscribe();
       observer.disconnect();
       cancelBurst();
       document.removeEventListener('click', brighten, true);

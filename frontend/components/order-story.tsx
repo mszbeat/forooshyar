@@ -15,7 +15,7 @@ export function OrderStory() {
         alt=""
         width={1254}
         height={1254}
-        sizes="(max-width: 700px) 61vw, 425px"
+        sizes="(max-width: 699px) 61vw, (max-width: 1324px) 29vw, 385px"
         priority
         src="/brand/yar.webp"
       />
