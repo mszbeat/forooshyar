@@ -137,7 +137,7 @@ export function HeroSphere() {
     const theme = new MutationObserver(refresh);
     observer.observe(canvas);
     resize.observe(canvas);
-    theme.observe(document.documentElement, { attributes: true });
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'data-theme'] });
     scene.addEventListener('pointermove', follow, { passive: true });
     scene.addEventListener('pointerleave', leave);
     scene.addEventListener('pointerdown', press, { passive: true });

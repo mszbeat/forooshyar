@@ -385,7 +385,7 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   mask-image:radial-gradient(ellipse 32% 80% at 50% 63%,#0003,#000);
 }
 .sellora-home .art {
-  position:relative; width:min(88vw,clamp(322px,calc((100svh - 444px) * 1.13),620px)); aspect-ratio:1.13;
+  position:relative; width:min(88vw,clamp(292px,calc((100svh - 463px) * 1.13),620px)); aspect-ratio:600/530;
   container-type:inline-size; isolation:isolate; direction:ltr;
 }
 .sellora-home .art .home-bubble {
@@ -404,9 +404,13 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   background:linear-gradient(transparent,var(--bg));
 }
 .sellora-home .art .robot{filter:url("#robot-light");width:68.5%;left:15.75%;bottom:8%;clip-path:ellipse(68% 52% at 47% 45.5%);position:absolute;height:auto;mask-image:linear-gradient(170deg,black 82%,transparent 97%)}
-.sellora-home .art .flight{position:absolute;inset:0;width:100%;height:100%;stroke:none;pointer-events:none;overflow:visible;z-index:4}
+.sellora-home .art .flight,.sellora-home .art #trail{position:absolute;inset:0;width:100%;height:100%;stroke:none;pointer-events:none;overflow:visible;z-index:4}
+.sellora-home .art #plane {
+  position:absolute; top:0; left:0; z-index:4; pointer-events:none; width:10%; height:auto; aspect-ratio:1;
+  transform:translate3d(748.333%,126.667%,0) rotate(-120deg);
+}
 .sellora-home .flight .dots{stroke:var(--key);stroke-width:3.2;stroke-dasharray:1.8 9;stroke-linecap:round;fill:none}
-.sellora-home .flight .passed{stroke-width:4}
+.sellora-home .art #trail {color:var(--key)}
 .sellora-home .art .incoming{right:-4%;top:26%;border-bottom-left-radius:1cqw;transform-origin:top left}
 .sellora-home .art .want{left:2%;top:60%;translate:0 -50%;border-top-right-radius:1cqw;transform-origin:top left}
 .sellora-home .art .sale,.sellora-home .art .bot-says{--hero-panel:var(--ink);--opacity:91%;color:var(--bg);translate:-50% -50%}
@@ -429,11 +433,8 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   .sellora-home .pin :is(.go,.home-bubble) {
     background:linear-gradient(150deg,#ffffff10,transparent 54%),
       color-mix(in srgb,var(--hero-panel,var(--card)) var(--opacity,78%),transparent);
-    -webkit-backdrop-filter:blur(14px) saturate(145%);
-    backdrop-filter:blur(14px) saturate(145%);
-  }
-  @supports (backdrop-filter:url("#glass-refraction")) {
-    .sellora-home .pin :is(.go,.home-bubble) {backdrop-filter:blur(12px) saturate(145%) url("#glass-refraction")}
+    -webkit-backdrop-filter:blur(8px) saturate(135%);
+    backdrop-filter:blur(8px) saturate(135%);
   }
 }
 @media (prefers-reduced-transparency:reduce), (forced-colors:active) {
@@ -449,7 +450,7 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   .sellora-home .go {min-height:48px; font-size:16px}
   .sellora-home .hero-details {flex-direction:column; gap:12px; margin-top:10px}
   .sellora-home .hero-details span {padding:0; border:none}
-  .sellora-home .art {width:min(88vw,clamp(300px,calc((100svh - 420px) * 1.13),460px))}
+  .sellora-home .art {width:min(88vw,clamp(276px,calc((100svh - 450px) * 1.13),460px))}
   .sellora-home .hero-sphere {height:49%}
 }
 @container (max-width:470px) {
@@ -508,6 +509,28 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   .sellora-home .home-nav .home-brand svg {width:32px; height:32px}
   .sellora-home .home-nav .enter {font-size:14px; padding-inline:10px}
   .sellora-home .pin {padding-top:68px}
+}
+/* Keep the whole flight in view on short laptops and phones. */
+@media (max-height:700px) {
+  .sellora-home .hero {gap:18px; padding-block:8px 18px}
+  .sellora-home .copy p {margin-block:5px 10px; line-height:1.7}
+  .sellora-home .hero-details {margin-top:7px; gap:7px}
+  .sellora-home .go {min-height:44px}
+}
+@media (max-height:620px) {
+  .sellora-home .hero {gap:12px; padding-block:6px 12px}
+  .sellora-home .copy p {font-size:14px}
+  .sellora-home .art {width:min(86vw,268px)}
+  .sellora-home h1 {font-size:clamp(24px,7vw,34px)}
+}
+@media (max-height:560px) and (min-width:560px) {
+  .sellora-home .hero {display:grid; grid-template-columns:52% 43%; gap:3%; justify-items:center; padding-inline:2%}
+  .sellora-home .hero-details {flex-direction:column; gap:3px}
+  .sellora-home .hero-details span {padding:0; border:0}
+  .sellora-home .art {width:min(99%,clamp(225px,calc((100svh - 105px) * 1.13),440px))}
+  .sellora-home .hero-sphere {height:68%; width:66%; right:auto; mask-image:linear-gradient(to right,#000 64%,transparent),linear-gradient(transparent,#000 28%,#000 82%,transparent); mask-composite:intersect}
+  .sellora-home h1 {font-size:clamp(21px,3.8vw,36px)}
+  .sellora-home .copy p {line-height:1.5; margin-block:4px}
 }
 @media (max-width:350px) {
   .sellora-home .home-nav .enter svg {display:none}

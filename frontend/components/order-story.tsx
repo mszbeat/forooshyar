@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 import { Check } from '@/components/glyphs';
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 
 export function OrderStory() {
   return (
@@ -25,24 +25,14 @@ export function OrderStory() {
             id="route"
             d="M479 106 C438 32 353 1 262 11 C156 24 74 85 99 118 C120 145 146 99 109 95 C62 90 -7 195 0 294 C7 390 78 456 129 449 C171 443 146 398 120 423 C97 445 159 484 204 488"
           />
-          <mask id="travelled" maskUnits="userSpaceOnUse" x="-20" y="-20" width="650" height="580">
-            <use
-              href="#route"
-              id="trail"
-              fill="none"
-              stroke="white"
-              strokeWidth="10"
-              strokeDasharray="0 2000"
-            />
-          </mask>
         </defs>
         <use className="dots" href="#route" opacity=".46" />
-        <use className="dots passed" href="#route" mask="url(#travelled)" />
-        <g id="plane" transform="translate(479 106) rotate(-120)">
-          <path d="M26 0L-17 -17L-11 0L-17 17Z" stroke="var(--bg)" strokeWidth="6" fill="var(--bg)" />
-          <path d="M26 0L-17 -17L-11 0L-17 17Z" fill="var(--key)" stroke="var(--key)" strokeWidth="2" />
-          <path d="M-11 0L16 0L-15 12Z" stroke="none" fill="var(--soft)" />
-        </g>
+      </svg>
+      <canvas id="trail" aria-hidden="true" width="900" height="795" />
+      <svg id="plane" aria-hidden="true" viewBox="-30 -30 60 60">
+        <path d="M26 0L-17 -17L-11 0L-17 17Z" stroke="var(--bg)" strokeWidth="6" fill="var(--bg)" />
+        <path d="M26 0L-17 -17L-11 0L-17 17Z" fill="var(--key)" stroke="var(--key)" strokeWidth="2" />
+        <path d="M-11 0L16 0L-15 12Z" stroke="none" fill="var(--soft)" />
       </svg>
       <div className="home-bubble incoming on">
         <img alt="" src="/icons/instagram.svg" />
@@ -75,15 +65,18 @@ export function OrderStory() {
 
 // Native sticky scrolling leaves wheel, keyboard and touch input to the browser.
 export function useOrderStory(container: RefObject<HTMLElement | null>) {
+  const [compact, setCompact] = useState(false);
   useEffect(() => {
     const root = container.current!;
     const find = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const nav = find('.home-nav');
     const story = find('.story'),
       pin = find('.pin'),
       art = find('.art');
     const route = root.querySelector<SVGPathElement>('#route')!;
-    const plane = find('#plane'),
-      trail = find('#trail');
+    const plane = find('#plane');
+    const trail = root.querySelector<HTMLCanvasElement>('#trail')!;
+    const ink = trail.getContext('2d');
     const arrivals = root.querySelectorAll<HTMLElement>('[data-at]');
     const rail = find('.rail'),
       fill = find('#fill'),
@@ -96,6 +89,35 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
     const path = Array.from({ length: samples + 1 }, (_, i) =>
       route.getPointAtLength((length * i) / samples),
     );
+    // Changing an SVG mask's dash array forces layout on each scroll tick.
+    // Paint only crossed dots, using the same spacing as the faint SVG guide.
+    const spacing = 10.8;
+    const dots = Array.from({ length: Math.ceil(length / spacing) }, (_, i) =>
+      route.getPointAtLength(i * spacing + .9),
+    );
+    let painted = 0;
+    function paint(to: number) {
+      if (!ink || painted === to) return;
+      if (painted > to) {
+        ink.clearRect(0, 0, 600, 530);
+        painted = 0;
+      }
+      ink.beginPath();
+      while (painted < to) {
+        const { x, y } = dots[painted++];
+        ink.moveTo(x + 2.6, y);
+        ink.arc(x, y, 2.6, 0, Math.PI * 2);
+      }
+      ink.fill();
+    }
+    function tint() {
+      if (!ink) return;
+      ink.setTransform(trail.width / 600, 0, 0, trail.height / 530, 0, 0);
+      ink.fillStyle = getComputedStyle(trail).color;
+      const count = painted;
+      paint(0);
+      paint(count);
+    }
     const nearest = (x: number, y: number) =>
       path.reduce(
         (best, p, i) =>
@@ -111,15 +133,27 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
     let frame = 0,
       layoutFrame = 0,
       run = 1,
-      start = 0,
+      anchor = 0,
       hold = 0,
       previous = -1,
       lastRail = -1,
       railTop = 0,
       span = 1,
       aim = 0;
+    let collapsed = false;
     let disposed = false,
       measured = false;
+    // The pinned interval includes the short hold on the order confirmation.
+    // Once it ends, ignore small changes of direction from touchpads.
+    function updateHeader(y: number) {
+      const pinned = reduce.matches || y <= run + hold;
+      if (!pinned && Math.abs(y - anchor) < 14) return;
+      const next = !pinned && y > anchor;
+      anchor = y;
+      if (next === collapsed || (next && nav.querySelector('nav :focus-visible'))) return;
+      collapsed = next;
+      setCompact(next);
+    }
     function fly(t: number) {
       const end = checkpoints.findIndex(([at], i) => i > 0 && at >= t);
       const [a, from] = checkpoints[end - 1],
@@ -136,20 +170,23 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
       const landing = clamp((t - 0.945) / 0.055);
       const x = p.x + (q.x - p.x) * f,
         y = p.y + (q.y - p.y) * f;
-      plane.setAttribute('transform', `translate(${x} ${y}) rotate(${angle}) scale(${1 - 0.64 * landing})`);
+      // Move the small icon independently of the SVG path. Its box is 60 route units.
+      plane.style.transform = `translate3d(${(x / 60 - .5) * 100}%,${(y / 60 - .5) * 100}%,0) rotate(${angle}deg) scale(${1 - .64 * landing})`;
       plane.style.opacity = String(1 - landing * landing);
-      trail.setAttribute('stroke-dasharray', length * ratio + ' ' + (length + 1));
+      paint(Math.round(dots.length * ratio));
       arrivals.forEach((b) => b.classList.toggle('on', t >= Number(b.dataset.at)));
       art.classList.toggle('complete', t >= 1);
     }
     function draw() {
       frame = 0;
-      const t = run ? clamp((scrollY - start) / run) : 1;
+      const y = Math.max(0, scrollY);
+      const t = run ? clamp(y / run) : 1;
       if (previous !== t) {
         fly(t);
         previous = t;
       }
-      const r = run ? clamp((scrollY + aim - railTop) / span) : 1;
+      updateHeader(y);
+      const r = run ? clamp((y + aim - railTop) / span) : 1;
       if (lastRail !== r) {
         fill.style.transform = 'scaleY(' + r + ')';
         steps.forEach((step, i) => step.classList.toggle('lit', r >= i / (steps.length - 1)));
@@ -159,19 +196,15 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
     function layout() {
       layoutFrame = 0;
       const oldRun = run + hold,
-        oldStart = start,
         y = scrollY;
-      const height = pin.offsetHeight,
-        view = innerHeight;
-      start = reduce.matches ? 0 : Math.max(0, height - view);
+      const view = innerHeight;
       run = reduce.matches ? 0 : Math.max(660, Math.min(1040, Math.round(view * 1.12)));
       hold = Math.round(run * 0.09);
-      pin.style.top = -start + 'px';
       story.style.setProperty('--run', run + hold + 'px');
       if (measured && y > 0 && oldRun !== run + hold) {
-        if (y >= oldStart + oldRun) scrollTo({ top: y + run + hold - oldRun, behavior: 'instant' });
-        else if (y >= oldStart && oldRun)
-          scrollTo({ top: start + ((y - oldStart) * (run + hold)) / oldRun, behavior: 'instant' });
+        if (y >= oldRun) scrollTo({ top: y + run + hold - oldRun, behavior: 'instant' });
+        else if (oldRun)
+          scrollTo({ top: (y * (run + hold)) / oldRun, behavior: 'instant' });
       }
       measured = true;
       rail.style.height = steps[steps.length - 1].offsetTop - steps[0].offsetTop + 'px';
@@ -188,6 +221,9 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
     function measure() {
       if (!disposed && !layoutFrame) layoutFrame = requestAnimationFrame(layout);
     }
+    const palette = new MutationObserver(tint);
+    palette.observe(document.documentElement, { attributes: true, attributeFilter: ['style','data-theme'] });
+    tint();
     const watcher = new ResizeObserver(measure);
     [pin, find('.how'), find('#features')].forEach((el) => watcher.observe(el));
     window.addEventListener('scroll', queue, { passive: true });
@@ -196,6 +232,7 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
     layout();
     return () => {
       disposed = true;
+      palette.disconnect();
       watcher.disconnect();
       window.removeEventListener('scroll', queue);
       window.removeEventListener('resize', measure);
@@ -204,4 +241,5 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
       cancelAnimationFrame(layoutFrame);
     };
   }, [container]);
+  return compact;
 }

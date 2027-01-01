@@ -63,33 +63,10 @@ function Logo() {
     </a>
   );
 }
-function Header({ signedIn }: { signedIn: boolean }) {
+function Header({ signedIn, compact }: { signedIn: boolean; compact: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLElement>(null);
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let anchor = window.scrollY;
-    function scroll() {
-      const current = Math.max(0, window.scrollY);
-      if (current > 32 && Math.abs(current - anchor) < 14) return;
-      const collapse = !reduced.matches && current > 64 && current > anchor;
-      anchor = current;
-      if (collapse && ref.current?.querySelector('nav :focus-visible')) return;
-      setCompact(collapse);
-      if (collapse || current < 20) setOpen(false);
-    }
-    function motion() {
-      anchor = window.scrollY;
-      if (reduced.matches) setCompact(false);
-    }
-    window.addEventListener('scroll', scroll, { passive: true });
-    reduced.addEventListener('change', motion);
-    return () => {
-      window.removeEventListener('scroll', scroll);
-      reduced.removeEventListener('change', motion);
-    };
-  }, []);
+  useEffect(() => { setOpen(false); }, [compact]);
   useEffect(() => {
     if (!open) return;
     function outside(e: PointerEvent) {
@@ -269,13 +246,13 @@ function Footer() {
 export default function Home() {
   const { token } = useAuth();
   const container = useRef<HTMLElement>(null);
-  useOrderStory(container);
+  const compact = useOrderStory(container);
   return (
     <div className="sellora-home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd()) }} />
       <main id="top" ref={container}>
         <a className="skip-story" href="#features">رد کردن نمایش سفارش</a>
-        <Header signedIn={!!token} />
+        <Header signedIn={!!token} compact={compact} />
         <div className="story">
           <div className="pin">
             <HeroSphere />

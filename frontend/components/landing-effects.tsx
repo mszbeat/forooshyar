@@ -90,7 +90,7 @@ function makeEffect(canvas: HTMLCanvasElement, grid: boolean) {
   return {
     resize(weak: boolean) {
       const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-      const limit = weak ? 175000 : grid ? 750000 : 310000;
+      const limit = weak ? 160000 : grid ? 580000 : 210000;
       const ratio = Math.min(weak ? 1 : 1.65, devicePixelRatio, Math.sqrt(limit / (w*h)));
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
@@ -127,8 +127,9 @@ function Effect({ grid = false }: { grid?: boolean }) {
     function draw(now: number) {
       frame = 0;
       const dt = last ? now - last : 0;
-      if (dirty || dt >= (weak ? 64 : 40)) {
-        if (dt > 75 && !weak && ++dropped > 8) dirty = weak = true;
+      if (dirty || dt >= (weak ? 80 : grid ? 40 : 55)) {
+        dropped = dt > 75 ? dropped + 1 : Math.max(0, dropped - 1);
+        if (!weak && dropped > 8) dirty = weak = true;
         gpu ??= makeEffect(canvas, grid);
         if (!gpu) {
           canvas.dataset.fallback = 'true';

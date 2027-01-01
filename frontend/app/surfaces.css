@@ -53,18 +53,24 @@ html[data-theme] :is(.public-frame,.authx,.authx-form-side,.adm-login,.adm-login
 .shell .main,.adm-shell {isolation:isolate}
 .shell .main {position:relative}
 .adm-shell .ambient-wash {position:fixed}
-.panel-lamp {
-  position:absolute; inset:0 0 auto; height:clamp(340px,56vh,620px); opacity:.76923;
+.lamp-anchor {
+  position:sticky; top:0; flex:0 0 0; height:0; z-index:-1; pointer-events:none;
+}
+.shell .main {
   --beam:color-mix(in srgb,var(--site-accent) 62%,#7addff);
-  --bar:clamp(160px,35%,570px);
-  --start:clamp(80px,10vh,96px);
+  --lamp-width:clamp(160px,35%,570px);
+  --start:74px;
+}
+@media (max-width:900px) { .shell .main {--start:62px} }
+.panel-lamp {
+  position:absolute; inset:0 0 auto; height:min(100svh,clamp(340px,56svh,620px)); opacity:.76923;
   background:radial-gradient(ellipse 60% 78% at 50% var(--start),color-mix(in srgb,var(--beam) 37%,transparent),transparent 90%);
 }
 @supports (color:oklch(from red l c h)) {
-  .panel-lamp {--beam:oklch(from var(--site-primary) .76 .143 h)}
+  .shell .main {--beam:oklch(from var(--site-primary) .76 .143 h)}
 }
-.panel-lamp::before {
-  content:""; position:absolute; inset:var(--start) 0 auto; height:3px; width:var(--bar); margin:auto;
+.lamp-sparks::before {
+  content:""; position:absolute; inset:0 0 auto; height:2px;
   z-index:1; border-radius:100%; background:white;
   box-shadow:0 0 3px 1px var(--beam),0 0 12px 3px var(--beam),0 6px 40px 10px var(--beam);
 }
@@ -80,6 +86,16 @@ html[data-theme] :is(.public-frame,.authx,.authx-form-side,.adm-login,.adm-login
   background:radial-gradient(ellipse 22% 55% at 40% 24%,color-mix(in srgb,var(--beam) 58%,transparent),transparent),
     radial-gradient(ellipse 30% 36% at 66% 30%,#ffffff29,transparent);
 }
+.lamp-sparks {
+  position:sticky; z-index:2; top:var(--start); margin-inline:auto; width:var(--lamp-width); height:0; flex:0 0 0;
+  pointer-events:none; color:var(--beam);
+}
+.lamp-sparks span {
+  position:absolute; left:0; top:0; opacity:0; width:2px; height:8px; border-radius:50%;
+  background:linear-gradient(transparent,currentColor 30%,white); box-shadow:0 0 4px 1px currentColor;
+}
+.lamp-sparks span:nth-child(3n) {height:3px; width:3px; background:white}
+.lamp-sparks span:nth-child(4n) {height:13px; width:1px}
 .panel-lamp[data-active=true] i {animation:drift-haze 9s ease-in-out infinite alternate}
 @keyframes drift-haze {from {transform:translateX(-11%);opacity:.6} to {transform:translateX(10%);opacity:1}}
 html[data-theme] .shell .fy-dash .fy-title {
@@ -94,7 +110,7 @@ html[data-theme] body :is(.home-nav,.fy-header,.shell .topbar,.shell .sidebar,.s
   box-shadow:inset 0 1px var(--glint),var(--depth);
   -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur);
 }
-html[data-theme] body :is(.sellora-home .home-nav,.fy-header,.adm-login-card,.authx .authx-form-card,.sellora-home #features,.notif-panel,.workspace-site nav) {
+html[data-theme] body :is(.fy-header,.adm-login-card,.authx .authx-form-card,.sellora-home #features,.notif-panel,.workspace-site nav) {
   backdrop-filter:var(--glass-lens);
 }
 html[data-theme] body .authx .authx-form-card {border-radius:26px; padding:clamp(12px,2.4vh,24px)}

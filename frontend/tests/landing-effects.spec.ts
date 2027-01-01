@@ -9,9 +9,13 @@ test('compact navigation has hysteresis and can be reopened and dismissed', asyn
   const menu = nav.locator('.menu');
   const move = (top:number) => page.evaluate(top => scrollTo({top, behavior:'instant'}), top);
   await expect(page.locator('.story')).toHaveAttribute('style', /--run/);
-  await move(200);
+  const distance = await page.locator('.story').evaluate(el => parseFloat(el.style.getPropertyValue('--run')));
+  await move(Math.floor(distance * .96));
+  await expect(page.locator('.art .done')).toBeVisible();
+  await expect(nav).toHaveAttribute('data-compact','false');
+  await move(distance + 50);
   await expect(nav).toHaveAttribute('data-compact','true');
-  await move(195);
+  await move(distance + 45);
   await expect(nav).toHaveAttribute('data-compact','true');
   await menu.click();
   await expect(nav.locator('nav')).toBeVisible();
@@ -24,7 +28,7 @@ test('compact navigation has hysteresis and can be reopened and dismissed', asyn
   await menu.click();
   await page.mouse.click(10,420);
   await expect(nav.locator('nav')).toBeHidden();
-  await move(140);
+  await move(distance + 18);
   await expect(nav).toHaveAttribute('data-compact','false');
 });
 
@@ -72,6 +76,11 @@ test('panel controls trigger a single lamp pulse without interfering with naviga
   await page.goto('/app/products');
   const lamp=page.locator('.panel-lamp');
   await expect(lamp).toHaveAttribute('data-active','true');
+  const top = await lamp.evaluate(el => el.getBoundingClientRect().top);
+  await page.locator('.page').evaluate(el => el.style.minHeight='220vh');
+  await page.evaluate(() => scrollTo({top:400,behavior:'instant'}));
+  expect(await page.evaluate(()=>scrollY)).toBeGreaterThan(300);
+  expect(await lamp.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(top);
   const toggle=page.locator(isMobile?'#nav-toggle':'#nav-collapse');
   await toggle.click();
   await expect(page.locator(isMobile?'.sidebar.open':'.shell.collapsed')).toBeVisible();
@@ -79,10 +88,49 @@ test('panel controls trigger a single lamp pulse without interfering with naviga
     document.body.click();
     document.body.click();
     const animations=el.getAnimations();
-    return [animations.length,animations[0].effect?.getTiming().duration];
+    const sparks = document.querySelector('.lamp-sparks')!;
+    return [animations.length,animations[0].effect?.getTiming().duration,
+      sparks.getAnimations({subtree:true}).length === sparks.childElementCount && sparks.childElementCount > 0];
   });
-  expect(stats).toEqual([1,1000]);
+  expect(stats).toEqual([1,1000,true]);
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(lamp).toHaveAttribute('data-active','false');
-  await expect.poll(()=>lamp.evaluate(el=>el.getAnimations().length)).toBe(0);
+  await expect.poll(()=>lamp.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await expect.poll(()=>page.locator('.lamp-sparks').evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+});
+
+test('short screens keep hero and header in place until the order is confirmed', async ({page,isMobile}) => {
+  await page.route('**/api/**',route=>route.fulfill({json:[]}));
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.setViewportSize(isMobile ? {width:360,height:640} : {width:1366,height:650});
+  await page.goto('/');
+  const story = page.locator('.story');
+  await expect(story).toHaveAttribute('style',/--run/);
+  const distance = await story.evaluate(el => parseFloat(el.style.getPropertyValue('--run')));
+  const heading = page.locator('#headline');
+  const start = await heading.evaluate(el => el.getBoundingClientRect().top);
+  for (const fraction of [.1,.55,.96]) {
+    await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),Math.round(fraction*distance));
+    await expect(page.locator('.home-nav')).toHaveAttribute('data-compact','false');
+    expect(await heading.evaluate(el=>el.getBoundingClientRect().top)).toBeCloseTo(start);
+    expect(await page.locator('.pin').evaluate(el=>el.getBoundingClientRect().top)).toBe(0);
+  }
+  await expect(page.locator('.art .done')).toBeInViewport({ratio:1});
+  await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+  await expect(page.locator('.art .done')).toBeHidden();
+});
+
+test('theme choices respond across the full width over the dashboard', async ({page,isMobile})=>{
+  await page.addInitScript(()=>localStorage.setItem('forooshyar.token','test-only'));
+  await page.route('**/api/**',r=>r.fulfill({json:r.request().url().endsWith('/products')?[]:{items:[],total:0}}));
+  await page.goto('/app/products');
+  await page.locator(isMobile ? '#nav-toggle' : '#nav-collapse').click();
+  await expect(page.locator(isMobile ? '.sidebar.open' : '.shell.collapsed')).toBeVisible();
+  for (const [label,mode,fraction] of [['دارک','dark',.08],['روشن','light',.5],['تم دستگاه','system',.92]] as const) {
+    await page.locator('.theme-picker .nav-item').click();
+    const item = page.locator('#theme-options').getByRole('button',{name:label,exact:true});
+    await item.click({position:{x:Math.floor(await item.evaluate(el=>el.clientWidth)*fraction),y:22}});
+    await expect(page.locator('html')).toHaveAttribute('data-mode',mode);
+    await expect(page.locator('#theme-options')).toBeHidden();
+  }
 });

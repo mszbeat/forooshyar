@@ -326,6 +326,8 @@ html[data-theme] .fy-dash .chart-switch button.on {
   font-size: 13px;
 }
 @media (min-width: 901px) {
+  /* The theme popover extends into the adjacent main stacking context. */
+  .shell .sidebar {z-index:1}
   .shell:not(.collapsed) .sidebar {
     width: 226px;
     flex-basis: 226px;
