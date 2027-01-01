@@ -28,7 +28,7 @@ export function OrderStory() {
         </defs>
         <use className="dots" href="#route" opacity=".46" />
       </svg>
-      <canvas id="trail" aria-hidden="true" width="900" height="795" />
+      <canvas id="trail" aria-hidden="true" width="600" height="530" />
       <svg id="plane" aria-hidden="true" viewBox="-30 -30 60 60">
         <path d="M26 0L-17 -17L-11 0L-17 17Z" stroke="var(--bg)" strokeWidth="6" fill="var(--bg)" />
         <path d="M26 0L-17 -17L-11 0L-17 17Z" fill="var(--key)" stroke="var(--key)" strokeWidth="2" />
@@ -118,6 +118,14 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
       paint(0);
       paint(count);
     }
+    function sizeTrail() {
+      // Match the visible route instead of uploading a desktop-size bitmap on a phone.
+      const width = Math.max(1, Math.min(900, Math.ceil(art.clientWidth * devicePixelRatio)));
+      if (width === trail.width) return;
+      trail.width = width;
+      trail.height = Math.round(width * 530 / 600);
+      tint();
+    }
     const nearest = (x: number, y: number) =>
       path.reduce(
         (best, p, i) =>
@@ -174,8 +182,11 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
       plane.style.transform = `translate3d(${(x / 60 - .5) * 100}%,${(y / 60 - .5) * 100}%,0) rotate(${angle}deg) scale(${1 - .64 * landing})`;
       plane.style.opacity = String(1 - landing * landing);
       paint(Math.round(dots.length * ratio));
-      arrivals.forEach((b) => b.classList.toggle('on', t >= Number(b.dataset.at)));
-      art.classList.toggle('complete', t >= 1);
+      arrivals.forEach((b) => {
+        const at = Number(b.dataset.at);
+        if (previous < 0 || (previous >= at) !== (t >= at)) b.classList.toggle('on', t >= at);
+      });
+      if (previous < 0 || (previous >= 1) !== (t >= 1)) art.classList.toggle('complete', t >= 1);
     }
     function draw() {
       frame = 0;
@@ -197,6 +208,7 @@ export function useOrderStory(container: RefObject<HTMLElement | null>) {
       layoutFrame = 0;
       const oldRun = run + hold,
         y = scrollY;
+      sizeTrail();
       const view = innerHeight;
       run = reduce.matches ? 0 : Math.max(660, Math.min(1040, Math.round(view * 1.12)));
       hold = Math.round(run * 0.09);

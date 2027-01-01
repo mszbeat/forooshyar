@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { observeScrollActivity } from '@/lib/scroll-activity';
 
 const plane = `#version 300 es
 out vec2 uv;
@@ -121,13 +122,14 @@ function Effect({ grid = false }: { grid?: boolean }) {
     const container = canvas.parentElement!;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let gpu: ReturnType<typeof makeEffect>;
+    let scrolling = false;
     let visible = false, dirty = true, weak = navigator.hardwareConcurrency <= 4;
     let frame = 0, last = 0, seconds = 0, dropped = 0;
     let x = -2, y = -2, targetX = -2, targetY = -2;
     function draw(now: number) {
       frame = 0;
       const dt = last ? now - last : 0;
-      if (dirty || dt >= (weak ? 80 : grid ? 40 : 55)) {
+      if (!last || dirty || dt >= (weak ? 80 : grid ? 40 : 55)) {
         dropped = dt > 75 ? dropped + 1 : Math.max(0, dropped - 1);
         if (!weak && dropped > 8) dirty = weak = true;
         gpu ??= makeEffect(canvas, grid);
@@ -145,12 +147,21 @@ function Effect({ grid = false }: { grid?: boolean }) {
       }
       if (!reduced.matches) frame = requestAnimationFrame(draw);
     }
-    function sync() {
+    function schedule() {
       cancelAnimationFrame(frame);
-      dirty = true;
       last = 0;
-      if (visible && !document.hidden) frame = requestAnimationFrame(draw);
+      if (visible && !document.hidden && (!scrolling || reduced.matches)) {
+        frame = requestAnimationFrame(draw);
+      }
     }
+    function sync() {
+      dirty = true;
+      schedule();
+    }
+    const unsubscribe = observeScrollActivity(active => {
+      scrolling = active;
+      if (!reduced.matches) schedule();
+    });
     function follow(event: PointerEvent) {
       if (!visible || reduced.matches) return;
       const box = canvas.getBoundingClientRect();
@@ -161,7 +172,7 @@ function Effect({ grid = false }: { grid?: boolean }) {
     function leave() { targetY = -1; }
     function lost(event: Event) { event.preventDefault(); cancelAnimationFrame(frame); }
     function restore() { gpu = undefined; sync(); }
-    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); });
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); });
     const theme = new MutationObserver(sync);
     const resize = new ResizeObserver(sync);
     observer.observe(canvas);
@@ -171,17 +182,18 @@ function Effect({ grid = false }: { grid?: boolean }) {
       container.addEventListener('pointermove', follow, { passive:true });
       container.addEventListener('pointerleave', leave);
     }
-    document.addEventListener('visibilitychange', sync);
+    document.addEventListener('visibilitychange', schedule);
     reduced.addEventListener('change', sync);
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restore);
     return () => {
+      unsubscribe();
       observer.disconnect();
       theme.disconnect();
       resize.disconnect();
       container.removeEventListener('pointermove', follow);
       container.removeEventListener('pointerleave', leave);
-      document.removeEventListener('visibilitychange', sync);
+      document.removeEventListener('visibilitychange', schedule);
       reduced.removeEventListener('change', sync);
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restore);
@@ -193,7 +205,7 @@ function Effect({ grid = false }: { grid?: boolean }) {
 }
 
 export function Foil({ live = true }: { live?: boolean }) {
-  return live ? <Effect /> : <span aria-hidden="true" className="foil" />;
+  return live ? <Effect /> : <span aria-hidden="true" className="foil"><i /></span>;
 }
 export function WaveGrid() {
   return <Effect grid />;

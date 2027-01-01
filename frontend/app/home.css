@@ -477,6 +477,7 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home header.home-nav {
   position:fixed; z-index:40; top:12px; inset-inline:0; margin:auto; padding-inline:22px;
   height:66px; width:min(1192px,94%); border-radius:24px;
+  contain:layout style;
   transition:width 250ms var(--ease),height 250ms var(--ease),padding 250ms var(--ease),border-radius 250ms var(--ease);
 }
 .sellora-home .home-nav .enter {
@@ -538,7 +539,9 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 }
 .sellora-home .home-sections {position:relative; isolation:isolate}
 .sellora-home .home-sections .ambient-wash {
-  position:absolute; width:100vw; left:50%; translate:-50%; right:auto;
+  /* A single viewport of moving color, even with many plans or an open FAQ. */
+  position:sticky; top:0; bottom:auto; height:100svh; margin-bottom:-100svh;
+  width:100vw; left:auto; right:auto; margin-inline:calc(50% - 50vw);
   mask-image:linear-gradient(transparent,#000 12%,#000 85%,transparent);
 }
 .sellora-home :is(.go,.tier) {isolation:isolate; position:relative; overflow:hidden}
@@ -547,7 +550,7 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   pointer-events:none; color:var(--key); opacity:.205;
 }
 .sellora-home .go .foil {mask-image:radial-gradient(ellipse at center,#0006 23%,black 78%)}
-.sellora-home :is(.foil[data-fallback],span.foil) {
+.sellora-home .go .foil[data-fallback] {
   background:linear-gradient(118deg,transparent 15%,#87dcff 32%,#edbbff 51%,#e0ffab 66%,transparent 80%);
 }
 .sellora-home .tiers {
@@ -567,6 +570,41 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
 .sellora-home .tier:only-child {width:min(100%,400px); justify-self:center}
 .sellora-home .tier.pick {border-color:color-mix(in srgb,var(--key) 62%,transparent)}
 .sellora-home .tier .foil {opacity:.18; mask-image:linear-gradient(#000,transparent 80%)}
+.sellora-home .tier {
+  --prism:hsl(calc(257deg + 1deg * var(--hue)) 78% 52%);
+  --edge:hsl(calc(145deg + 1deg * var(--hue)) 85% 55%);
+}
+@supports (color:oklch(from red l c h)) {
+  .sellora-home .tier {
+    --prism:oklch(from var(--tone) .55 .2 calc(h + 62));
+    --edge:oklch(from var(--tone) .76 .17 calc(h - 58));
+  }
+}
+.sellora-home .tier span.foil {overflow:clip; opacity:.24}
+.sellora-home .tier :is(span.foil i,canvas.foil[data-fallback]) {
+  color:var(--tone);
+  background:
+    radial-gradient(ellipse 75% 68% at 112% 27%,transparent 44%,var(--tone) 62%,var(--prism) 76%,#fff 83%,var(--edge) 91%,transparent 110%),
+    linear-gradient(115deg,var(--tone),transparent 44%,var(--prism) 92%);
+}
+.sellora-home .tier span.foil i {position:absolute; inset:-12% -20%}
+.sellora-home .tier span.foil::after {
+  content:""; position:absolute; inset:0;
+  background:radial-gradient(circle,#fff 0 .55px,transparent .85px) 2px 3px/13px 17px,
+    radial-gradient(circle,#fff 0 .4px,transparent .7px) 7px 1px/19px 29px;
+  opacity:.64;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sellora-home .tier span.foil[data-visible=true] i {
+    animation:foil-drift 9s ease-in-out infinite alternate;
+    animation-delay:calc(var(--hue) * -.05s);
+  }
+  .sellora-home .tiers[data-paused] .tier span.foil i {animation-play-state:paused}
+  @keyframes foil-drift {
+    from {transform:translate3d(-9%,3%,0) rotate(-5deg)}
+    to {transform:translate3d(8%,-3%,0) rotate(5deg)}
+  }
+}
 .sellora-home .tier-top {display:flex; align-items:center; gap:9px; font-weight:700; font-size:18px}
 .sellora-home .tier .tile {
   display:grid; place-items:center; width:38px; height:38px; border-radius:13px;

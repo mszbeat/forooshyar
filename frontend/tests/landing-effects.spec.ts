@@ -63,6 +63,18 @@ test('skeletons resolve to a fluid set of plans with one live featured foil', as
   await expect(tiers).toHaveCount(7);
   await expect(tiers.first().locator('del')).toContainText('۱٬۲۹۰٬۰۰۰');
   await expect(page.locator('canvas.foil')).toHaveCount(2);
+  await expect(tiers.locator('canvas.foil')).toHaveCount(1);
+  const foils = tiers.locator('span.foil i');
+  await expect(foils).toHaveCount(plans.length - 1);
+  const tones = await foils.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
+  expect(tones).not.toContain('none');
+  expect(new Set(tones).size).toBe(tones.length);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await foils.last().scrollIntoViewIfNeeded();
+  await expect(foils.last()).toHaveCSS('animation-name','foil-drift');
+  await expect(foils.last()).toHaveCSS('animation-play-state','running');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(foils.last()).toHaveCSS('animation-name','none');
   const layout=await tiers.evaluateAll(links => links.map(link=>({top:link.getBoundingClientRect().top,
     background:getComputedStyle(link).backgroundImage,overflow:link.scrollWidth-link.clientWidth})));
   expect(new Set(layout.map(row=>row.background)).size).toBe(plans.length);
@@ -133,4 +145,64 @@ test('theme choices respond across the full width over the dashboard', async ({p
     await expect(page.locator('html')).toHaveAttribute('data-mode',mode);
     await expect(page.locator('#theme-options')).toBeHidden();
   }
+});
+
+test('decorative motion pauses while the order progresses and resumes at rest', async ({page}) => {
+  await page.route('**/api/**', route => route.fulfill({ json: [] }));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const story = page.locator('.story');
+  await expect(story).toHaveAttribute('style', /--run/);
+  const state = await story.evaluate(async el => {
+    const distance = parseFloat(el.style.getPropertyValue('--run'));
+    const wash = document.querySelector<HTMLElement>('.ambient-wash')!;
+    const haze = wash.querySelector('i')!;
+    for (let step = 1; step <= 12; step++) {
+      scrollTo({ top: Math.round(distance * .96 * step / 12), behavior: 'instant' });
+      await new Promise(requestAnimationFrame);
+    }
+    await new Promise(requestAnimationFrame);
+    return {
+      paused: getComputedStyle(haze).animationPlayState === 'paused',
+      bounded: wash.offsetHeight <= innerHeight,
+      confirmed: el.querySelector('.art')!.classList.contains('complete'),
+    };
+  });
+  expect(state).toEqual({ paused: true, bounded: true, confirmed: true });
+  await expect(page.locator('.ambient-wash i')).toHaveCSS('animation-play-state', 'running');
+  await expect(page.locator('.home-nav')).toHaveAttribute('data-compact', 'false');
+});
+
+test('editing text triggers a limited spark burst without pulsing the lamp', async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem('forooshyar.token', 'test-only'));
+  await page.route('**/api/**', route => route.fulfill({
+    json: route.request().url().endsWith('/products') ? [] : {items: [], total: 0},
+  }));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/app/products');
+  const lamp = page.locator('.panel-lamp');
+  const sparks = page.locator('.lamp-sparks');
+  const input = page.getByRole('textbox', { name: 'جستجوی محصول' });
+  await expect(lamp).toHaveAttribute('data-active', 'true');
+  await input.focus();
+  const result = await input.evaluate(field => {
+    const bar = document.querySelector('.lamp-sparks')!;
+    const edits = () => field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    edits();
+    const first = bar.getAnimations({subtree:true});
+    for (let i = 0; i < 30; i++) edits();
+    const remaining = bar.getAnimations({subtree:true});
+    return { count: first.length, reused: remaining.length === first.length && first.every(a => remaining.includes(a)) };
+  });
+  expect(result.count).toBeGreaterThanOrEqual(5);
+  expect(result.count).toBeLessThanOrEqual(8);
+  expect(result.reused).toBe(true);
+  await input.fill('کیف مشکی');
+  await expect(input).toHaveValue('کیف مشکی');
+  expect(await lamp.evaluate(el => el.getAnimations().length)).toBe(0);
+  await expect.poll(() => sparks.evaluate(el => el.getAnimations({subtree:true}).length)).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(lamp).toHaveAttribute('data-active', 'false');
+  await input.fill('کالا');
+  expect(await sparks.evaluate(el => el.getAnimations({subtree:true}).length)).toBe(0);
 });

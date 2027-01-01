@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   Sprout,
   ShoppingBag,
@@ -12,6 +12,7 @@ import {
   Table2,
 } from '@/components/glyphs';
 import { Foil } from './landing-effects';
+import { observeScrollActivity } from '@/lib/scroll-activity';
 import Link from '@/components/navigation-link';
 import { plansApi, type Plan } from '@/lib/plans';
 import { faNum, toman } from '@/lib/format';
@@ -69,7 +70,7 @@ function PlanCard({ plan, index, live }: { plan: Plan; index: number; live: bool
   return (
     <Link href={href} className={'tier' + (isPopular ? ' pick' : '')}
       style={{ '--hue': (index * 67) % 360 } as CSSProperties}>
-      {isPopular && <Foil live={live} />}
+      <Foil live={live} />
       <span className="tier-top">
         <span className="tile">
           <Icon />
@@ -183,6 +184,33 @@ export function LandingPlans() {
       active = false;
     };
   }, [attempt]);
+  // One observer for all CSS foils, regardless of how many plans the API returns.
+  const grid = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const shelf = grid.current;
+    if (!shelf) return;
+    const foils = shelf.querySelectorAll('span.foil');
+    if (!foils.length) return;
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        (entry.target as HTMLElement).dataset.visible = String(entry.isIntersecting);
+      });
+    });
+    foils.forEach(foil => observer.observe(foil));
+    let scrolling = false;
+    const sync = () => shelf.toggleAttribute('data-paused', scrolling || document.hidden);
+    const unsubscribe = observeScrollActivity(active => {
+      scrolling = active;
+      sync();
+    });
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      observer.disconnect();
+      unsubscribe();
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [rows]);
   const featured = rows?.findIndex(plan => plan.isPopular);
   return (
     <section className="tariffs" id="plans">
@@ -192,7 +220,7 @@ export function LandingPlans() {
       </div>
       {rows?.length ? (
         <>
-          <div className="tiers">
+          <div className="tiers" ref={grid}>
             {rows.map((plan, index) => (
               <PlanCard key={plan.id} plan={plan} index={index} live={index === featured} />
             ))}

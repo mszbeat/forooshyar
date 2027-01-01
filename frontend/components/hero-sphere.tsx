@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { observeScrollActivity } from '@/lib/scroll-activity';
 import { createRenderer, type Renderer, type SphereMessage } from './sphere-renderer';
 
 // Keep at most one frame in flight, even when software rendering is slow.
@@ -49,6 +50,7 @@ export function HeroSphere() {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     let renderer: Renderer | undefined;
     let ready = false, idle = 0;
+    let scrolling = false;
     let visible = false, frame = 0, last = 0, time = 0, slow = 0;
     let low = navigator.hardwareConcurrency <= 4, dirty = true;
     let x = 0, y = 0, targetX = 0, targetY = 0, radius = 1;
@@ -57,7 +59,7 @@ export function HeroSphere() {
     function draw(now: number) {
       frame = 0;
       const elapsed = last ? now - last : 0;
-      if (!dirty && elapsed < (low ? 48 : 30)) {
+      if (last && !dirty && elapsed < (low ? 48 : 30)) {
         frame = requestAnimationFrame(draw);
         return;
       }
@@ -82,13 +84,22 @@ export function HeroSphere() {
       renderer!.draw(time * .075 + x * .26, .19 + y * .16, originX, originY, (time - pulse) * radius * 1.2);
       if (!reduce.matches) frame = requestAnimationFrame(draw);
     }
-    function refresh() {
+    function schedule() {
       cancelAnimationFrame(frame);
-      dirty = true;
       last = 0;
-      if (reduce.matches) pulse = -10;
-      if (ready && visible && !document.hidden) frame = requestAnimationFrame(draw);
+      if (ready && visible && !document.hidden && (!scrolling || reduce.matches)) {
+        frame = requestAnimationFrame(draw);
+      }
     }
+    function refresh() {
+      dirty = true;
+      if (reduce.matches) pulse = -10;
+      schedule();
+    }
+    const unsubscribe = observeScrollActivity(active => {
+      scrolling = active;
+      if (!reduce.matches) schedule();
+    });
     function follow(event: PointerEvent) {
       if (!visible || reduce.matches) return;
       targetX = event.clientX / innerWidth - .5;
@@ -131,7 +142,7 @@ export function HeroSphere() {
     else window.addEventListener('load', onLoad);
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      refresh();
+      schedule();
     });
     const resize = new ResizeObserver(refresh);
     const theme = new MutationObserver(refresh);
@@ -143,11 +154,12 @@ export function HeroSphere() {
     scene.addEventListener('pointerdown', press, { passive: true });
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restore);
-    document.addEventListener('visibilitychange', refresh);
+    document.addEventListener('visibilitychange', schedule);
     reduce.addEventListener('change', refresh);
     return () => {
       window.removeEventListener('load', onLoad);
       if (idle) window.cancelIdleCallback(idle);
+      unsubscribe();
       observer.disconnect();
       resize.disconnect();
       theme.disconnect();
@@ -156,7 +168,7 @@ export function HeroSphere() {
       scene.removeEventListener('pointerdown', press);
       canvas.removeEventListener('webglcontextlost', lost);
       canvas.removeEventListener('webglcontextrestored', restore);
-      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('visibilitychange', schedule);
       reduce.removeEventListener('change', refresh);
       stop();
     };

@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, type RefObject } from 'react';
 import {
   Menu,
   X,
@@ -63,7 +63,8 @@ function Logo() {
     </a>
   );
 }
-function Header({ signedIn, compact }: { signedIn: boolean; compact: boolean }) {
+function Header({ signedIn, container }: { signedIn: boolean; container: RefObject<HTMLElement | null> }) {
+  const compact = useOrderStory(container);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLElement>(null);
   useEffect(() => { setOpen(false); }, [compact]);
@@ -246,13 +247,12 @@ function Footer() {
 export default function Home() {
   const { token } = useAuth();
   const container = useRef<HTMLElement>(null);
-  const compact = useOrderStory(container);
   return (
     <div className="sellora-home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd()) }} />
       <main id="top" ref={container}>
         <a className="skip-story" href="#features">رد کردن نمایش سفارش</a>
-        <Header signedIn={!!token} compact={compact} />
+        <Header signedIn={!!token} container={container} />
         <div className="story">
           <div className="pin">
             <HeroSphere />
