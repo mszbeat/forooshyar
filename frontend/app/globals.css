@@ -251,15 +251,17 @@ input, textarea, select { font-family: inherit; font-size: inherit; color: inher
   #nav-collapse { display: inline-flex; }
   /* دسکتاپ: منو همیشه حاضر است؛ حالت فشرده فقط ریل آیکن‌هاست. */
   .shell .sidebar { transition: width .5s ease, flex-basis .5s ease, padding .5s ease; }
-  .shell.collapsed .sidebar { width: 76px; flex-basis: 76px; padding-inline: var(--sp-4); align-items: center; overflow: visible; }
+  .shell.collapsed .sidebar { width: 76px; flex-basis: 76px; padding-inline: 8px; align-items: center; overflow: visible; }
   .shell .brand { flex: 0 0 auto; min-height: 60px; }
   .shell.collapsed .brand { padding-inline: 8px; justify-content: flex-start; }
   .shell.collapsed .brand > div, .shell.collapsed .nav-label, .shell.collapsed .nav-item > span,
   .shell.collapsed .side-card, .shell.collapsed .sidebar-foot button > span { display: none; }
   .shell.collapsed .sidebar-nav, .shell.collapsed .nav-group, .shell.collapsed .sidebar-foot { width: 100%; }
-  .shell.collapsed .nav-item { justify-content: center; padding: 10px; }
+  .shell.collapsed .sidebar-nav { overflow-x: hidden; }
+  .shell.collapsed .nav-item { justify-content: center; padding: 5px; }
+  .shell.collapsed .sidebar-nav .nav-item { width: var(--hit); margin-inline: auto; }
+  .shell.collapsed .nav-item:focus-visible { outline-offset: -2px; }
   .shell.collapsed .nav-item .nav-icon { width: 20px; height: 20px; }
-  .shell.collapsed .sidebar-foot button { justify-content: center; padding: 10px; }
   .shell .main { transition: flex-basis .5s ease, width .5s ease; }
 }
 .side-card {

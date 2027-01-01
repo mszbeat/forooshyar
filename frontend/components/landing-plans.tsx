@@ -68,9 +68,9 @@ function PlanCard({ plan, index, live }: { plan: Plan; index: number; live: bool
           : capacity(plan, 'instagramLimit') + ' پیج و ' + capacity(plan, 'telegramLimit') + ' ربات',
       ];
   return (
-    <Link href={href} className={'tier' + (isPopular ? ' pick' : '')}
+    <Link href={href} className={'tier' + (trial ? ' trial' : '') + (isPopular ? ' pick' : '')}
       style={{ '--hue': (index * 67) % 360 } as CSSProperties}>
-      <Foil live={live} />
+      {!trial && <Foil live={live} />}
       <span className="tier-top">
         <span className="tile">
           <Icon />
@@ -211,7 +211,7 @@ export function LandingPlans() {
       document.removeEventListener('visibilitychange', sync);
     };
   }, [rows]);
-  const featured = rows?.findIndex(plan => plan.isPopular);
+  const featured = rows?.findIndex(plan => plan.isPopular && plan.slug !== 'free');
   return (
     <section className="tariffs" id="plans">
       <div className="pricehead">

@@ -162,6 +162,9 @@ html[data-theme] body :is(.nav-item,.adm-nav-item) > svg.tabler-icon {
 html[data-theme] body :is(.nav-item.active,.adm-nav-item.active) > svg.tabler-icon {
   color:var(--site-on-primary); background:var(--site-primary);
 }
+@media (min-width:901px) {
+  html[data-theme] body .shell.collapsed .nav-item > svg.tabler-icon {padding:3px}
+}
 html[data-theme] body :is(.empty-ico,.empty-icon,.stat-ico,.home-avatar,.service-icon,.authx-brand) {
   border-radius:14px; color:var(--site-accent);
 }

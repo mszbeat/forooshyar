@@ -52,7 +52,7 @@ test('skeletons resolve to a fluid set of plans with one live featured foil', as
   let resume!: () => void;
   const gate = new Promise<void>(resolve => {resume=resolve});
   const plans = Array.from({length:7},(_,i) => ({
-    name:'طرح', id:String(i+1), slug:'plan-'+i, monthlyPrice:990000, listMonthlyPrice:1290000,
+    name:'طرح', id:String(i+1), slug:i === 0 ? 'free' : 'plan-'+i, monthlyPrice:i === 0 ? 0 : 990000, listMonthlyPrice:1290000,
     isPopular:i<2, tagline:'فروشگاه آزمایشی',
   }));
   await page.route('**/api/subscriptions/plans', async route => {await gate; await route.fulfill({json:plans})});
@@ -61,11 +61,14 @@ test('skeletons resolve to a fluid set of plans with one live featured foil', as
   resume();
   const tiers=page.locator('a.tier');
   await expect(tiers).toHaveCount(7);
-  await expect(tiers.first().locator('del')).toContainText('۱٬۲۹۰٬۰۰۰');
+  await expect(tiers.first()).toHaveCSS('background-image', 'none');
+  await expect(tiers.first().locator('.foil')).toHaveCount(0);
+  await expect(tiers.nth(1).locator('del')).toContainText('۱٬۲۹۰٬۰۰۰');
+  await expect(tiers.nth(1).locator('canvas.foil')).toHaveCount(1);
   await expect(page.locator('canvas.foil')).toHaveCount(2);
   await expect(tiers.locator('canvas.foil')).toHaveCount(1);
   const foils = tiers.locator('span.foil i');
-  await expect(foils).toHaveCount(plans.length - 1);
+  await expect(foils).toHaveCount(plans.length - 2);
   const tones = await foils.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundImage));
   expect(tones).not.toContain('none');
   expect(new Set(tones).size).toBe(tones.length);
@@ -205,4 +208,33 @@ test('editing text triggers a limited spark burst without pulsing the lamp', asy
   await expect(lamp).toHaveAttribute('data-active', 'false');
   await input.fill('کالا');
   expect(await sparks.evaluate(el => el.getAnimations({subtree:true}).length)).toBe(0);
+});
+
+test('collapsed seller navigation fits the icon and focus ring without horizontal scrolling', async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('forooshyar.token', 'test-only');
+    localStorage.setItem('forooshyar.sidebarCollapsed', '1');
+  });
+  await page.route('**/api/**', route => route.fulfill({
+    json: route.request().url().endsWith('/products') ? [] : {items: [], total: 0},
+  }));
+  await page.setViewportSize({width: 1280, height: 900});
+  await page.goto('/app/products');
+  const nav = page.locator('.shell.collapsed .sidebar-nav');
+  const settings = nav.locator('a[href="/app/settings"]');
+  await expect(settings).toBeVisible();
+  for (const height of [900, 600]) {
+    await page.setViewportSize({width: 1280, height});
+    await settings.focus();
+    await settings.scrollIntoViewIfNeeded();
+    await expect.poll(() => nav.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    await expect(settings).toBeInViewport({ratio: 1});
+    const result = await settings.evaluate(el => {
+      const item = el.getBoundingClientRect();
+      const svg = el.querySelector('svg')!.getBoundingClientRect();
+      return item.width >= 44 && item.height >= 44 && svg.left > item.left && svg.right < item.right;
+    });
+    expect(result).toBe(true);
+    if (height === 600) expect(await nav.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  }
 });
