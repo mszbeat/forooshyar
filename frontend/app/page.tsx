@@ -1,7 +1,6 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 import {
-  Play,
   Menu,
   X,
   LogIn,
@@ -18,14 +17,21 @@ import {
 import Link from '@/components/navigation-link';
 import { BrandLogo } from '@/components/brand-logo';
 import { useAuth } from '@/lib/auth';
+import { HeroSphere } from '@/components/hero-sphere';
 import { OrderStory, useOrderStory } from '@/components/order-story';
 import { SupportContactLinks, useSupportContacts } from '@/components/support-contacts';
 import { LandingPlans } from '@/components/landing-plans';
 import { faqs, faqJsonLd } from '@/lib/faq';
 import './home.css';
 
+const channels = [
+  ['instagram.svg', 'اینستاگرام'],
+  ['telegram.svg', 'تلگرام'],
+  ['bale.jpg', 'بله'],
+  ['rubika.png', 'روبیکا'],
+];
 const examples = [
-  ['قیمت و موجودی', 'هودی یاسی سایز مدیوم دارید؟', 'بله، ۳ تا داریم. قیمتش ۸۹۰٬۰۰۰ تومنه.'],
+  ['قیمت و موجودی', 'کیف مشکی دارید؟', 'بله، ۳ تا داریم. قیمتش ۸۹۰٬۰۰۰ تومنه.'],
   [
     'ارسال',
     'به شیراز هم ارسال دارید؟',
@@ -110,9 +116,9 @@ function sampleReply(question: string) {
   const text = question.replace(/ي/g, 'ی').replace(/ك/g, 'ک');
   if (/فروشنده|اپراتور|پشتیبان|انسان/.test(text)) return examples[2][2];
   if (/ارسال|پست|تحویل|میرسه|می‌رسه|میاد/.test(text)) return examples[1][2];
-  if (/هودی|سایز|قیمت|چند|موجود|رنگ/.test(text))
-    return 'در این نمونه فقط هودی یاسی سایز مدیوم داریم. ۳ عدد موجوده و قیمت هر کدوم ۸۹۰٬۰۰۰ تومنه.';
-  return 'می‌تونم دربارهٔ هودی یاسی، قیمت، موجودی یا روش ارسالش راهنمایی‌تون کنم.';
+  if (/کیف|سایز|قیمت|چند|موجود|رنگ/.test(text))
+    return 'در این نمونه فقط کیف مشکی داریم. ۳ عدد موجوده و قیمت هر کدوم ۸۹۰٬۰۰۰ تومنه.';
+  return 'می‌تونم دربارهٔ کیف مشکی، قیمت، موجودی یا روش ارسالش راهنمایی‌تون کنم.';
 }
 function Demo() {
   const [draft, setDraft] = useState('');
@@ -123,7 +129,7 @@ function Demo() {
     <section className="demo" id="features">
       <div>
         <h2>سلورا چطور جواب می‌دهد؟</h2>
-        <p>دربارهٔ هودی یاسی سؤال کنید یا یکی از پیام‌های آماده را بفرستید. این شبیه‌ساز فقط در مرورگر شما اجرا می‌شود.</p>
+        <p>دربارهٔ کیف مشکی سؤال کنید یا یکی از پیام‌های آماده را بفرستید. این شبیه‌ساز فقط در مرورگر شما اجرا می‌شود.</p>
         <div className="chips" role="group" aria-label="موضوع گفت‌وگو">
           {examples.map(([label], i) => (
             <button
@@ -236,7 +242,7 @@ function Footer() {
 export default function Home() {
   const { token } = useAuth();
   const container = useRef<HTMLElement>(null);
-  const story = useOrderStory(container);
+  useOrderStory(container);
   return (
     <div className="sellora-home">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd()) }} />
@@ -244,14 +250,10 @@ export default function Home() {
         <a className="skip-story" href="#features">رد کردن نمایش سفارش</a>
         <div className="story">
           <div className="pin">
-            <picture className="sky" aria-hidden="true">
-              <source media="(max-width: 700px)" srcSet="/brand/sky-small.webp" />
-              <img src="/brand/sky.webp" alt="" width="1774" height="887" fetchPriority="high" />
-            </picture>
+            <HeroSphere />
             <Header signedIn={!!token} />
             <section className="hero" aria-labelledby="headline">
               <div className="copy">
-                <div className="app-mark"><BrandLogo size={60} /></div>
                 <h1 id="headline">از اولین پیام تا ثبت سفارش</h1>
                 <p>سلورا، دستیار هوشمند فروش شما، با قیمت و موجودی فروشگاهتان به مشتری پاسخ می‌دهد و در همان گفت‌وگو سفارش می‌گیرد.</p>
                 <div className="cta">
@@ -259,13 +261,17 @@ export default function Home() {
                     {token ? 'رفتن به پنل' : 'شروع رایگان'}
                     <ArrowLeft aria-hidden />
                   </Link>
-                  <a className="try-demo" href="#features">
-                    <Play aria-hidden /> امتحان دستیار
-                  </a>
                 </div>
-                {!token && <small>۶ روز رایگان، بدون نیاز به کارت بانکی</small>}
+                <div className="hero-details">
+                  {!token && <span>۶ روز رایگان، بدون نیاز به کارت بانکی</span>}
+                  <div className="channels" role="group" aria-label="پیام‌رسان‌ها">
+                    {channels.map(([file, name]) => (
+                      <img key={file} src={`/icons/${file}`} alt={name} title={name} width="26" height="26" />
+                    ))}
+                  </div>
+                </div>
               </div>
-              <OrderStory {...story} />
+              <OrderStory />
             </section>
           </div>
         </div>

@@ -1,17 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 
-test('sample channel and Persian questions work without sending customer input', async ({ page }) => {
+test('hero shows the robot and all channels, sample questions stay local', async ({ page }) => {
   const calls: string[] = [];
   await page.route('**/api/**', route => {
     calls.push(decodeURIComponent(route.request().url()), route.request().postData() ?? '');
     return route.fulfill({ json: [] });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'تلگرام', exact: true }).click();
-  await expect(page.locator('#sample-thread')).toContainText('قیمت هودی');
-  await page.getByRole('button', { name: 'مشاهدهٔ پاسخ' }).click();
-  await expect(page.locator('.bot-says')).toContainText('۸۹۰');
-  await page.getByRole('link', { name: 'امتحان دستیار' }).click();
+  await expect(page.locator('.art .robot')).toHaveAttribute('src', /brand(?:%2F|\/)yar\.webp/);
+  const channels = page.getByRole('group', { name: 'پیام‌رسان‌ها' });
+  for (const name of ['اینستاگرام', 'تلگرام', 'بله', 'روبیکا']) {
+    await expect(channels.getByRole('img', { name })).toBeVisible();
+  }
+  await expect(page.locator('#sample-thread, .preview-product')).toHaveCount(0);
+  await page.locator('#features').scrollIntoViewIfNeeded();
   const question = page.getByLabel('سؤال از فروشگاه نمونه');
   await question.fill('ارسال به سمنان دارید؟');
   await question.press('Enter');
