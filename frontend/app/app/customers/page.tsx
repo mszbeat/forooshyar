@@ -1,12 +1,11 @@
 'use client';
-import { createPortal } from 'react-dom';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { api, type CustomerRow, type Order } from '@/lib/api';
 import { faNum, relativeTime, toman } from '@/lib/format';
-import { EmptyState, PageHeader, SkeletonBlock } from '@/components/ui';
-import { IconChat, IconSearch, IconX } from '@/components/icons';
+import { EmptyState, Modal, PageHeader, SkeletonBlock } from '@/components/ui';
+import { IconChat, IconSearch } from '@/components/icons';
 
 type Filter = 'all' | 'top' | 'repeat' | 'inactive';
 type Sort = 'value' | 'orders' | 'recent';
@@ -90,6 +89,10 @@ export default function CustomersPage() {
     try { window.localStorage.setItem('forooshyar.customerTags', JSON.stringify(next)); } catch { /* ignore */ }
   };
 
+  const closeDetails = () => {
+    setSelected(null);
+    setTagInput('');
+  };
   const selectedOrders = selected ? (ordersByChat.get(selected.chatId) ?? []) : [];
 
   return (
@@ -139,7 +142,7 @@ export default function CustomersPage() {
                       <tr key={row.chatId} onClick={() => setSelected(row)} style={{ cursor: 'pointer' }}>
                         <td>
                           <div style={{ display: 'grid', gap: 2 }}>
-                            <strong>{row.name}</strong>
+                            <button type="button" className="customer-name" aria-haspopup="dialog">{row.name}</button>
                             <span className="small muted">{row.username ? `@${row.username}` : '—'}</span>
                           </div>
                         </td>
@@ -164,53 +167,49 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      {selected && createPortal(
-        <div className="modal-backdrop" onClick={() => setSelected(null)} role="dialog" aria-modal="true" aria-label="جزئیات مشتری">
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 560 }}>
-            <div className="modal-head">
-              <div>
-                <div className="card-title">{selected.name}</div>
-                <div className="card-desc">{selected.username ? `@${selected.username}` : 'بدون نام کاربری'} · اولین تماس {relativeTime(selected.firstSeenAt)}</div>
-              </div>
-              <button type="button" className="btn btn-ghost btn-icon" onClick={() => setSelected(null)} aria-label="بستن"><IconX size={16} /></button>
-            </div>
-            <div className="modal-body" style={{ display: 'grid', gap: 14 }}>
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                <span className="badge b-gray">{faNum(selected.orders)} سفارش</span>
-                <span className="badge b-gray">{faNum(selected.messageCount)} پیام</span>
-                {selected.value > 0 && <span className="badge b-green">جمع خرید {toman(selected.value)}</span>}
-                {tagsFor(selected).map(tag => <span key={tag} className="badge b-blue">{tag}</span>)}
-              </div>
-              <div>
-                <div className="card-title" style={{ fontSize: 13 }}>سابقه‌ی سفارش‌ها</div>
-                {selectedOrders.length === 0 && <p className="small muted">هنوز سفارشی ثبت نشده است.</p>}
-                {selectedOrders.map(order => (
-                  <div key={order.id} className="kv-row">
-                    <span>{order.code} · {order.status}</span>
-                    <span>{toman(order.total)}</span>
-                  </div>
-                ))}
-              </div>
-              <div>
-                <label className="field-label" htmlFor="cust-note">یادداشت فروشنده</label>
-                <textarea id="cust-note" className="input" rows={3} value={notes[selected.chatId] ?? ''} onChange={e => saveNotes(selected.chatId, e.target.value)} placeholder="مثلاً: سایز ۴۲ را دوست دارد…" />
-              </div>
-              <div>
-                <label className="field-label" htmlFor="cust-tag">برچسب جدید</label>
-                <div className="row" style={{ gap: 8 }}>
-                  <input id="cust-tag" className="input input-sm" value={tagInput} onChange={e => setTagInput(e.target.value)} placeholder="مثلاً: همکار" />
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => addTag(selected.chatId)}>افزودن</button>
-                </div>
-              </div>
-            </div>
-            <div className="modal-foot">
+      {selected && (
+        <Modal
+          open
+          onClose={closeDetails}
+          title={`جزئیات مشتری · ${selected.name}`}
+          description={`${selected.username ? `@${selected.username}` : 'بدون نام کاربری'} · اولین تماس ${relativeTime(selected.firstSeenAt)}`}
+          footer={(
+            <>
               <Link href={`/app/conversations?chat=${encodeURIComponent(selected.chatId)}`} className="btn btn-primary btn-sm">
                 <IconChat size={14} /> باز کردن گفتگو
               </Link>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSelected(null)}>بستن</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={closeDetails}>بستن</button>
+            </>
+          )}
+        >
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span className="badge b-gray">{faNum(selected.orders)} سفارش</span>
+            <span className="badge b-gray">{faNum(selected.messageCount)} پیام</span>
+            {selected.value > 0 && <span className="badge b-green">جمع خرید {toman(selected.value)}</span>}
+            {tagsFor(selected).map(tag => <span key={tag} className="badge b-blue">{tag}</span>)}
+          </div>
+          <div>
+            <div className="card-title" style={{ fontSize: 13 }}>سابقه‌ی سفارش‌ها</div>
+            {selectedOrders.length === 0 && <p className="small muted">هنوز سفارشی ثبت نشده است.</p>}
+            {selectedOrders.map(order => (
+              <div key={order.id} className="kv-row">
+                <span>{order.code} · {order.status}</span>
+                <span>{toman(order.total)}</span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <label className="field-label" htmlFor="cust-note">یادداشت فروشنده</label>
+            <textarea id="cust-note" className="input" rows={3} value={notes[selected.chatId] ?? ''} onChange={e => saveNotes(selected.chatId, e.target.value)} placeholder="مثلاً: سایز ۴۲ را دوست دارد…" />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="cust-tag">برچسب جدید</label>
+            <div className="row" style={{ gap: 8 }}>
+              <input id="cust-tag" className="input input-sm" value={tagInput} onChange={e => setTagInput(e.target.value)} placeholder="مثلاً: همکار" />
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => addTag(selected.chatId)}>افزودن</button>
             </div>
           </div>
-        </div>, document.body
+        </Modal>
       )}
     </div>
   );

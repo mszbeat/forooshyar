@@ -261,8 +261,19 @@ body select.select {background-repeat:no-repeat!important;background-position:le
 .feature-toolbar .input-icon,.support-filters .input-icon{position:relative;display:flex;align-items:center;width:100%;min-width:0}
 .feature-toolbar .input-icon>svg,.support-filters .input-icon>svg{position:absolute;inset-inline-start:13px;pointer-events:none;color:var(--muted)}
 .feature-toolbar .input-icon>.input,.support-filters .input-icon>.input{padding-inline-start:39px}
-.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)){width:min(720px,100%);display:flex;flex-direction:column;overflow:hidden;max-height:min(93dvh,950px)}
-.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)) .modal-body{min-height:0;overflow:auto;overscroll-behavior:contain}
-.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)) :is(.modal-head,.modal-foot){flex-shrink:0;padding-block:16px}
-.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)) .modal-foot{border-top:1px solid var(--line)}
-.modal:is(:has(#discount-form),:has(#new-ticket),:has(#support-contacts)) .modal-head{border-bottom:1px solid var(--line)}
+.modal:has(#discount-form,#new-ticket,#support-contacts,#cust-note){width:min(720px,100%);display:flex;flex-direction:column;overflow:hidden;max-height:min(93dvh,950px)}
+.modal:has(#discount-form,#new-ticket,#support-contacts,#cust-note) .modal-body{min-height:0;overflow:auto;overscroll-behavior:contain}
+.modal:has(#discount-form,#new-ticket,#support-contacts,#cust-note) :is(.modal-head,.modal-foot){flex-shrink:0;padding-block:16px}
+.modal:has(#discount-form,#new-ticket,#support-contacts,#cust-note) .modal-foot{border-top:1px solid var(--line)}
+.modal:has(#discount-form,#new-ticket,#support-contacts,#cust-note) .modal-head{border-bottom:1px solid var(--line)}
+.customer-name {border:0;background:none;color:inherit;font:inherit;font-weight:700;text-align:start;padding:0;cursor:pointer}
+.modal:has(#cust-note) {--glass-fill:var(--surface);max-width:560px;max-height:min(93dvh,950px,100dvh - 40px);overflow-wrap:anywhere}
+.modal:has(#cust-note) .modal-head > div {max-height:24dvh;overflow:auto}
+.modal:has(#cust-note) .modal-body {padding-block:14px;gap:12px}
+.modal:has(#cust-note) .kv-row {padding-block:6px;flex-wrap:wrap;row-gap:2px}
+.modal:has(#cust-note) .modal-foot {flex-wrap:wrap}
+@media (max-width:480px) {
+  .modal:has(#cust-note) {--sp-6:14px}
+}
+#cust-tag {flex:1 1 120px;min-width:0}
+#cust-note {resize:vertical}

@@ -424,7 +424,6 @@
     border-radius: 13px;
     font-weight: 700;
   }
-  .shell:has(.modal-backdrop) .fy-bottom,
   .shell:has(.sidebar.open) .fy-bottom,
   .shell:has(.conv-full) .fy-bottom {
     display: none;

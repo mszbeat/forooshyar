@@ -99,3 +99,36 @@ test('an order load failure can be retried without an empty shop prompt', async 
   await page.getByRole('button', { name: 'تلاش دوباره', exact: true }).click();
   await expect(page.locator('#order-item-0')).toBeVisible();
 });
+
+test('customer details stay centered above navigation while order history scrolls', async ({ page }) => {
+  await seller(page);
+  const now = new Date().toISOString();
+  await page.route('**/api/chat/customers', route => route.fulfill({ json: { items: [{
+    chatId: 'c1', name: 'مریم رضایی', username: 'maryam', orders: 20, paidOrders: 20, value: 500000,
+    messageCount: 30, segments: { buyer: true, repeat: true }, firstSeenAt: now, lastActivityAt: now,
+  }] } }));
+  await page.route('**/api/orders', route => route.fulfill({
+    json: Array.from({ length: 20 }, (_, i) => ({ ...order(i), chatId: 'c1' })),
+  }));
+  await page.goto('/app/customers');
+  const customer = page.getByRole('button', { name: 'مریم رضایی' });
+  await customer.click();
+  const dialog = page.getByRole('dialog', { name: /جزئیات مشتری/ });
+  await expect(dialog).toContainText('FY-19');
+  await expect.poll(() => dialog.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return Math.max(Math.abs(rect.left + rect.right - innerWidth), Math.abs(rect.top + rect.bottom - innerHeight));
+  })).toBeLessThan(2);
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  const note = dialog.getByLabel('یادداشت فروشنده');
+  await note.fill('سفارش بعدی');
+  await expect(dialog.locator('.modal-head')).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole('link', { name: 'باز کردن گفتگو' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(customer).toBeFocused();
+  await customer.press('Enter');
+  await expect(note).toHaveValue('سفارش بعدی');
+  await page.mouse.click(5, 5);
+  await expect(dialog).toHaveCount(0);
+});
