@@ -13,13 +13,12 @@ export function AmbientBackground({ lamp = false }: { lamp?: boolean }) {
     const particles = sparks?.querySelectorAll('span');
     const animations: Animation[] = [];
     let pulse: Animation | undefined;
-    let nextTypingSpark = 0;
+    let cursor = 0;
+    const handledKeys = new WeakSet<EventTarget>();
     function cancelBurst() {
       pulse?.cancel();
       pulse = undefined;
-      cancelParticles();
-    }
-    function cancelParticles() {
+      cursor = 0;
       animations.forEach(animation => animation.cancel());
       animations.length = 0;
     }
@@ -39,23 +38,34 @@ export function AmbientBackground({ lamp = false }: { lamp?: boolean }) {
       });
       scatter(origin * bar.width, false);
     }
+    function releaseKey(event: Event) {
+      if (event.target) handledKeys.delete(event.target);
+    }
     function typing(event: Event) {
-      if (!sparks || layer.dataset.active !== 'true' || performance.now() < nextTypingSpark) return;
       const field = event.target;
-      const editable = field instanceof HTMLTextAreaElement ||
-        (field instanceof HTMLElement && field.isContentEditable) ||
-        (field instanceof HTMLInputElement && /^(text|search|email|tel|url|password|number)$/.test(field.type));
-      if (!editable) return;
-      // Only real edits trigger the effect. No polling, text inspection or queued bursts.
-      nextTypingSpark = performance.now() + 450 + Math.random() * 750;
-      cancelParticles();
+      if (!sparks || !field || layer.dataset.active !== 'true') return;
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+        if (field.readOnly || field.disabled) return;
+        if (field instanceof HTMLInputElement && !/^(text|search|email|tel|url|password|number)$/.test(field.type)) return;
+      } else if (!(field instanceof HTMLElement && field.isContentEditable)) return;
+
+      // Hardware keys may also fire input. Mobile keyboards and IMEs can send input alone.
+      if (event instanceof KeyboardEvent) {
+        handledKeys.delete(field);
+        if (event.isComposing || event.key === 'Unidentified' || event.key === 'Process' ||
+            event.ctrlKey || event.metaKey || event.altKey || event.key === 'Shift' || event.key === 'Tab') return;
+        handledKeys.add(field);
+      } else if (handledKeys.delete(field)) return;
       scatter(sparks.clientWidth * (.06 + Math.random() * .88), true);
     }
     function scatter(origin: number, small: boolean) {
-      const count = small ? 5 + Math.floor(Math.random() * 4) : particles?.length ?? 0;
-      // Reuse a bounded set of particles. Each falls away from the bar on a short arc.
-      particles?.forEach((particle, i) => {
-        if (i >= count) return;
+      if (!particles?.length) return;
+      const count = small ? 5 : particles.length;
+      // Recycle the oldest trails first so a new key doesn't erase the preceding burst.
+      for (let i = 0; i < count; i++) {
+        const index = cursor;
+        cursor = (cursor + 1) % particles.length;
+        animations[index]?.cancel();
         const dx = (Math.random() - .5) * (small ? 94 : 148);
         const dy = 20 + Math.random() * (small ? 34 : 62);
         const start = origin + (Math.random() - .5) * 20;
@@ -66,8 +76,8 @@ export function AmbientBackground({ lamp = false }: { lamp?: boolean }) {
           transform: `translate3d(${start + dx*t}px,${dy*t + 39*t*t - 4}px,0) rotate(${tilt*(1-t*.55)}rad) scale(${1-t*.6})`,
         }));
         const duration = small ? 250 + Math.random() * 135 : 330 + Math.random() * 310;
-        animations.push(particle.animate(frames, { duration, delay: (i % 4) * 19 }));
-      });
+        animations[index] = particles[index].animate(frames, { duration, delay: (i % 4) * 19 });
+      }
     }
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -79,12 +89,18 @@ export function AmbientBackground({ lamp = false }: { lamp?: boolean }) {
     // Capture before controls stop propagation. Portalled dialogs belong to the same panel.
     if (lamp) {
       document.addEventListener('click', brighten, { capture: true, passive: true });
+      document.addEventListener('keydown', typing, { capture: true, passive: true });
+      document.addEventListener('keyup', releaseKey, true);
+      document.addEventListener('focusout', releaseKey, true);
       document.addEventListener('input', typing, { capture: true, passive: true });
     }
     return () => {
       observer.disconnect();
       cancelBurst();
       document.removeEventListener('click', brighten, true);
+      document.removeEventListener('keydown', typing, true);
+      document.removeEventListener('keyup', releaseKey, true);
+      document.removeEventListener('focusout', releaseKey, true);
       document.removeEventListener('input', typing, true);
       document.removeEventListener('visibilitychange', sync);
       reduced.removeEventListener('change', sync);

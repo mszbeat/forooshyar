@@ -189,7 +189,7 @@ test('scrolling advances the order without pausing visible decorative motion', a
   expect(moved).toBe(true);
 });
 
-test('editing text triggers a limited spark burst without pulsing the lamp', async ({page}) => {
+test('each keystroke or mobile edit sparks once without pulsing the lamp', async ({page}) => {
   await page.addInitScript(() => localStorage.setItem('forooshyar.token', 'test-only'));
   await page.route('**/api/**', route => route.fulfill({
     json: route.request().url().endsWith('/products') ? [] : {items: [], total: 0},
@@ -203,16 +203,26 @@ test('editing text triggers a limited spark burst without pulsing the lamp', asy
   await input.focus();
   const result = await input.evaluate(field => {
     const bar = document.querySelector('.lamp-sparks')!;
-    const edits = () => field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
-    edits();
-    const first = bar.getAnimations({subtree:true});
-    for (let i = 0; i < 30; i++) edits();
-    const remaining = bar.getAnimations({subtree:true});
-    return { count: first.length, reused: remaining.length === first.length && first.every(a => remaining.includes(a)) };
+    const animations = () => bar.getAnimations({subtree:true});
+    const bursts: number[] = [];
+    let previous = animations();
+    const record = () => {
+      const current = animations();
+      bursts.push(current.filter(animation => !previous.includes(animation)).length);
+      previous = current;
+    };
+    for (let i = 0; i < 30; i++) {
+      const key = i % 2 ? 'ک' : 'Backspace';
+      const keyboard = i < 15;
+      if (keyboard) field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: key === 'ک' ? 'insertText' : 'deleteContentBackward' }));
+      if (keyboard) field.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+      record();
+    }
+    return { bursts, active: previous.length, capacity: bar.childElementCount };
   });
-  expect(result.count).toBeGreaterThanOrEqual(5);
-  expect(result.count).toBeLessThanOrEqual(8);
-  expect(result.reused).toBe(true);
+  expect(result.bursts).toEqual(Array(30).fill(5));
+  expect(result.active).toBeLessThanOrEqual(result.capacity);
   await input.fill('کیف مشکی');
   await expect(input).toHaveValue('کیف مشکی');
   expect(await lamp.evaluate(el => el.getAnimations().length)).toBe(0);
@@ -263,7 +273,10 @@ test('hero title spans the columns with RTL copy right and the order on the left
     const layout = await page.evaluate(() => {
       const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
       const title = box('#headline'), copy = box('.copy'), art = box('.art');
+      const globe = box('.hero-sphere'), pin = box('.pin');
       return {
+        globeAligned: Math.abs(globe.left - pin.left) < 1 && Math.abs(globe.right - pin.right) < 1 &&
+          Math.abs(globe.bottom - pin.bottom) < 1,
         centered: Math.abs((title.left + title.right - document.documentElement.clientWidth) / 2) < 1,
         titleAbove: title.bottom <= Math.min(copy.top, art.top) + 1,
         split: Math.max(art.right, box('.incoming').right) <= copy.left,
@@ -271,6 +284,6 @@ test('hero title spans the columns with RTL copy right and the order on the left
         overflow: document.documentElement.scrollWidth > innerWidth,
       };
     });
-    expect(layout).toEqual({centered:true, titleAbove:true, split:width !== 360, stacked:width === 360, overflow:false});
+    expect(layout).toEqual({globeAligned:true, centered:true, titleAbove:true, split:width !== 360, stacked:width === 360, overflow:false});
   }
 });

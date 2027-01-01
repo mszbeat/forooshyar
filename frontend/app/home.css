@@ -470,7 +470,7 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   .sellora-home .channels img:hover {transform:rotate(-6deg) scale(1.14)}
 }
 @media (prefers-reduced-motion:reduce) {
-  /* The unpinned story still needs to contain the offset globe and the bottom fade. */
+  /* The unpinned story still needs to contain the globe and the bottom fade. */
   .sellora-home .story {position:relative; overflow-x:clip}
   .sellora-home .pin {position:static}
   .sellora-home .story::after {display:none}
@@ -533,7 +533,6 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   .sellora-home .pin {
     --hero-width:min(90vw,1192px);
     --gutter:clamp(32px,6vw,88px);
-    --orb-width:min(78vw,1160px);
     --title-size:clamp(38px,min(5.1vw,7.6svh),76px);
     --top-space:clamp(18px,4svh,54px);
   }
@@ -553,13 +552,6 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
   .sellora-home .go {min-height:54px; padding-inline:32px; font-size:18px}
   .sellora-home .hero-details {margin-top:22px; align-items:center}
   .sellora-home .art {margin-top:0; width:min(100%,calc((100svh - 142px - var(--top-space) - var(--title-size) * 1.4) * 1.13))}
-  .sellora-home .hero-sphere {
-    width:var(--orb-width); height:min(66%,64vw); right:auto;
-    /* Align the horizon with the center of the left column. */
-    left:calc(50% - (var(--hero-width) + var(--gutter)) * .25 - var(--orb-width) * .5);
-    mask-image:linear-gradient(to right,transparent,#000 12%,#000 63%,transparent 92%),linear-gradient(transparent,#000 22%,#000 82%,transparent);
-    mask-composite:intersect;
-  }
 }
 @media (min-width:700px) and (max-aspect-ratio:1/1) {
   .sellora-home .pin {--title-size:clamp(40px,6.6vw,68px)}
@@ -567,7 +559,6 @@ html[data-theme=dark] .sellora-home,html[data-custom-light] .sellora-home {
     grid-template-rows:auto auto; align-content:center;
     padding-bottom:20svh; row-gap:clamp(48px,10svh,118px);
   }
-  .sellora-home .hero-sphere {bottom:16svh}
   .sellora-home .copy p {font-size:clamp(18px,2.4vw,23px)}
 }
 @media (min-width:700px) and (max-width:980px), (min-width:560px) and (max-height:560px) {
