@@ -79,6 +79,7 @@ test('older orders open directly and close with Escape', async ({ page }) => {
   await seller(page);
   await page.goto('/app/orders?order=item-72');
   await expect(page.locator('body > .overlay')).toContainText('FY-72');
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'بستن', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('body > .overlay')).toHaveCount(0);
 });

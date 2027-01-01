@@ -257,8 +257,8 @@ export default function Home() {
           <div className="pin">
             <HeroSphere />
             <section className="hero" aria-labelledby="headline">
+              <h1 id="headline">از اولین پیام تا ثبت سفارش</h1>
               <div className="copy">
-                <h1 id="headline">از اولین پیام تا ثبت سفارش</h1>
                 <p>سلورا، دستیار هوشمند فروش شما، با قیمت و موجودی فروشگاهتان به مشتری پاسخ می‌دهد و در همان گفت‌وگو سفارش می‌گیرد.</p>
                 <div className="cta">
                   <Link className="go" href={token ? '/app' : '/login?mode=register'}>

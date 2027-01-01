@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { observeScrollActivity } from '@/lib/scroll-activity';
 
 const plane = `#version 300 es
 out vec2 uv;
@@ -91,7 +90,7 @@ function makeEffect(canvas: HTMLCanvasElement, grid: boolean) {
   return {
     resize(weak: boolean) {
       const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-      const limit = weak ? 160000 : grid ? 580000 : 210000;
+      const limit = grid ? (weak ? 180000 : 420000) : (weak ? 68000 : 125000);
       const ratio = Math.min(weak ? 1 : 1.65, devicePixelRatio, Math.sqrt(limit / (w*h)));
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
@@ -122,7 +121,6 @@ function Effect({ grid = false }: { grid?: boolean }) {
     const container = canvas.parentElement!;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let gpu: ReturnType<typeof makeEffect>;
-    let scrolling = false;
     let visible = false, dirty = true, weak = navigator.hardwareConcurrency <= 4;
     let frame = 0, last = 0, seconds = 0, dropped = 0;
     let x = -2, y = -2, targetX = -2, targetY = -2;
@@ -150,7 +148,7 @@ function Effect({ grid = false }: { grid?: boolean }) {
     function schedule() {
       cancelAnimationFrame(frame);
       last = 0;
-      if (visible && !document.hidden && (!scrolling || reduced.matches)) {
+      if (visible && !document.hidden) {
         frame = requestAnimationFrame(draw);
       }
     }
@@ -158,10 +156,6 @@ function Effect({ grid = false }: { grid?: boolean }) {
       dirty = true;
       schedule();
     }
-    const unsubscribe = observeScrollActivity(active => {
-      scrolling = active;
-      if (!reduced.matches) schedule();
-    });
     function follow(event: PointerEvent) {
       if (!visible || reduced.matches) return;
       const box = canvas.getBoundingClientRect();
@@ -187,7 +181,6 @@ function Effect({ grid = false }: { grid?: boolean }) {
     canvas.addEventListener('webglcontextlost', lost);
     canvas.addEventListener('webglcontextrestored', restore);
     return () => {
-      unsubscribe();
       observer.disconnect();
       theme.disconnect();
       resize.disconnect();

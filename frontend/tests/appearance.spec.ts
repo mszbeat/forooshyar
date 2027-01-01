@@ -10,6 +10,7 @@ test('petrol landing uses compact plans, direct purchase links, single-open ques
   );
   await page.goto('/');
   await expect(page.locator('.home-footer')).toHaveCount(1);
+  await expect(page.locator('.tier-skeleton')).toHaveCount(0);
   await expect(page.locator('.tier')).toHaveAttribute('href', '/plans/pro');
   await page.locator('.compare').click();
   await expect(page.locator('#comparison')).not.toHaveAttribute('inert', '');
